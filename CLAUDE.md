@@ -1,0 +1,63 @@
+@AGENTS.md
+
+# Pinnacle Assessment Platform — project notes
+
+Read this before changing anything. It records the rules and decisions every
+AI session and developer works from. The full plan is the "Pinnacle Assessment
+Platform — Phase 1 Blueprint" doc; this file keeps the parts the code depends on.
+
+## What this is
+A replacement for Evolve for Pinnacle's Summit program: team dashboard, client
+portal, assessment builder, automatic scoring, narrative reports, analytics.
+The client record is the centre of everything, so future modules (CRM, EHR,
+booking, eSignature, finance, LLM via MCP) can attach to it.
+
+## Build rules
+- Standard Next.js only. No host-specific features (Netlify Forms, Netlify
+  Blobs, Vercel-only APIs). The app must move between Netlify and Vercel
+  with only settings changes.
+- Fake data only. No real client data until the security specialist has
+  reviewed the platform and a penetration test has passed.
+- Secrets never go in code or in git. They live in the host's protected
+  environment variables and in `.env.local` (git-ignored) for local work.
+- Access rules are enforced in the database (Supabase row-level security),
+  not only by hiding things on screen.
+- Small, tested steps. Each change is committed with a plain description.
+
+## Stack
+- Next.js (App Router, TypeScript, Tailwind) — this repo
+- Supabase — database and logins (free plan during build)
+- Netlify — hosting during build (free plan; production deploys cost credits,
+  preview deploys are free, so publish to production only for demos)
+- GitHub — Ljuubs/pinnacle-platform
+
+## Decisions the code must follow
+- Domain score = (average answer − 1) ÷ 4 × 100. The formula is a setting;
+  every stored score records its formula version; raw answers are kept forever.
+- Five score ranges: ≤20, >20–40, >40–60, >60–80, >80. Range is chosen from
+  the exact score, display rounds to whole numbers.
+- 17 domains in 4 sections (Outer Leadership, Inner Leadership, Attachment,
+  Psychological Health). Names follow the pre-program report: "Creative
+  Problem Solving" (not "Breakthrough Thinking"), "Well-being".
+- Each domain stores which end is healthy (Neuroticism: high = watch).
+- Each question has a reverse-scored on/off setting (all off today).
+- Narrative library: Appendix 3 of Pinnacle Leadership Frameworks v17.0.
+- Two report templates: pre-program and post-program. Post shows both scores,
+  narrative chosen by the post score only.
+- Delivered reports are frozen copies; clients see a report only after a team
+  member releases it.
+- A cohort's pre and post surveys use the same locked question-set version.
+- One survey, one sitting, with autosave and resume.
+- Assignments store subject and respondent separately (ready for 360°).
+- Roles: Admin (Mike, Justin, Sharon) sees everything; Coach/therapist sees
+  only assigned clients and only the report sections an Admin opens to them
+  (none by default); Client sees only their own released reports.
+- Analytics: admin-only, group averages, matched pre/post pairs only.
+- Notification emails send from mike@pinnaclepsychedelicleaders.com for now
+  and never contain sensitive results.
+
+## Brand
+Colours: black #000 (dominant), #eef5fd light, #616b84 gray-blue,
+#4f19ff violet (accent, used sparingly). Fonts: Nohemi Light for headlines
+(font files still to be supplied), Geist for body. Never recreate the Pinnacle
+logo; use the supplied asset file.

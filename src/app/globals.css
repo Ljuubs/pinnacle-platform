@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+/* Pinnacle brand palette (from the Pinnacle Brand Kit) */
+:root {
+  --pinnacle-black: #000000;
+  --pinnacle-light: #eef5fd;
+  --pinnacle-gray-blue: #616b84;
+  --pinnacle-violet: #4f19ff;
+}
+
+@theme inline {
+  --color-pinnacle-black: var(--pinnacle-black);
+  --color-pinnacle-light: var(--pinnacle-light);
+  --color-pinnacle-gray-blue: var(--pinnacle-gray-blue);
+  --color-pinnacle-violet: var(--pinnacle-violet);
+  --font-sans: var(--font-geist-sans);
+}
+
+body {
+  background: var(--pinnacle-black);
+  color: var(--pinnacle-light);
+}
