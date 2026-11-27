@@ -1,0 +1,304 @@
+{
+ "note": "Mike's own answers from the Evolve pre-program report (18 Nov 2026), used as a test case. Mike misread the four Anxiety & Stress items (positively worded), so those answers do not reflect his actual state.",
+ "answers": [
+  {
+   "question": "q01",
+   "answer": 4
+  },
+  {
+   "question": "q02",
+   "answer": 5
+  },
+  {
+   "question": "q03",
+   "answer": 4
+  },
+  {
+   "question": "q04",
+   "answer": 5
+  },
+  {
+   "question": "q05",
+   "answer": 5
+  },
+  {
+   "question": "q06",
+   "answer": 4
+  },
+  {
+   "question": "q07",
+   "answer": 4
+  },
+  {
+   "question": "q08",
+   "answer": 5
+  },
+  {
+   "question": "q09",
+   "answer": 4
+  },
+  {
+   "question": "q10",
+   "answer": 5
+  },
+  {
+   "question": "q11",
+   "answer": 4
+  },
+  {
+   "question": "q12",
+   "answer": 5
+  },
+  {
+   "question": "q13",
+   "answer": 4
+  },
+  {
+   "question": "q14",
+   "answer": 5
+  },
+  {
+   "question": "q15",
+   "answer": 4
+  },
+  {
+   "question": "q16",
+   "answer": 5
+  },
+  {
+   "question": "q17",
+   "answer": 5
+  },
+  {
+   "question": "q18",
+   "answer": 5
+  },
+  {
+   "question": "q19",
+   "answer": 5
+  },
+  {
+   "question": "q20",
+   "answer": 4
+  },
+  {
+   "question": "q21",
+   "answer": 4
+  },
+  {
+   "question": "q22",
+   "answer": 4
+  },
+  {
+   "question": "q23",
+   "answer": 5
+  },
+  {
+   "question": "q24",
+   "answer": 4
+  },
+  {
+   "question": "q25",
+   "answer": 3
+  },
+  {
+   "question": "q26",
+   "answer": 5
+  },
+  {
+   "question": "q27",
+   "answer": 5
+  },
+  {
+   "question": "q28",
+   "answer": 4
+  },
+  {
+   "question": "q29",
+   "answer": 5
+  },
+  {
+   "question": "q30",
+   "answer": 4
+  },
+  {
+   "question": "q31",
+   "answer": 4
+  },
+  {
+   "question": "q32",
+   "answer": 5
+  },
+  {
+   "question": "q33",
+   "answer": 4
+  },
+  {
+   "question": "q34",
+   "answer": 4
+  },
+  {
+   "question": "q35",
+   "answer": 3
+  },
+  {
+   "question": "q36",
+   "answer": 3
+  },
+  {
+   "question": "q37",
+   "answer": 5
+  },
+  {
+   "question": "q38",
+   "answer": 5
+  },
+  {
+   "question": "q39",
+   "answer": 2
+  },
+  {
+   "question": "q40",
+   "answer": 1
+  },
+  {
+   "question": "q41",
+   "answer": 5
+  },
+  {
+   "question": "q42",
+   "answer": 4
+  },
+  {
+   "question": "q43",
+   "answer": 5
+  },
+  {
+   "question": "q44",
+   "answer": 4
+  },
+  {
+   "question": "q45",
+   "answer": 4
+  },
+  {
+   "question": "q46",
+   "answer": 4
+  },
+  {
+   "question": "q47",
+   "answer": 4
+  },
+  {
+   "question": "q48",
+   "answer": 5
+  },
+  {
+   "question": "q49",
+   "answer": 4
+  },
+  {
+   "question": "q50",
+   "answer": 4
+  },
+  {
+   "question": "q51",
+   "answer": 1
+  },
+  {
+   "question": "q52",
+   "answer": 1
+  },
+  {
+   "question": "q53",
+   "answer": 2
+  },
+  {
+   "question": "q54",
+   "answer": 1
+  },
+  {
+   "question": "q55",
+   "answer": 5
+  },
+  {
+   "question": "q56",
+   "answer": 5
+  },
+  {
+   "question": "q57",
+   "answer": 4
+  },
+  {
+   "question": "q58",
+   "answer": 4
+  },
+  {
+   "question": "q59",
+   "answer": 5
+  },
+  {
+   "question": "q60",
+   "answer": 4
+  },
+  {
+   "question": "q61",
+   "answer": 5
+  },
+  {
+   "question": "q62",
+   "answer": 4
+  },
+  {
+   "question": "q63",
+   "answer": 4
+  },
+  {
+   "question": "q64",
+   "answer": 4
+  },
+  {
+   "question": "q65",
+   "answer": 4
+  },
+  {
+   "question": "q66",
+   "answer": 5
+  },
+  {
+   "question": "q67",
+   "answer": 5
+  },
+  {
+   "question": "q68",
+   "answer": 4
+  },
+  {
+   "question": "q69",
+   "answer": 5
+  },
+  {
+   "question": "q70",
+   "answer": 5
+  }
+ ],
+ "expected_evolve_scores_old_formula": {
+  "purposeful-impact": 92,
+  "enduring-resilience": 96,
+  "creative-problem-solving": 88,
+  "execution-excellence": 80,
+  "self-mastery": 88,
+  "bold-entrepreneurialism": 92,
+  "openness": 90,
+  "conscientiousness": 80,
+  "extraversion": 60,
+  "agreeableness": 100,
+  "neuroticism": 30,
+  "attachment": 86,
+  "depression-burnout": 90,
+  "anxiety-stress": 25,
+  "well-being": 85,
+  "coping-support": 90,
+  "self-esteem": 95
+ }
+}

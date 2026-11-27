@@ -1,0 +1,495 @@
+{
+ "source": "Question set as shown in the appendix of Mike's Evolve pre-program report, 18 Nov 2026. Scale 1-5 (Strongly Disagree to Strongly Agree). Being rewritten by the team. Inner Leadership items are sentence endings; their opening stem is not shown in the report and must be confirmed.",
+ "questions": [
+  {
+   "id": "q01",
+   "section": "Outer Leadership",
+   "domain": "bold-entrepreneurialism",
+   "text": "I work through the upside and downside of decision options to optimize the trade-offs between risk and reward.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q02",
+   "section": "Outer Leadership",
+   "domain": "bold-entrepreneurialism",
+   "text": "I push through the boundaries to generate imaginative business opportunities.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q03",
+   "section": "Outer Leadership",
+   "domain": "bold-entrepreneurialism",
+   "text": "I cut through the complexity of messy problems to make the right judgement calls.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q04",
+   "section": "Outer Leadership",
+   "domain": "bold-entrepreneurialism",
+   "text": "I am comfortable with complexity, ambiguity and uncertainty in problem analysis and decision making",
+   "reverse_scored": false
+  },
+  {
+   "id": "q05",
+   "section": "Outer Leadership",
+   "domain": "bold-entrepreneurialism",
+   "text": "I see beyond the priorities of my immediate business area to identify opportunities for collaboration throughout the enterprise.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q06",
+   "section": "Outer Leadership",
+   "domain": "creative-problem-solving",
+   "text": "I create an environment that facilitates fresh and creative thinking with my colleagues.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q07",
+   "section": "Outer Leadership",
+   "domain": "creative-problem-solving",
+   "text": "I ask challenging questions to break out of conventional thinking and rethink business options.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q08",
+   "section": "Outer Leadership",
+   "domain": "creative-problem-solving",
+   "text": "I ask insightful questions to keep challenging assumptions about what is and is not working",
+   "reverse_scored": false
+  },
+  {
+   "id": "q09",
+   "section": "Outer Leadership",
+   "domain": "creative-problem-solving",
+   "text": "I provide constructive challenge to question any mistaken assumptions about the problems the business faces.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q10",
+   "section": "Outer Leadership",
+   "domain": "creative-problem-solving",
+   "text": "I introduce fresh thinking from other sectors and industries to shape thinking about future possibilities.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q11",
+   "section": "Outer Leadership",
+   "domain": "self-mastery",
+   "text": "I make it easy for others to give me frank feedback about my effectiveness.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q12",
+   "section": "Outer Leadership",
+   "domain": "self-mastery",
+   "text": "I manage my moods to maintain a positive life equilibrium.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q13",
+   "section": "Outer Leadership",
+   "domain": "self-mastery",
+   "text": "I manage conflict constructively to resolve disagreements.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q14",
+   "section": "Outer Leadership",
+   "domain": "self-mastery",
+   "text": "I listen with full attention to what others have to say rather than impose my personal agenda.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q15",
+   "section": "Outer Leadership",
+   "domain": "self-mastery",
+   "text": "I recognize quickly what is and isn't working and rethink my priorities and change my approach.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q16",
+   "section": "Outer Leadership",
+   "domain": "enduring-resilience",
+   "text": "I look inside myself for the answers rather than rely on others to solve my problems.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q17",
+   "section": "Outer Leadership",
+   "domain": "enduring-resilience",
+   "text": "I face the trials and tribulations of life with resolve and determination.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q18",
+   "section": "Outer Leadership",
+   "domain": "enduring-resilience",
+   "text": "I overcome short-term setbacks or frustrations to maintain resolve on what is important.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q19",
+   "section": "Outer Leadership",
+   "domain": "enduring-resilience",
+   "text": "I take the emotional ups and downs of life in my stride.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q20",
+   "section": "Outer Leadership",
+   "domain": "enduring-resilience",
+   "text": "I take control of the difficult situations that others prefer to ignore.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q21",
+   "section": "Outer Leadership",
+   "domain": "execution-excellence",
+   "text": "I drive forward the implementation of change to speed up the introduction of new working practices and processes.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q22",
+   "section": "Outer Leadership",
+   "domain": "execution-excellence",
+   "text": "I create a sense of urgency which focuses everyone’s attention on the outcomes and deadlines of all work activity.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q23",
+   "section": "Outer Leadership",
+   "domain": "execution-excellence",
+   "text": "I juggle working pressures to manage my time productively across a number of different activities and initiatives.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q24",
+   "section": "Outer Leadership",
+   "domain": "execution-excellence",
+   "text": "I break down any organizational barriers that are holding back the free flow of information and ideas.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q25",
+   "section": "Outer Leadership",
+   "domain": "execution-excellence",
+   "text": "I take the initiative to address any tension or conflict with other work areas which may be holding back speed of implementation.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q26",
+   "section": "Outer Leadership",
+   "domain": "purposeful-impact",
+   "text": "I draw on a moral compass of clear values and principles to guide my decision making and priorities.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q27",
+   "section": "Outer Leadership",
+   "domain": "purposeful-impact",
+   "text": "I have a clear sense of my purpose at work and in life.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q28",
+   "section": "Outer Leadership",
+   "domain": "purposeful-impact",
+   "text": "I stand back from day-to-day working pressures to see the broader strategic picture.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q29",
+   "section": "Outer Leadership",
+   "domain": "purposeful-impact",
+   "text": "I operate within a clear game plan to indicate what I need to do to build and sustain future success.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q30",
+   "section": "Outer Leadership",
+   "domain": "purposeful-impact",
+   "text": "I communicate a clear vision to outline consistent objectives and priorities for my work area.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q31",
+   "section": "Inner Leadership",
+   "domain": "openness",
+   "text": "is always full of new ideas?",
+   "reverse_scored": false
+  },
+  {
+   "id": "q32",
+   "section": "Inner Leadership",
+   "domain": "openness",
+   "text": "is quick to understand new things?",
+   "reverse_scored": false
+  },
+  {
+   "id": "q33",
+   "section": "Inner Leadership",
+   "domain": "conscientiousness",
+   "text": "has good organizing and planning skills?",
+   "reverse_scored": false
+  },
+  {
+   "id": "q34",
+   "section": "Inner Leadership",
+   "domain": "conscientiousness",
+   "text": "easily gets started on tasks and follows a schedule to complete them in a timely manner?",
+   "reverse_scored": false
+  },
+  {
+   "id": "q35",
+   "section": "Inner Leadership",
+   "domain": "extraversion",
+   "text": "enjoys being the center of attention?",
+   "reverse_scored": false
+  },
+  {
+   "id": "q36",
+   "section": "Inner Leadership",
+   "domain": "extraversion",
+   "text": "is outgoing, comfortable around people, and love to start conversations?",
+   "reverse_scored": false
+  },
+  {
+   "id": "q37",
+   "section": "Inner Leadership",
+   "domain": "agreeableness",
+   "text": "is compassionate and takes his time out to listen to others?",
+   "reverse_scored": false
+  },
+  {
+   "id": "q38",
+   "section": "Inner Leadership",
+   "domain": "agreeableness",
+   "text": "makes people feel at ease?",
+   "reverse_scored": false
+  },
+  {
+   "id": "q39",
+   "section": "Inner Leadership",
+   "domain": "neuroticism",
+   "text": "worries a lot and get irritated easily?",
+   "reverse_scored": false
+  },
+  {
+   "id": "q40",
+   "section": "Inner Leadership",
+   "domain": "neuroticism",
+   "text": "tends to feel sad and have frequent mood swings?",
+   "reverse_scored": false
+  },
+  {
+   "id": "q41",
+   "section": "Attachment",
+   "domain": "attachment",
+   "text": "I believe that others generally have good intentions toward me.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q42",
+   "section": "Attachment",
+   "domain": "attachment",
+   "text": "I openly express appreciation and support to those I trust.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q43",
+   "section": "Attachment",
+   "domain": "attachment",
+   "text": "I am comfortable depending on others when appropriate.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q44",
+   "section": "Attachment",
+   "domain": "attachment",
+   "text": "I handle conflict in relationships calmly and seek healthy resolution.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q45",
+   "section": "Attachment",
+   "domain": "attachment",
+   "text": "I feel confident in my ability to form close, trusting relationships.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q46",
+   "section": "Attachment",
+   "domain": "attachment",
+   "text": "I can set boundaries without guilt or fear of losing connection.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q47",
+   "section": "Attachment",
+   "domain": "attachment",
+   "text": "I seek to understand others’ feelings even when I disagree with them.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q48",
+   "section": "Attachment",
+   "domain": "attachment",
+   "text": "I can be close to others without feeling overwhelmed or losing myself.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q49",
+   "section": "Attachment",
+   "domain": "attachment",
+   "text": "I am able to express my emotions in ways that support healthy relationships.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q50",
+   "section": "Attachment",
+   "domain": "attachment",
+   "text": "In times of stress, I trust that support is available if I need it.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q51",
+   "section": "Psychological Health",
+   "domain": "anxiety-stress",
+   "text": "I am free of physical symptoms from stress (e.g., tension, headaches, restlessness).",
+   "reverse_scored": false
+  },
+  {
+   "id": "q52",
+   "section": "Psychological Health",
+   "domain": "anxiety-stress",
+   "text": "I am able to concentrate on tasks without anxious thoughts.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q53",
+   "section": "Psychological Health",
+   "domain": "anxiety-stress",
+   "text": "I feel free of worry about my professional responsibilities.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q54",
+   "section": "Psychological Health",
+   "domain": "anxiety-stress",
+   "text": "I feel untroubled and patient in situations that could bother me.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q55",
+   "section": "Psychological Health",
+   "domain": "coping-support",
+   "text": "I have effective strategies to manage stress when I am under pressure.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q56",
+   "section": "Psychological Health",
+   "domain": "coping-support",
+   "text": "I have a strong support network (friends, colleagues, family) to help me manage professional challenges.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q57",
+   "section": "Psychological Health",
+   "domain": "coping-support",
+   "text": "I have enough time to engage in activities that promote my well-being (exercise, hobbies, social connections).",
+   "reverse_scored": false
+  },
+  {
+   "id": "q58",
+   "section": "Psychological Health",
+   "domain": "coping-support",
+   "text": "I feel comfortable reaching out for help when professional pressures become overwhelming.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q59",
+   "section": "Psychological Health",
+   "domain": "depression-burnout",
+   "text": "I feel emotionally energized by my work.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q60",
+   "section": "Psychological Health",
+   "domain": "depression-burnout",
+   "text": "I feel connected to my colleagues and professional responsibilities.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q61",
+   "section": "Psychological Health",
+   "domain": "depression-burnout",
+   "text": "I feel enthusiasm and fulfillment from my work.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q62",
+   "section": "Psychological Health",
+   "domain": "depression-burnout",
+   "text": "I feel energized in both work and life.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q63",
+   "section": "Psychological Health",
+   "domain": "well-being",
+   "text": "I can make important decisions without feeling overwhelmed.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q64",
+   "section": "Psychological Health",
+   "domain": "well-being",
+   "text": "I am able to enjoy my daily activities, at work and outside of it.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q65",
+   "section": "Psychological Health",
+   "domain": "well-being",
+   "text": "I address problems without letting them distract me from other tasks.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q66",
+   "section": "Psychological Health",
+   "domain": "well-being",
+   "text": "I feel relaxed and able to manage my workload effectively.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q67",
+   "section": "Psychological Health",
+   "domain": "self-esteem",
+   "text": "I feel optimistic about my capacity to handle challenging situations at work.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q68",
+   "section": "Psychological Health",
+   "domain": "self-esteem",
+   "text": "I feel valued and appreciated in both my professional and personal life.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q69",
+   "section": "Psychological Health",
+   "domain": "self-esteem",
+   "text": "When I face professional setbacks, I remain confident in my abilities.",
+   "reverse_scored": false
+  },
+  {
+   "id": "q70",
+   "section": "Psychological Health",
+   "domain": "self-esteem",
+   "text": "I believe that I possess qualities that contribute positively to my professional success.",
+   "reverse_scored": false
+  }
+ ]
+}

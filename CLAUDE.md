@@ -3,8 +3,11 @@
 # Pinnacle Assessment Platform — project notes
 
 Read this before changing anything. It records the rules and decisions every
-AI session and developer works from. The full plan is the "Pinnacle Assessment
-Platform — Phase 1 Blueprint" doc; this file keeps the parts the code depends on.
+AI session and developer works from. Then read `docs/HANDOVER.md` for history,
+current state and next steps, and update it at the end of every session.
+The full plan is the "Pinnacle Assessment Platform — Phase 1 Blueprint" doc;
+this file keeps the parts the code depends on. Source content (questions,
+narratives, test fixtures) lives in `content/`.
 
 ## What this is
 A replacement for Evolve for Pinnacle's Summit program: team dashboard, client
@@ -61,3 +64,9 @@ Colours: black #000 (dominant), #eef5fd light, #616b84 gray-blue,
 #4f19ff violet (accent, used sparingly). Fonts: Nohemi Light for headlines
 (font files still to be supplied), Geist for body. Never recreate the Pinnacle
 logo; use the supplied asset file.
+
+All on-screen and report text: British spelling; elevated, assured,
+understated voice. Summit has "immersions" (never "retreats"); never
+"ceremonies"; the category term is "psychedelic-enhanced leadership
+development" (never "assisted"); no medical or therapeutic claims about
+Pinnacle itself. Call score bands "score ranges", never "percentiles".
