@@ -1,0 +1,245 @@
+// Tests for the designed report: chart geometry, template coverage, and that
+// every narrative in the designed report still matches its score range.
+// Run with: npm test
+
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+
+import questionFile from "../../../content/questions-current.json" with { type: "json" };
+import narrativeFile from "../../../content/narratives-v17.json" with { type: "json" };
+import mikeFixture from "../../../content/fixtures/mike-evolve-pre-2026-11-18.json" with { type: "json" };
+
+import { buildReport, buildSubmission, visibleContent, type Content } from "../assessments/build.ts";
+import { slug } from "../content/migration.ts";
+import { narrativeFor, rangeForFraction, type Answer, type Domain, type NarrativeLibrary, type Question } from "../scoring/index.ts";
+import { barPosition, radarGeometry, ringArc, scoreLabel } from "./charts.ts";
+import { designReport, type ReportInput } from "./designed.ts";
+import { checkTemplate, PRE_PROGRAM_TEMPLATE, TemplateError, type ReportTemplate } from "./template.ts";
+
+const fileQuestions = questionFile.questions as Question[];
+const fileDomains = narrativeFile.domains as Domain[];
+const library = narrativeFile.narratives as NarrativeLibrary;
+
+function contentRows(): Content {
+  const sectionNames: string[] = [];
+  for (const d of fileDomains) if (!sectionNames.includes(d.section)) sectionNames.push(d.section);
+  return {
+    sections: sectionNames.map((name, i) => ({ id: slug(name), name, position: i + 1 })),
+    domains: fileDomains.map((d, i) => ({
+      id: d.id,
+      name: d.name,
+      section_id: slug(d.section),
+      position: i + 1,
+      high_score_is_healthy: d.high_score_is_healthy,
+    })),
+    questions: fileQuestions.map((q, i) => ({
+      id: `uuid-${q.id}`,
+      code: q.id,
+      domain_id: q.domain,
+      position: i + 1,
+      text: q.text,
+      reverse_scored: q.reverse_scored,
+    })),
+    narratives: fileDomains.flatMap((d) => library[d.id].map((body, i) => ({ domain_id: d.id, score_range: i + 1, body }))),
+  };
+}
+
+function reportFor(answers: Answer[], content = contentRows()): ReportInput {
+  const s = buildSubmission(content, answers);
+  const visible = visibleContent(content, s.scores)!;
+  return {
+    ...buildReport(visible, s.answers, s.scores),
+    clientName: "Avery Fairbrook",
+    kind: "pre",
+    completedAt: "2026-11-30T12:00:00Z",
+    complete: true,
+    libraryVersion: "Pinnacle Leadership Frameworks v17.0",
+  };
+}
+
+function randomAnswers(seed: number): Answer[] {
+  let x = seed;
+  return fileQuestions.map((q) => {
+    x = (x * 1103515245 + 12345) % 2147483648;
+    return { question: q.id, answer: 1 + (x % 5) };
+  });
+}
+
+const allDomains = fileDomains.map((d) => ({ id: d.id, section: slug(d.section) }));
+
+describe("chart geometry", () => {
+  test("position bar: 0 at the start, 100 at the end, 37.5 in proportion", () => {
+    assert.equal(barPosition(0, 10, 200), 10);
+    assert.equal(barPosition(100, 10, 200), 210);
+    assert.equal(barPosition(37.5, 10, 200), 85);
+    assert.throws(() => barPosition(100.1, 0, 100), RangeError);
+    assert.throws(() => barPosition(-1, 0, 100), RangeError);
+  });
+
+  test("radar: first axis points straight up, others clockwise; 0 at centre, 100 at the end", () => {
+    const g = radarGeometry([100, 0, 50, 100], { x: 100, y: 100 }, 80);
+    assert.deepEqual(g.points[0], { x: 100, y: 20 });
+    assert.deepEqual(g.points[1], { x: 100, y: 100 });
+    assert.deepEqual(g.points[2], { x: 100, y: 140 }); // straight down, half way
+    assert.deepEqual(g.points[3], { x: 20, y: 100 }); // left
+    assert.deepEqual(g.axes[1].end, { x: 180, y: 100 });
+    assert.equal(g.axes[0].anchor, "middle");
+    assert.equal(g.axes[1].anchor, "start");
+    assert.equal(g.axes[3].anchor, "end");
+    assert.equal(g.polygon, "100,20 100,100 100,140 20,100");
+  });
+
+  test("radar needs at least three axes and scores within 0 to 100", () => {
+    assert.throws(() => radarGeometry([50, 50], { x: 0, y: 0 }, 10), RangeError);
+    assert.throws(() => radarGeometry([50, 50, 101], { x: 0, y: 0 }, 10), RangeError);
+  });
+
+  test("ring gauge: nothing at 0, quarter to the right, half to the bottom, full circle at 100", () => {
+    const c = { x: 50, y: 50 };
+    assert.equal(ringArc(0, c, 40), "");
+    assert.equal(ringArc(25, c, 40), "M 50 10 A 40 40 0 0 1 90 50");
+    assert.equal(ringArc(50, c, 40), "M 50 10 A 40 40 0 0 1 50 90");
+    assert.equal(ringArc(75, c, 40), "M 50 10 A 40 40 0 1 1 10 50");
+    assert.equal(ringArc(100, c, 40), "M 50 10 A 40 40 0 1 1 50 90 A 40 40 0 1 1 50 10");
+  });
+
+  test("score labels show a decimal only when there is one", () => {
+    assert.equal(scoreLabel(50), "50%");
+    assert.equal(scoreLabel(37.5), "37.5%");
+    assert.equal(scoreLabel(6.3), "6.3%");
+    assert.equal(scoreLabel(0), "0%");
+  });
+});
+
+describe("pre-program template", () => {
+  test("covers every section and domain: intros, descriptions, pole texts, radar order", () => {
+    checkTemplate(PRE_PROGRAM_TEMPLATE, allDomains);
+  });
+
+  test("a missing description, pole text or radar domain is refused", () => {
+    const copy = () => structuredClone(PRE_PROGRAM_TEMPLATE) as ReportTemplate;
+    const a = copy();
+    a.domains["self-esteem"] = {};
+    assert.throws(() => checkTemplate(a, allDomains), TemplateError);
+    const b = copy();
+    b.domains["neuroticism"].high = "  ";
+    assert.throws(() => checkTemplate(b, allDomains), TemplateError);
+    const c = copy();
+    c.sections["outer-leadership"].radarOrder = c.sections["outer-leadership"].radarOrder!.slice(1);
+    assert.throws(() => checkTemplate(c, allDomains), TemplateError);
+    const d = copy();
+    d.summary.paragraphs.push({ list: [""] });
+    assert.throws(() => checkTemplate(d, allDomains), TemplateError);
+    const e = copy();
+    const order = e.sections["psychological-health"].pageOrder!;
+    order[1] = order[0]; // one domain twice, another missing
+    assert.throws(() => checkTemplate(e, allDomains), TemplateError);
+  });
+
+  test("follows the house terms: no 'retreat', 'ceremony', 'assisted' or 'percentile'", () => {
+    // The "sources" notes name the old terms on purpose, so they are left out.
+    const text = JSON.stringify(PRE_PROGRAM_TEMPLATE, (key, value) => (key === "sources" ? undefined : value)).toLowerCase();
+    for (const banned of ["retreat", "ceremon", "assisted", "percentile", "breakthrough thinking", "ego mastery"]) {
+      assert.ok(!text.includes(banned), `template contains "${banned}"`);
+    }
+  });
+});
+
+describe("designed report", () => {
+  test("Mike's Evolve answers: four sections in order, with the right chart styles", () => {
+    const r = designReport(reportFor(mikeFixture.answers as Answer[]), PRE_PROGRAM_TEMPLATE);
+    assert.deepEqual(
+      r.sections.map((s) => [s.id, s.style, s.domains.length]),
+      [
+        ["outer-leadership", "radar-and-bars", 6],
+        ["inner-leadership", "two-ended-bars", 5],
+        ["attachment", "ring", 1],
+        ["psychological-health", "radar-and-bars", 5],
+      ],
+    );
+    assert.deepEqual(
+      r.sections[0].radar!.map((a) => a.name),
+      ["Self-Mastery", "Creative Problem Solving", "Purposeful Impact", "Execution Excellence", "Bold Entrepreneurialism", "Enduring Resilience"],
+    );
+    assert.equal(r.appendix.length, fileQuestions.length);
+  });
+
+  test("follows the design's page, description and radar orders, and marks the reversed domains", () => {
+    const r = designReport(reportFor(mikeFixture.answers as Answer[]), PRE_PROGRAM_TEMPLATE);
+    const psych = r.sections[3];
+    assert.deepEqual(
+      r.sections[0].domains.map((d) => d.id),
+      ["self-mastery", "creative-problem-solving", "purposeful-impact", "bold-entrepreneurialism", "execution-excellence", "enduring-resilience"],
+    );
+    assert.deepEqual(
+      psych.domains.map((d) => d.id),
+      ["self-esteem", "well-being", "depression-burnout", "anxiety-stress", "coping-support"],
+    );
+    assert.deepEqual(
+      psych.descriptions.map((d) => d.id),
+      ["self-esteem", "coping-support", "well-being", "anxiety-stress", "depression-burnout"],
+    );
+    assert.deepEqual(
+      psych.domains.filter((d) => d.reversed).map((d) => d.id),
+      ["depression-burnout", "anxiety-stress"],
+    );
+    assert.deepEqual(
+      psych.radar!.filter((a) => a.reversed).map((a) => a.name),
+      psych.radar!.filter((a) => /Depression|Anxiety/.test(a.name)).map((a) => a.name),
+    );
+    // Every domain still appears exactly once in each order.
+    for (const s of r.sections) {
+      assert.equal(new Set(s.domains.map((d) => d.id)).size, s.domains.length);
+      assert.deepEqual([...s.descriptions].map((d) => d.id).sort(), [...s.domains].map((d) => d.id).sort());
+    }
+  });
+
+  test("radar scores are the same scores the domain pages show", () => {
+    const r = designReport(reportFor(randomAnswers(7)), PRE_PROGRAM_TEMPLATE);
+    for (const s of r.sections.filter((x) => x.radar)) {
+      for (const axis of s.radar!) {
+        assert.equal(axis.score, s.domains.find((d) => d.name === axis.name)!.displayScore);
+      }
+    }
+  });
+
+  test("every narrative in the designed report matches its score range (200 answer sets)", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const answers = randomAnswers(seed);
+      const r = designReport(reportFor(answers), PRE_PROGRAM_TEMPLATE);
+      const answerOf = new Map(answers.map((a) => [a.question, a.answer]));
+      for (const s of r.sections) {
+        for (const d of s.domains) {
+          const values = fileQuestions.filter((q) => q.domain === d.id).map((q) => answerOf.get(q.id)!);
+          const sum = values.reduce((a, b) => a + b, 0);
+          // (average - 1) / 4 * 100 = 25 * (sum - n) / n, as an exact fraction.
+          const range = rangeForFraction({ numerator: 25 * (sum - values.length), denominator: values.length });
+          assert.equal(d.range, range, `${d.id}, seed ${seed}`);
+          assert.equal(d.narrative, narrativeFor(library, d.id, range), `${d.id}, seed ${seed}`);
+        }
+      }
+    }
+  });
+
+  test("a coach's report holds only the sections opened to them", () => {
+    const content = contentRows();
+    const s = buildSubmission(content, randomAnswers(3));
+    const attachmentOnly = s.scores.filter((x) => x.domain_id === "attachment");
+    const visible = visibleContent(content, attachmentOnly)!;
+    const input: ReportInput = {
+      ...buildReport(visible, s.answers.filter((a) => a.question_id.startsWith("uuid-") && visible.questions.some((q) => q.id === a.question_id)), attachmentOnly),
+      clientName: "Avery Fairbrook",
+      kind: "pre",
+      completedAt: "2026-11-30T12:00:00Z",
+      complete: false,
+      libraryVersion: "x",
+    };
+    const r = designReport(input, PRE_PROGRAM_TEMPLATE);
+    assert.deepEqual(r.sections.map((x) => x.id), ["attachment"]);
+    assert.equal(r.complete, false);
+  });
+
+  test("post-program reports are refused until their template is built", () => {
+    assert.throws(() => designReport({ ...reportFor(randomAnswers(1)), kind: "post" }, PRE_PROGRAM_TEMPLATE));
+  });
+});

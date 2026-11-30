@@ -1,6 +1,5 @@
 // The plain frame every signed-in page sits in: who is signed in, the way
-// out, and a note that only fake people are in the system. The designed
-// screens come in build step 4.
+// out, and a note that only fake people are in the system.
 
 import Link from "next/link";
 
@@ -12,15 +11,18 @@ export function Frame({
   name,
   role,
   links = [],
+  wide = false,
   children,
 }: {
   name: string;
   role: keyof typeof ROLE_LABEL;
   links?: { href: string; label: string }[];
+  /** Wider page, for the designed report. */
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-10 sm:px-8">
+    <div className={`mx-auto w-full flex-1 px-5 py-10 sm:px-8 ${wide ? "max-w-4xl" : "max-w-3xl"}`}>
       <header className="mb-10 flex flex-wrap items-baseline justify-between gap-4 border-b border-pinnacle-gray-blue/40 pb-4">
         <p className="text-sm uppercase tracking-[0.3em] text-pinnacle-gray-blue">Pinnacle</p>
         <nav className="flex flex-wrap items-baseline gap-x-5 gap-y-2 text-sm">

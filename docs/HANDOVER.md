@@ -82,9 +82,12 @@ Supabase project to another region (recreate project, rerun migrations).
   from Appendix 3 of Pinnacle Leadership Frameworks v17.0 (final content).
 - `content/fixtures/mike-evolve-pre-2026-11-18.json`: Mike's answers and
   Evolve's scores, used as a test case.
-- Fixed report text (introductions, How to Read, section intros, summary
-  questions) for the pre and post templates is in the two Evolve example PDFs
-  Mike supplied; not yet extracted into the repo.
+- `content/report-template-pre-v1.json`: the pre-program report's fixed text
+  (introduction, How to Read, section introductions, domain descriptions,
+  the two-ended labels for the Inner Leadership traits, and "Bringing It All
+  Together"), taken from the Jan 2026 pre-program report docx and lightly
+  edited for British spelling and current domain names. Sharon to review.
+  The post-program text is still only in the Evolve example PDF.
 
 ## Build order (from the blueprint)
 
@@ -257,6 +260,42 @@ Supabase project to another region (recreate project, rerun migrations).
     clients, the full report for the Admin, and idle sign-out (24 of 24
     checks). The live project still needs the settings below.
 
+- Step 4 (the real report) built on branch `claude/project-thread-jt80tz`,
+  30 Nov 2026, following the designer's "Pinnacle Report v5.5" mock-up
+  (Mike chose to follow it closely, then asked for an exact replica):
+  - `src/lib/report/pdf.tsx` builds the A4 PDF on the server
+    (@react-pdf/renderer), served by `/team/report/[id]/pdf` (team only,
+    same section rules as the page, never cached). The report page shows
+    that same PDF in the page (`?inline=1`), so screen and download always
+    match; the old on-screen version was removed.
+  - Every size, weight, colour and position was measured from the v5.5 PDF
+    (pdfplumber) and the rendered PDF was measured the same way: text
+    positions match to the point. Where the designer's spacing varies
+    between blocks, the average is used. To check a change, render the
+    report, measure both PDFs and compare page by page.
+  - Two-column text (introduction, summary) is split with real font
+    measurements in `src/lib/report/columns.ts`.
+  - Four chart types, with shared geometry in `src/lib/report/charts.ts`:
+    radar (Outer Leadership, Psychological Health), position bars, two-ended
+    bars (Inner Leadership) and a ring (Attachment).
+  - Fonts as in v5.5: Nohemi Regular (headlines), Geist Regular (body) and
+    Geist Bold (domain names on opening pages), from the files Mike
+    supplied; logo PNGs in `public/brand/` are Mike's files, cropped and
+    resized only.
+  - The design's photos are in `public/report/` (cover, introduction,
+    Attachment, Psychological Health line art, summary). Mike's rule: if a
+    photo is part of something he supplies, its licence is in place.
+  - Domain orders, "(reversed score)" headings and "(reverse scored)" radar
+    labels follow v5.5 (orders and the reversed flag live in
+    `content/report-template-pre-v1.json`).
+  - Left out on purpose: Psychological Health part 2 (clinical screenings
+    that are not collected) and the second "Submission 2" series (that is
+    the post-program report, step 7). The legend says "Submission 1", as in
+    the design.
+  - Checked end to end against a local Supabase: client submits, Admin page
+    and PDF (18 pages), coach PDF holds only Attachment, signed-out and
+    client requests refused (15 of 15 checks). 77 unit tests pass.
+
 ## Settings (environment variables)
 
 Names are in `.env.example`. Values never go in git or chat; Mike enters them
@@ -279,21 +318,23 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 
 ## Next steps
 
-1. Logins pull request merged 30 Nov 2026 (settings above done first).
-   Supabase did not pick up that merge (no run in its Branching logs), so a
-   small follow-up merge re-triggered the database update. If a migration
-   ever goes missing again, check Branching, View Logs in Supabase first.
-   Next: create Mike's own login in
-   Supabase (Authentication, Users, add user, with his
-   mike@pinnaclepsychedelicleaders.com address and "auto confirm"); it becomes the Admin. Then
-   sign in, set up two-factor, and create fake coach and client logins from
-   "Logins and coach access".
-2. Then step 4: the real report (brand, charts, pre template, PDF).
+1. Logins pull request merged 30 Nov 2026. Supabase did not pick up that
+   merge (no run in its Branching logs), so a small follow-up merge
+   re-triggered the database update. If a migration ever goes missing again,
+   check Branching, View Logs in Supabase first. Mike's Admin login is
+   created and two-factor set up (done 30 Nov 2026).
+2. Step 4 pull request: Mike reviews the report in the deploy preview, then
+   merges. Sharon reviews the report wording.
+3. Then step 5: campaigns and client hub, autosave and resume.
 
 ## Open items
 
-- Nohemi headline font files (Mike to supply; do not substitute)
-- Pinnacle logo asset file (Mike to supply; never recreate)
+- Nohemi font and logo files: supplied by Mike (30 Nov 2026) and in use.
+  Nohemi's licence forbids modifying the font files.
+- Report wording for Sharon: the edits to the copied text, the cover title
+  "Pre-program report", and some narratives in the library that mix US and
+  British spelling. The old Psychological Health part 2 docx says
+  "Psilocybin-assisted", against the house terms.
 - Inner Leadership question stem (see Content)
 - Survey answer scale: only the end labels are confirmed (1 strongly
   disagree, 5 strongly agree); labels for 2 to 4 are not shown until confirmed.
