@@ -152,10 +152,9 @@ Supabase project to another region (recreate project, rerun migrations).
 
 ## Next steps
 
-1. Mike: merge the "load the questions and narratives" pull request (one
-   Netlify production deploy; Supabase then creates and fills the tables).
-   Afterwards the Table Editor should show sections (4), domains (17),
-   question_sets (1), questions (70), narrative_libraries (1), narratives (85).
+1. Done 30 Nov 2026: pull request #4 merged; Supabase shows the six content
+   tables (70 questions, 85 narratives checked in the Table Editor) and
+   `deploy_check` is gone.
 2. Step 2, part 3: a plain survey page and a plain report page using fake
    clients only. Needs a decision on how the app reads the content tables
    before logins exist (see Open items).
