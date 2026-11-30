@@ -302,15 +302,11 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 
 ## Next steps
 
-1. Logins pull request merged 30 Nov 2026 (settings above done first).
-   Supabase did not pick up that merge (no run in its Branching logs), so a
-   small follow-up merge re-triggered the database update. If a migration
-   ever goes missing again, check Branching, View Logs in Supabase first.
-   Next: create Mike's own login in
-   Supabase (Authentication, Users, add user, with his
-   mike@pinnaclepsychedelicleaders.com address and "auto confirm"); it becomes the Admin. Then
-   sign in, set up two-factor, and create fake coach and client logins from
-   "Logins and coach access".
+1. Logins pull request merged 30 Nov 2026. Supabase did not pick up that
+   merge (no run in its Branching logs), so a small follow-up merge
+   re-triggered the database update. If a migration ever goes missing again,
+   check Branching, View Logs in Supabase first. Mike's Admin login is
+   created and two-factor set up (done 30 Nov 2026).
 2. Step 4 pull request: Mike reviews the report in the deploy preview, then
    merges. Sharon reviews the report wording.
 3. Then step 5: campaigns and client hub, autosave and resume.
