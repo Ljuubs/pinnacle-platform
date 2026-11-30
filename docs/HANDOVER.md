@@ -1,6 +1,6 @@
 # Handover: Pinnacle Assessment Platform
 
-Status as of 30 Nov 2026 (end of the content-loading session). Read `CLAUDE.md` first (rules and decisions), then this
+Status as of 30 Nov 2026 (end of the survey-and-report-pages session). Read `CLAUDE.md` first (rules and decisions), then this
 file (history, current state, next steps). Update the "Current state" and "Next
 steps" sections at the end of every working session.
 
@@ -150,24 +150,87 @@ Supabase project to another region (recreate project, rerun migrations).
   tests use Node's built-in runner. `tsconfig.json` now allows `.ts` import
   paths for this. `@types/node` moved to v22 to match Node 22.
 
+- Step 2, part 3 (30 Nov 2026, pull request "plain survey and report pages"):
+  fake clients take the survey, it is scored and saved, and a plain report
+  appears. Decision (Mike, 30 Nov 2026): before logins, the app reads the
+  database with a private server-only Supabase secret key, so the narratives
+  are never publicly readable.
+  - `supabase/migrations/20261201010000_clients_and_assessments.sql`: tables
+    `clients` (the centre of every record; `is_fake` must be true, so the
+    database refuses real clients until that rule is deliberately removed),
+    `assignments` (subject and respondent stored separately, for 360° later;
+    kind pre/post; question set), `answers` (raw, kept forever) and
+    `domain_scores` (one per domain per formula version, with the raw sum so
+    the exact score is never lost). Seeds three fake clients, each with one
+    pre-program assessment. Database rules: answers only to questions in the
+    assessment's own question set; nothing changes once submitted; scores and
+    submitted assessments can never be changed or deleted.
+  - Submitting is one database step, `submit_assessment`: answers, scores and
+    "complete" are saved together or not at all, and the database checks the
+    scores' counts and sums against the answers. It is the only way to write
+    answers and scores.
+  - Table rights: the public roles (`anon`, `authenticated`) have no rights on
+    any table, on top of row-level security; logins (step 3) grant back what
+    each role needs. The server role (`service_role`, which the secret key
+    uses) can read content, read and start assessments, and submit; it can
+    delete nothing and cannot edit content.
+  - Server code in `src/lib/server/` (`import "server-only"`, so the build
+    fails if browser code ever imports it): `supabase.ts` (the connection),
+    `assessments.ts` (all reads and writes; every function checks demo access
+    first), `demo-access.ts` (the preview password).
+  - Pure logic in `src/lib/assessments/build.ts`: turns database rows into the
+    scoring engine's shapes, builds the submission, and builds the report.
+    Each time a report is shown, the scores are worked out again from the raw
+    answers and the report is refused if any stored score disagrees.
+  - Pages under `/demo` (plain, unbranded): `/demo/sign-in`, `/demo` (fake
+    clients and their assessments; start a new one), `/demo/survey/[id]` (all
+    70 statements on one page, 1 to 5), `/demo/report/[id]` (17 domains by
+    section with score, score range and narrative; appendix of answers).
+  - Preview password: `/demo` needs the `DEMO_PASSWORD` setting (16+
+    characters). Without it the preview is closed. A one-way fingerprint of
+    the password is kept in a cookie for 12 hours. Added because the site
+    address is public and anyone could otherwise read the narratives by taking
+    the survey. Replaced by real logins in step 3.
+  - Tests: 73 with a test database (53 without). `npm test` now runs test
+    files one at a time (`--test-concurrency=1`) because the database test
+    files share one throwaway database. Database test helpers are in
+    `src/lib/testing/database.ts`; they create Supabase's three roles in a
+    plain Postgres so the table-rights tests mean the same thing there.
+  - Not yet checked against the real Supabase: the database changes only
+    reach Supabase when the pull request merges, so the full survey-to-report
+    run can only be checked on the live site after merging (see Next steps).
+
+## Settings (environment variables)
+
+Names are in `.env.example`. Values never go in git or chat; Mike enters them
+in Netlify (site configuration, environment variables), for all deploy
+contexts, and a new deploy is needed before changes take effect.
+
+| Name | Value | Secret? |
+| --- | --- | --- |
+| `SUPABASE_URL` | `https://uxmjmifzcvodrhvpnhvr.supabase.co` | No |
+| `SUPABASE_SECRET_KEY` | A Supabase secret key (starts `sb_secret_`), made in Supabase under Settings, API Keys, named for its use (e.g. `netlify-server`) so it can be rotated alone | Yes: mark as secret |
+| `DEMO_PASSWORD` | A long random password from a password manager, 16+ characters | Yes: mark as secret |
+
 ## Next steps
 
-1. Done 30 Nov 2026: pull request #4 merged; Supabase shows the six content
-   tables (70 questions, 85 narratives checked in the Table Editor) and
-   `deploy_check` is gone.
-2. Step 2, part 3: a plain survey page and a plain report page using fake
-   clients only. Needs a decision on how the app reads the content tables
-   before logins exist (see Open items).
+1. Mike: enter the three settings above in Netlify (screenshot first, so the
+   steps can be guided from his screen), then merge the "plain survey and
+   report pages" pull request (one production deploy; Supabase then adds the
+   new tables and the three fake clients).
+2. After merging: sign in at https://pinnacle-assessment-hub.netlify.app/demo,
+   take one fake client's survey, and check the report (17 domains, each
+   narrative matching its score range). Then step 3: logins and access rules.
 
 ## Open items
 
 - Nohemi headline font files (Mike to supply; do not substitute)
 - Pinnacle logo asset file (Mike to supply; never recreate)
 - Inner Leadership question stem (see Content)
-- How the app reads content before logins exist (step 2, part 3): either a
-  server-only Supabase key kept in Netlify's environment variables, or
-  public read rules on the content tables. Recommendation: server-only key,
-  because the narratives are Pinnacle's intellectual property.
+- Survey answer scale: only the end labels are confirmed (1 strongly
+  disagree, 5 strongly agree); labels for 2 to 4 are not shown until confirmed.
+- The `/demo` pages and the preview password are temporary; remove them when
+  logins arrive (step 3).
 - Email-sending service (choose at build step 6)
 - Lawyer: which privacy laws apply; data region
 - Before real data: specialist security review, penetration test, a review gate
