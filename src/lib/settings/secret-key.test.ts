@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cleanSecretKey, describeSecretKey, looksLikeSecretKey } from "./secret-key.ts";
+import { cleanSecretKey, describeSecretKey, looksLikePublishableKey, looksLikeSecretKey } from "./secret-key.ts";
 
 // An invented key in the right shape. Not a real key.
 const fake = "sb_secret_abcde" + "FGHIJ0123456789-_klmnopqrstuv";
@@ -31,4 +31,10 @@ test("the log description never includes more than the first 15 characters", () 
   assert.ok(!text.includes(fake.slice(15, 20)));
   assert.match(text, /^44 characters/);
   assert.match(describeSecretKey(cleanSecretKey(`${fake}•`)), /unexpected characters: 1/);
+});
+
+test("the publishable key's shape is checked", () => {
+  assert.ok(looksLikePublishableKey("sb_publishable_" + "abcDEF123-_x"));
+  assert.ok(!looksLikePublishableKey(fake));
+  assert.ok(!looksLikePublishableKey("sb_publishable_"));
 });

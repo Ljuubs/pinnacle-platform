@@ -1,6 +1,6 @@
 # Handover: Pinnacle Assessment Platform
 
-Status as of 30 Nov 2026 (end of the survey-and-report-pages session). Read `CLAUDE.md` first (rules and decisions), then this
+Status as of 30 Nov 2026 (end of the logins-and-access-rules session, build step 3). Read `CLAUDE.md` first (rules and decisions), then this
 file (history, current state, next steps). Update the "Current state" and "Next
 steps" sections at the end of every working session.
 
@@ -210,6 +210,53 @@ Supabase project to another region (recreate project, rerun migrations).
     same key worked, so a hidden space or line break in the paste is the
     likely cause.
 
+- Step 3 (30 Nov 2026, pull request "logins and access rules"): logins, the
+  three access levels, and two-factor login, enforced in the database.
+  - `supabase/migrations/20261202010000_logins_and_access.sql`:
+    `app_users` (each login's access level: admin, coach or client; a client
+    login belongs to one client record), `account_invites` (an Admin prepares
+    a login; when the login is created in Supabase Auth with that email, a
+    trigger turns the invite into an `app_users` row), `coach_clients` and
+    `coach_sections` (which clients a coach has, and which of the four report
+    sections are open to them per client; none by default; removing the
+    client closes the sections). Mike's own invite (Admin) is seeded.
+  - Rules (row-level security): Admins see everything; coaches see assigned
+    clients and their assessments, and scores, answers and narratives only
+    for opened sections; clients see their own record, their assessments and
+    the questions, but no scores or narratives (reports reach clients only
+    once released, step 6). Admins and coaches get nothing at all unless the
+    session has passed two-factor login (`aal2`); a client who has switched
+    two-factor on must use it too. A login with no access level sees nothing.
+  - `submit_assessment` now runs as the client: only the client who answers
+    the assessment can submit it (not even an Admin), and the database now
+    also checks each score's display value and score range from its raw sum
+    (rescaled-v1 only), so a hand-crafted request cannot store a wrong range.
+  - The secret key (`service_role`) now has no rights on any table; the app
+    uses it only to create logins (`src/lib/server/accounts.ts`, after
+    checking the caller is an Admin). Every other read and write runs as the
+    signed-in person (`userDatabase()` in `src/lib/server/supabase.ts`).
+  - App: `/sign-in` (email and password, sent from the browser straight to
+    Supabase so its per-address limits on repeated attempts apply),
+    `/two-factor` (set up an authenticator app with a QR code, or enter the
+    code), `/team` (clients), `/team/report/[id]` (plain report, only the
+    sections the viewer may see), `/team/accounts` (Admins: create logins
+    with a password the Admin chooses, assign clients to coaches, tick open
+    sections), `/portal` (client: their assessments) and
+    `/portal/survey/[id]`. `src/proxy.ts` keeps logins fresh and signs out
+    idle sessions: 30 minutes for two-factor sessions (the team), 2 hours
+    otherwise (clients, until autosave in step 5). The `/demo` pages and
+    the `DEMO_PASSWORD` setting are gone.
+  - Tests: 100 pass with a test database (`access.test.ts` signs in as each
+    role and checks what the database returns). The test helpers add a small
+    stand-in for Supabase's auth schema.
+  - Checked end to end on 30 Nov 2026 against a full local copy of Supabase
+    (Supabase CLI in Docker, all migrations applied by Supabase itself):
+    Admin two-factor set-up, creating coach and client logins, assigning a
+    client and opening one section, a client taking the survey, the coach
+    seeing only that client and only that section, "not found" for other
+    clients, the full report for the Admin, and idle sign-out (24 of 24
+    checks). The live project still needs the settings below.
+
 ## Settings (environment variables)
 
 Names are in `.env.example`. Values never go in git or chat; Mike enters them
@@ -219,16 +266,26 @@ contexts, and a new deploy is needed before changes take effect.
 | Name | Value | Secret? |
 | --- | --- | --- |
 | `SUPABASE_URL` | `https://uxmjmifzcvodrhvpnhvr.supabase.co` | No |
-| `SUPABASE_SECRET_KEY` | A Supabase secret key (starts `sb_secret_`), made in Supabase under Settings, API Keys, named for its use (today `netlify_server`) so it can be rotated alone | Yes: mark as secret |
-| `DEMO_PASSWORD` | A long random password from a password manager, 16+ characters | Yes: mark as secret |
+| `SUPABASE_PUBLISHABLE_KEY` | The project's publishable key (starts `sb_publishable_`), from Supabase under Settings, API Keys | No (the database rules protect everything it can reach) |
+| `SUPABASE_SECRET_KEY` | A Supabase secret key (starts `sb_secret_`), today `netlify_server_2`. Used only to create logins | Yes: mark as secret |
+
+`DEMO_PASSWORD` is no longer used and can be deleted from Netlify.
+
+Supabase settings this step relies on (Authentication section of the
+dashboard): TOTP (App Authenticator) multi-factor enabled (checked: on, 30
+Nov 2026); "Allow new users to sign up" switched OFF, so only Admins create
+logins (switched off by Mike and checked, 30 Nov 2026).
+`SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
 
 ## Next steps
 
-1. Mike: merge PR #6 (one production deploy) so the live /demo works, then
-   make a fresh Supabase secret key and swap it into Netlify, retiring
-   netlify_server (part of that key was briefly read during the fix; it
-   never reached chat or git).
-2. Then step 3: logins and access rules (one task per chat).
+1. Logins pull request merged 30 Nov 2026 (settings above done first).
+   Next: create Mike's own login in
+   Supabase (Authentication, Users, add user, with his
+   mike@pinnaclepsychedelicleaders.com address and "auto confirm"); it becomes the Admin. Then
+   sign in, set up two-factor, and create fake coach and client logins from
+   "Logins and coach access".
+2. Then step 4: the real report (brand, charts, pre template, PDF).
 
 ## Open items
 
@@ -237,8 +294,15 @@ contexts, and a new deploy is needed before changes take effect.
 - Inner Leadership question stem (see Content)
 - Survey answer scale: only the end labels are confirmed (1 strongly
   disagree, 5 strongly agree); labels for 2 to 4 are not shown until confirmed.
-- The `/demo` pages and the preview password are temporary; remove them when
-  logins arrive (step 3).
+- Lost phone / two-factor reset and password reset: not built yet (team
+  management, step 10; reset emails need the email service, step 6). Until
+  then a lost authenticator is fixed in the Supabase dashboard.
+- Clients' two-factor login is offered, not required (confirmed by Mike,
+  30 Nov 2026).
+- For the security specialist: Supabase's sign-in limit is per address
+  (150 password attempts per 5 minutes); no per-account lockout yet. Idle
+  sign-out is enforced by the app (Supabase's own session limits are a paid
+  feature).
 - Email-sending service (choose at build step 6)
 - Lawyer: which privacy laws apply; data region
 - Before real data: specialist security review, penetration test, a review gate
