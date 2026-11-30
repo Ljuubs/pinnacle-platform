@@ -196,9 +196,19 @@ Supabase project to another region (recreate project, rerun migrations).
     files share one throwaway database. Database test helpers are in
     `src/lib/testing/database.ts`; they create Supabase's three roles in a
     plain Postgres so the table-rights tests mean the same thing there.
-  - Not yet checked against the real Supabase: the database changes only
-    reach Supabase when the pull request merges, so the full survey-to-report
-    run can only be checked on the live site after merging (see Next steps).
+  - Checked end to end against the real Supabase on 30 Nov 2026 (on the
+    free Deploy Preview of PR #6): fake client Avery Fairbrook's survey was
+    submitted with a known answer pattern, and all 17 scores, score ranges
+    and narratives on the report matched the scoring engine run separately.
+  - Two setting slips on the way, both fixed (PR #6 and in Netlify):
+    the key's name was first pasted instead of the key (Netlify's secret
+    scan then stopped the publish, because that name also appears in the
+    Next.js runtime's files); then Supabase refused the pasted key
+    ("Invalid API key") although its last four characters matched. PR #6
+    takes any spaces or line breaks out of the key, checks its shape, and on
+    a refusal logs only its length and first 15 characters. With that, the
+    same key worked, so a hidden space or line break in the paste is the
+    likely cause.
 
 ## Settings (environment variables)
 
@@ -209,18 +219,16 @@ contexts, and a new deploy is needed before changes take effect.
 | Name | Value | Secret? |
 | --- | --- | --- |
 | `SUPABASE_URL` | `https://uxmjmifzcvodrhvpnhvr.supabase.co` | No |
-| `SUPABASE_SECRET_KEY` | A Supabase secret key (starts `sb_secret_`), made in Supabase under Settings, API Keys, named for its use (e.g. `netlify-server`) so it can be rotated alone | Yes: mark as secret |
+| `SUPABASE_SECRET_KEY` | A Supabase secret key (starts `sb_secret_`), made in Supabase under Settings, API Keys, named for its use (today `netlify_server`) so it can be rotated alone | Yes: mark as secret |
 | `DEMO_PASSWORD` | A long random password from a password manager, 16+ characters | Yes: mark as secret |
 
 ## Next steps
 
-1. Mike: enter the three settings above in Netlify (screenshot first, so the
-   steps can be guided from his screen), then merge the "plain survey and
-   report pages" pull request (one production deploy; Supabase then adds the
-   new tables and the three fake clients).
-2. After merging: sign in at https://pinnacle-assessment-hub.netlify.app/demo,
-   take one fake client's survey, and check the report (17 domains, each
-   narrative matching its score range). Then step 3: logins and access rules.
+1. Mike: merge PR #6 (one production deploy) so the live /demo works, then
+   make a fresh Supabase secret key and swap it into Netlify, retiring
+   netlify_server (part of that key was briefly read during the fix; it
+   never reached chat or git).
+2. Then step 3: logins and access rules (one task per chat).
 
 ## Open items
 

@@ -12,6 +12,8 @@ import "server-only";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+import { cleanSecretKey, describeSecretKey, looksLikeSecretKey } from "../settings/secret-key.ts";
+
 let client: SupabaseClient | undefined;
 
 export class MissingSettingError extends Error {
@@ -26,12 +28,22 @@ function setting(name: "SUPABASE_URL" | "SUPABASE_SECRET_KEY"): string {
 
 export function database(): SupabaseClient {
   if (!client) {
-    const key = setting("SUPABASE_SECRET_KEY");
-    if (!key.startsWith("sb_secret_")) {
-      throw new MissingSettingError("SUPABASE_SECRET_KEY should be a Supabase secret key (it starts with sb_secret_).");
+    const cleaned = cleanSecretKey(setting("SUPABASE_SECRET_KEY"));
+    const about = describeSecretKey(cleaned);
+    if (!looksLikeSecretKey(cleaned.key)) {
+      throw new MissingSettingError(`SUPABASE_SECRET_KEY should be a Supabase secret key (sb_secret_ then letters and digits). Saved value: ${about}.`);
     }
-    client = createClient(setting("SUPABASE_URL"), key, {
+    client = createClient(setting("SUPABASE_URL"), cleaned.key, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: {
+        // If Supabase refuses the key, say which key was sent (safely), so a
+        // wrong paste in Netlify can be told apart from a code fault.
+        fetch: async (input, init) => {
+          const response = await fetch(input, init);
+          if (response.status === 401) console.error(`Supabase refused SUPABASE_SECRET_KEY (${about}).`);
+          return response;
+        },
+      },
     });
   }
   return client;
