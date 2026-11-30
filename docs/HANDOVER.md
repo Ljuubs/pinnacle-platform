@@ -82,9 +82,12 @@ Supabase project to another region (recreate project, rerun migrations).
   from Appendix 3 of Pinnacle Leadership Frameworks v17.0 (final content).
 - `content/fixtures/mike-evolve-pre-2026-11-18.json`: Mike's answers and
   Evolve's scores, used as a test case.
-- Fixed report text (introductions, How to Read, section intros, summary
-  questions) for the pre and post templates is in the two Evolve example PDFs
-  Mike supplied; not yet extracted into the repo.
+- `content/report-template-pre-v1.json`: the pre-program report's fixed text
+  (introduction, How to Read, section introductions, domain descriptions,
+  the two-ended labels for the Inner Leadership traits, and "Bringing It All
+  Together"), taken from the Jan 2026 pre-program report docx and lightly
+  edited for British spelling and current domain names. Sharon to review.
+  The post-program text is still only in the Evolve example PDF.
 
 ## Build order (from the blueprint)
 
@@ -257,6 +260,26 @@ Supabase project to another region (recreate project, rerun migrations).
     clients, the full report for the Admin, and idle sign-out (24 of 24
     checks). The live project still needs the settings below.
 
+- Step 4 (the real report) built on branch `claude/project-thread-jt80tz`,
+  30 Nov 2026, following the designer's "Pinnacle Report v5.5" mock-up
+  (Mike chose to follow it closely):
+  - `src/app/report/report-view.tsx` draws the report on screen;
+    `src/lib/report/pdf.tsx` builds the A4 PDF on the server
+    (@react-pdf/renderer), served by `/team/report/[id]/pdf` (team only,
+    same section rules as the page, never cached).
+  - Four chart types, with shared geometry in `src/lib/report/charts.ts`:
+    radar (Outer Leadership, Psychological Health), position bars, two-ended
+    bars (Inner Leadership) and a ring (Attachment).
+  - Fonts: Nohemi Light (headlines) and Geist (body), from the files Mike
+    supplied; logo PNGs in `public/brand/` are Mike's files, cropped and
+    resized only.
+  - Left out on purpose: Psychological Health part 2 (clinical screenings
+    that are not collected), "reverse scored" labels, and the mock-up's
+    stock photos (licence unknown).
+  - Checked end to end against a local Supabase: client submits, Admin page
+    and PDF (18 pages), coach PDF holds only Attachment, signed-out and
+    client requests refused (15 of 15 checks). 76 unit tests pass.
+
 ## Settings (environment variables)
 
 Names are in `.env.example`. Values never go in git or chat; Mike enters them
@@ -288,12 +311,19 @@ logins (switched off by Mike and checked, 30 Nov 2026).
    mike@pinnaclepsychedelicleaders.com address and "auto confirm"); it becomes the Admin. Then
    sign in, set up two-factor, and create fake coach and client logins from
    "Logins and coach access".
-2. Then step 4: the real report (brand, charts, pre template, PDF).
+2. Step 4 pull request: Mike reviews the report in the deploy preview, then
+   merges. Sharon reviews the report wording.
+3. Then step 5: campaigns and client hub, autosave and resume.
 
 ## Open items
 
-- Nohemi headline font files (Mike to supply; do not substitute)
-- Pinnacle logo asset file (Mike to supply; never recreate)
+- Nohemi font and logo files: supplied by Mike (30 Nov 2026) and in use.
+  Nohemi's licence forbids modifying the font files.
+- Report wording for Sharon: the edits to the copied text, the cover title
+  "Pre-program report", and some narratives in the library that mix US and
+  British spelling. The old Psychological Health part 2 docx says
+  "Psilocybin-assisted", against the house terms.
+- Stock photos from the v5.5 mock-up: left out until their licence is known.
 - Inner Leadership question stem (see Content)
 - Survey answer scale: only the end labels are confirmed (1 strongly
   disagree, 5 strongly agree); labels for 2 to 4 are not shown until confirmed.

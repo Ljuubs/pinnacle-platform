@@ -1,10 +1,18 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import { GeistSans } from "geist/font/sans";
 import "./globals.css";
 
-// Geist is the Pinnacle body font, self-hosted (no calls to Google Fonts).
-// Nohemi (headlines) will be added once the font files are supplied.
+// Geist is the Pinnacle body font; Nohemi Light is the headline font (file
+// supplied by Pinnacle, free for commercial use under its licence). Both are
+// self-hosted, so no calls to outside font services.
 const geistSans = GeistSans;
+const nohemi = localFont({
+  src: "./fonts/Nohemi-Light.woff2",
+  weight: "300",
+  variable: "--font-nohemi",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Pinnacle",
@@ -14,7 +22,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} h-full antialiased`}>
+    <html lang="en" className={`${geistSans.variable} ${nohemi.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans">{children}</body>
     </html>
   );

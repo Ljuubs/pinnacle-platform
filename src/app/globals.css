@@ -14,6 +14,7 @@
   --color-pinnacle-gray-blue: var(--pinnacle-gray-blue);
   --color-pinnacle-violet: var(--pinnacle-violet);
   --font-sans: var(--font-geist-sans);
+  --font-display: var(--font-nohemi);
 }
 
 body {
