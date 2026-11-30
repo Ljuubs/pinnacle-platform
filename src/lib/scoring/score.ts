@@ -4,7 +4,7 @@
 
 import { CURRENT_FORMULA, SCALE_MAX, SCALE_MIN, type ScoringFormula } from "./formulas.ts";
 import { narrativeFor } from "./narratives.ts";
-import { rangeForFraction, roundHalfUp } from "./ranges.ts";
+import { rangeForFraction, displayToTenth } from "./ranges.ts";
 import type { Answer, Domain, DomainResult, NarrativeLibrary, Question, QuestionId } from "./types.ts";
 
 export class AnswerError extends Error {
@@ -66,7 +66,7 @@ export function scoreAssessment(input: ScoreInput): DomainResult[] {
       questionCount: domainQuestions.length,
       rawSum,
       score,
-      displayScore: roundHalfUp(fraction),
+      displayScore: displayToTenth(fraction),
       range,
       narrative: narrativeFor(narratives, domain.id, range),
     };

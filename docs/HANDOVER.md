@@ -104,24 +104,24 @@ Supabase project to another region (recreate project, rerun migrations).
 
 - Step 1 nearly done: starter app live on Netlify; Supabase project created and
   linked to GitHub.
-- Still waiting on Mike: in Supabase → Project Settings → Integrations → GitHub,
-  turn on "Deploy to production", set production branch to `main`, save. Then a
-  tiny test migration confirms Supabase applies database changes from the repo
-  (fallback: Mike pastes SQL into the Supabase SQL editor).
-- Step 2, part 1 done (30 Nov 2026, branch `step-2-scoring-engine`, pull request
-  open): the scoring engine in `src/lib/scoring/`. Pure functions, no database.
+- Supabase "Deploy to production" is on, with production branch `main`
+  (confirmed on the dashboard 30 Nov 2026). Not yet proven: a tiny test
+  migration in `supabase/migrations/` should confirm Supabase applies database
+  changes when `main` changes (fallback: Mike pastes SQL into the SQL editor).
+- Step 2, part 1 done (30 Nov 2026, pull request #1, merged to `main`): the scoring engine in `src/lib/scoring/`. Pure functions, no database.
   - `formulas.ts`: `rescaled-v1` (current, approved) and `evolve-legacy` (for
     comparison). Scores are held as whole-number fractions so decimal rounding
     error can never move a score across a range limit.
   - `ranges.ts`: the five score ranges, chosen from the exact score; display
-    rounds halves up.
+    shows the nearest tenth, halves rounding up (Mike's decision, 30 Nov 2026:
+    6.25 shows as 6.3, 12.5 stays 12.5).
   - `narratives.ts`: picks the narrative for a domain and range; a missing or
     blank narrative is an error, never a blank report.
   - `score.ts`: validates answers (complete, each once, whole numbers 1–5),
     applies reverse scoring, returns per-domain results recording the formula
     version.
   - Tests: `npm test` (Node's built-in test runner; no test library needed).
-    23 tests, including all 17 of Evolve's scores reproduced from Mike's answers
+    25 tests, including all 17 of Evolve's scores reproduced from Mike's answers
     and a sweep of every possible total in every domain checking the narrative
     matches the range.
 - Technical note: `npm install vitest` fails with an npm bug ("edgesOut"), so
@@ -130,10 +130,10 @@ Supabase project to another region (recreate project, rerun migrations).
 
 ## Next steps
 
-1. Mike: review and merge the scoring-engine pull request (merging to `main`
-   costs one Netlify production deploy; nothing visible changes on the site).
-2. Step 2, part 2: load questions, domains and narratives into Supabase (needs
-   the "Deploy to production" switch above), then a plain survey page and a
+1. Mike: merge the "show scores to the nearest tenth" pull request (one
+   Netlify production deploy).
+2. Step 2, part 2: confirm automatic migrations with a tiny test migration,
+   then load questions, domains and narratives into Supabase, then a plain survey page and a
    plain report page using fake clients only.
 
 ## Open items
@@ -141,8 +141,6 @@ Supabase project to another region (recreate project, rerun migrations).
 - Nohemi headline font files (Mike to supply; do not substitute)
 - Pinnacle logo asset file (Mike to supply; never recreate)
 - Inner Leadership question stem (see Content)
-- Report rounding: display rounds halves up (12.5 shows as 13). Confirm with
-  Sharon if a different convention is wanted.
 - Email-sending service (choose at build step 6)
 - Lawyer: which privacy laws apply; data region
 - Before real data: specialist security review, penetration test, a review gate

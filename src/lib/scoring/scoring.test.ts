@@ -10,6 +10,7 @@ import mikeFixture from "../../../content/fixtures/mike-evolve-pre-2026-11-18.js
 import {
   AnswerError,
   CURRENT_FORMULA,
+  displayToTenth,
   EVOLVE_LEGACY,
   RESCALED_V1,
   effectiveAnswer,
@@ -89,8 +90,9 @@ describe("score ranges", () => {
   });
 
   test("chosen from the exact score, not the rounded one", () => {
-    // 20.4 rounds to 20 for display, but it is above 20, so it is range 2.
-    assert.equal(rangeForFraction({ numerator: 204, denominator: 10 }), 2);
+    // 20.04 displays as 20.0, but it is above 20, so it is range 2.
+    assert.equal(rangeForFraction({ numerator: 2004, denominator: 100 }), 2);
+    assert.equal(displayToTenth({ numerator: 2004, denominator: 100 }), 20);
     // 80.0 exactly is range 4.
     assert.equal(rangeForFraction({ numerator: 800, denominator: 10 }), 4);
   });
@@ -116,6 +118,32 @@ describe("score ranges", () => {
     assert.throws(() => rangeForScore(-1), RangeError);
     assert.throws(() => rangeForScore(101), RangeError);
     assert.throws(() => rangeForScore(50.5), RangeError);
+  });
+});
+
+describe("display to the nearest tenth", () => {
+  test("whole and tenth scores show unchanged; hundredths round to a tenth, halves up", () => {
+    const show = (numerator: number, denominator: number) => displayToTenth({ numerator, denominator });
+    assert.equal(show(50, 1), 50);
+    assert.equal(show(125, 10), 12.5);
+    assert.equal(show(625, 100), 6.3);
+    assert.equal(show(1875, 100), 18.8);
+    assert.equal(show(3125, 100), 31.3);
+    assert.equal(show(100, 3), 33.3);
+    assert.equal(show(200, 3), 66.7);
+    assert.equal(show(0, 1), 0);
+    assert.equal(show(100, 1), 100);
+  });
+
+  test("every possible score in today's question set displays within 0.05 of its exact value", () => {
+    for (const n of [2, 4, 5, 10]) {
+      for (let sum = n; sum <= 5 * n; sum++) {
+        const f = RESCALED_V1.score(sum, n);
+        const shown = displayToTenth(f);
+        assert.ok(Math.abs(shown - f.numerator / f.denominator) <= 0.05 + 1e-9, `${n} questions, total ${sum}`);
+        assert.equal(Math.round(shown * 10), shown * 10, "has at most one decimal place");
+      }
+    }
   });
 });
 
@@ -167,9 +195,10 @@ describe("Mike's Evolve pre-program answers (18 Nov 2026)", () => {
     assert.equal(byDomain["agreeableness"].score, 100);
     assert.equal(byDomain["agreeableness"].range, 5);
     assert.equal(byDomain["neuroticism"].score, 12.5);
-    assert.equal(byDomain["neuroticism"].displayScore, 13);
+    assert.equal(byDomain["neuroticism"].displayScore, 12.5);
     assert.equal(byDomain["neuroticism"].range, 1);
     assert.equal(byDomain["anxiety-stress"].score, 6.25);
+    assert.equal(byDomain["anxiety-stress"].displayScore, 6.3);
     assert.equal(byDomain["anxiety-stress"].range, 1);
     assert.equal(byDomain["extraversion"].score, 50);
     assert.equal(byDomain["extraversion"].range, 3);

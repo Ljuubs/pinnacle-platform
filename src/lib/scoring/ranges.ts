@@ -26,7 +26,11 @@ export function rangeForScore(score: number): ScoreRange {
   return rangeForFraction({ numerator: score, denominator: 1 });
 }
 
-/** Rounds the exact fraction to a whole number (halves round up), without decimal error. */
-export function roundHalfUp({ numerator, denominator }: Fraction): number {
-  return Math.floor((2 * numerator + denominator) / (2 * denominator));
+/**
+ * Rounds the exact fraction to the nearest tenth (halves round up), for display.
+ * Worked in whole numbers to avoid decimal error: 6.25 shows as 6.3, 12.5 stays 12.5.
+ */
+export function displayToTenth({ numerator, denominator }: Fraction): number {
+  const tenths = Math.floor((20 * numerator + denominator) / (2 * denominator));
+  return tenths / 10;
 }
