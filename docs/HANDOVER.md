@@ -280,6 +280,9 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 ## Next steps
 
 1. Logins pull request merged 30 Nov 2026 (settings above done first).
+   Supabase did not pick up that merge (no run in its Branching logs), so a
+   small follow-up merge re-triggered the database update. If a migration
+   ever goes missing again, check Branching, View Logs in Supabase first.
    Next: create Mike's own login in
    Supabase (Authentication, Users, add user, with his
    mike@pinnaclepsychedelicleaders.com address and "auto confirm"); it becomes the Admin. Then
