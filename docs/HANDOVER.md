@@ -104,10 +104,10 @@ Supabase project to another region (recreate project, rerun migrations).
 
 - Step 1 nearly done: starter app live on Netlify; Supabase project created and
   linked to GitHub.
-- Still waiting on Mike: in Supabase → Project Settings → Integrations → GitHub,
-  turn on "Deploy to production", set production branch to `main`, save. Then a
-  tiny test migration confirms Supabase applies database changes from the repo
-  (fallback: Mike pastes SQL into the Supabase SQL editor).
+- Supabase "Deploy to production" is on, with production branch `main`
+  (confirmed on the dashboard 30 Nov 2026). Not yet proven: a tiny test
+  migration in `supabase/migrations/` should confirm Supabase applies database
+  changes when `main` changes (fallback: Mike pastes SQL into the SQL editor).
 - Step 2, part 1 done (30 Nov 2026, pull request #1, merged to `main`): the scoring engine in `src/lib/scoring/`. Pure functions, no database.
   - `formulas.ts`: `rescaled-v1` (current, approved) and `evolve-legacy` (for
     comparison). Scores are held as whole-number fractions so decimal rounding
@@ -131,9 +131,9 @@ Supabase project to another region (recreate project, rerun migrations).
 ## Next steps
 
 1. Mike: merge the "show scores to the nearest tenth" pull request (one
-   Netlify production deploy), and turn on the Supabase switch above.
-2. Step 2, part 2: load questions, domains and narratives into Supabase (needs
-   the "Deploy to production" switch above), then a plain survey page and a
+   Netlify production deploy).
+2. Step 2, part 2: confirm automatic migrations with a tiny test migration,
+   then load questions, domains and narratives into Supabase, then a plain survey page and a
    plain report page using fake clients only.
 
 ## Open items
