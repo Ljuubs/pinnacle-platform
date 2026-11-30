@@ -42,7 +42,7 @@ export interface DomainResult {
   rawSum: number;
   /** The exact score from 0 to 100. Used to choose the score range. */
   score: number;
-  /** The score rounded to a whole number, for display only. */
+  /** The score to the nearest tenth (for example 12.5), for display only. */
   displayScore: number;
   range: ScoreRange;
   narrative: string;

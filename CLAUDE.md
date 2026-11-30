@@ -38,7 +38,7 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
 - Domain score = (average answer − 1) ÷ 4 × 100. The formula is a setting;
   every stored score records its formula version; raw answers are kept forever.
 - Five score ranges: ≤20, >20–40, >40–60, >60–80, >80. Range is chosen from
-  the exact score, display rounds to whole numbers.
+  the exact score; display shows the nearest tenth (e.g. 12.5), halves round up.
 - 17 domains in 4 sections (Outer Leadership, Inner Leadership, Attachment,
   Psychological Health). Names follow the pre-program report: "Creative
   Problem Solving" (not "Breakthrough Thinking"), "Well-being".
