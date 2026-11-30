@@ -22,6 +22,39 @@ export function psqlJson<T>(sql: string): T {
 }
 
 /**
+ * A small stand-in for Supabase's auth schema: the logins table, the
+ * two-factor table, and the auth.uid() and auth.jwt() functions, which read
+ * the signed-in person's token from the request.jwt.claims setting exactly as
+ * Supabase does. Recreated empty for every test file.
+ */
+function createAuthStandIn(): void {
+  psql(`drop schema if exists auth cascade; create schema auth;
+    create table auth.users (id uuid primary key default gen_random_uuid(), email text);
+    create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id), status text not null);
+    create function auth.jwt() returns jsonb language sql stable as $$
+      select coalesce(nullif(current_setting('request.jwt.claim', true), ''), nullif(current_setting('request.jwt.claims', true), ''))::jsonb $$;
+    create function auth.uid() returns uuid language sql stable as $$
+      select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'))::uuid $$;
+    grant usage on schema auth to anon, authenticated, service_role;
+    grant execute on all functions in schema auth to anon, authenticated, service_role;`);
+}
+
+/** Creates a login (as Supabase Auth would) and returns its id. */
+export function createLogin(email: string): string {
+  return psql(`insert into auth.users (email) values ('${email.replace(/'/g, "''")}') returning id`).split("\n")[0];
+}
+
+/**
+ * Runs SQL as a signed-in person, the way Supabase runs every request from
+ * the app: as the authenticated role, with the person's token claims set.
+ * aal is "aal2" once they have passed two-factor login, otherwise "aal1".
+ */
+export function psqlAs(userId: string, sql: string, aal: "aal1" | "aal2" = "aal2"): string {
+  const claims = JSON.stringify({ sub: userId, role: "authenticated", aal }).replace(/'/g, "''");
+  return psql(`set role authenticated; set request.jwt.claims = '${claims}'; ${sql}`);
+}
+
+/**
  * Starts from an empty public schema and applies every migration in order,
  * each in one transaction, as Supabase does. Supabase's built-in roles
  * (anon, authenticated, service_role) are created first if missing, so a plain
@@ -34,6 +67,7 @@ export function applyAllMigrations(): void {
     if not exists (select from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
   end $$;`);
   psql("drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;");
+  createAuthStandIn();
   const dir = new URL("../../../supabase/migrations/", import.meta.url);
   for (const name of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
     execFileSync("psql", [databaseUrl!, "-X", "-q", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-f", new URL(name, dir).pathname], {

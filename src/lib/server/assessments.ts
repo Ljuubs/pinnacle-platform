@@ -1,8 +1,9 @@
-// Data access for the demo survey and report. Server only.
+// Reading and writing assessments. Server only.
 //
-// Every function checks demo access first and returns only what the page
-// needs. Until logins exist this is the one place the app reads or writes
-// assessments.
+// Every function first checks who is signed in (requireTeam, requireAdmin or
+// requireClient), then reads and writes as that person, so the database's
+// access rules decide what comes back. A coach asking for a client they are
+// not assigned simply gets "not found".
 
 import "server-only";
 
@@ -10,14 +11,18 @@ import {
   answersFromForm,
   buildReport,
   buildSubmission,
+  visibleContent,
   type AnswerRow,
   type Content,
   type DomainScoreRow,
   type PlainReport,
+  type ScoringContent,
 } from "../assessments/build.ts";
 import { NARRATIVE_LIBRARY } from "../content/migration.ts";
-import { requireDemoAccess } from "./demo-access.ts";
-import { database } from "./supabase.ts";
+import { requireAdmin, requireClient, requireTeam } from "./session.ts";
+import { userDatabase } from "./supabase.ts";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -36,16 +41,17 @@ interface AssignmentRow {
   id: string;
   kind: "pre" | "post";
   question_set_id: string;
+  subject_client_id: string;
   created_at: string;
   completed_at: string | null;
   subject: { display_name: string };
 }
 
-async function assignment(id: string): Promise<AssignmentRow> {
+async function assignment(db: SupabaseClient, id: string): Promise<AssignmentRow> {
   if (!UUID.test(id)) throw new NotFoundError("No such assessment.");
-  const result = await database()
+  const result = await db
     .from("assignments")
-    .select("id, kind, question_set_id, created_at, completed_at, subject:clients!assignments_subject_client_id_fkey(display_name)")
+    .select("id, kind, question_set_id, subject_client_id, created_at, completed_at, subject:clients!assignments_subject_client_id_fkey(display_name)")
     .eq("id", id)
     .maybeSingle();
   if (result.error) throw new Error(`Could not load the assessment: ${result.error.message}`);
@@ -53,8 +59,22 @@ async function assignment(id: string): Promise<AssignmentRow> {
   return result.data as unknown as AssignmentRow;
 }
 
-async function content(questionSetId: string): Promise<Content> {
-  const db = database();
+/** Sections, domains and questions: what a survey and its scoring need. */
+async function scoringContent(db: SupabaseClient, questionSetId: string): Promise<ScoringContent> {
+  const [sections, domains, questions] = await Promise.all([
+    db.from("sections").select("id, name, position"),
+    db.from("domains").select("id, name, section_id, position, high_score_is_healthy"),
+    db.from("questions").select("id, code, domain_id, position, text, reverse_scored").eq("question_set_id", questionSetId),
+  ]);
+  return {
+    sections: check(sections, "load the sections"),
+    domains: check(domains, "load the domains"),
+    questions: check(questions, "load the questions"),
+  };
+}
+
+/** Everything a report needs, narratives included (team only). */
+async function reportContent(db: SupabaseClient, questionSetId: string): Promise<Content> {
   const library = check(
     await db
       .from("narrative_libraries")
@@ -64,23 +84,15 @@ async function content(questionSetId: string): Promise<Content> {
       .single(),
     "find the narrative library",
   );
-  const [sections, domains, questions, narratives] = await Promise.all([
-    db.from("sections").select("id, name, position"),
-    db.from("domains").select("id, name, section_id, position, high_score_is_healthy"),
-    db.from("questions").select("id, code, domain_id, position, text, reverse_scored").eq("question_set_id", questionSetId),
+  const [content, narratives] = await Promise.all([
+    scoringContent(db, questionSetId),
     db.from("narratives").select("domain_id, score_range, body").eq("library_id", library.id),
   ]);
-  return {
-    sections: check(sections, "load the sections"),
-    domains: check(domains, "load the domains"),
-    questions: check(questions, "load the questions"),
-    narratives: check(narratives, "load the narratives"),
-  };
+  return { ...content, narratives: check(narratives, "load the narratives") };
 }
 
 export interface AssessmentSummary {
   id: string;
-  clientName: string;
   kind: "pre" | "post";
   createdAt: string;
   completedAt: string | null;
@@ -92,42 +104,41 @@ export interface ClientSummary {
   assessments: AssessmentSummary[];
 }
 
-/** Every fake client and their assessments, newest first. */
+type ClientRow = {
+  id: string;
+  display_name: string;
+  assignments: { id: string; kind: "pre" | "post"; created_at: string; completed_at: string | null }[];
+};
+
+const toSummary = (c: ClientRow): ClientSummary => ({
+  id: c.id,
+  name: c.display_name,
+  assessments: [...c.assignments]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((a) => ({ id: a.id, kind: a.kind, createdAt: a.created_at, completedAt: a.completed_at })),
+});
+
+/** The clients this team member may see (all for an Admin, assigned ones for a coach), with their assessments. */
 export async function listClients(): Promise<ClientSummary[]> {
-  await requireDemoAccess();
+  await requireTeam();
+  const db = await userDatabase();
   const rows = check(
-    await database()
+    await db
       .from("clients")
       .select("id, display_name, assignments!assignments_subject_client_id_fkey(id, kind, created_at, completed_at)")
       .order("display_name"),
     "load the clients",
-  ) as unknown as {
-    id: string;
-    display_name: string;
-    assignments: { id: string; kind: "pre" | "post"; created_at: string; completed_at: string | null }[];
-  }[];
-  return rows.map((c) => ({
-    id: c.id,
-    name: c.display_name,
-    assessments: [...c.assignments]
-      .sort((a, b) => b.created_at.localeCompare(a.created_at))
-      .map((a) => ({ id: a.id, clientName: c.display_name, kind: a.kind, createdAt: a.created_at, completedAt: a.completed_at })),
-  }));
+  ) as unknown as ClientRow[];
+  return rows.map(toSummary);
 }
 
-/** Starts a fresh pre-program assessment for a fake client, on the same question set as their first one. */
+/** Admins only: starts a fresh pre-program assessment for a client, on the newest question set. */
 export async function startAssessment(clientId: string): Promise<string> {
-  await requireDemoAccess();
+  await requireAdmin();
   if (!UUID.test(clientId)) throw new NotFoundError("No such client.");
-  const db = database();
+  const db = await userDatabase();
   const set = check(
-    await db
-      .from("question_sets")
-      .select("id")
-      .eq("name", "Summit assessment")
-      .order("version", { ascending: false })
-      .limit(1)
-      .single(),
+    await db.from("question_sets").select("id").eq("name", "Summit assessment").order("version", { ascending: false }).limit(1).single(),
     "find the question set",
   );
   const created = check(
@@ -139,6 +150,21 @@ export async function startAssessment(clientId: string): Promise<string> {
     "start the assessment",
   );
   return created.id as string;
+}
+
+/** The signed-in client's own assessments, newest first. */
+export async function myAssessments(): Promise<AssessmentSummary[]> {
+  const session = await requireClient();
+  const db = await userDatabase();
+  const rows = check(
+    await db
+      .from("assignments")
+      .select("id, kind, created_at, completed_at")
+      .eq("respondent_client_id", session.clientId!)
+      .order("created_at", { ascending: false }),
+    "load your assessments",
+  ) as { id: string; kind: "pre" | "post"; created_at: string; completed_at: string | null }[];
+  return rows.map((a) => ({ id: a.id, kind: a.kind, createdAt: a.created_at, completedAt: a.completed_at }));
 }
 
 export interface SurveyQuestion {
@@ -155,22 +181,22 @@ export interface SurveySection {
 
 export interface Survey {
   id: string;
-  clientName: string;
   kind: "pre" | "post";
   completed: boolean;
   sections: SurveySection[];
 }
 
+/** One of the signed-in client's own surveys. */
 export async function getSurvey(id: string): Promise<Survey> {
-  await requireDemoAccess();
-  const a = await assignment(id);
-  const c = await content(a.question_set_id);
+  await requireClient();
+  const db = await userDatabase();
+  const a = await assignment(db, id);
+  const c = await scoringContent(db, a.question_set_id);
   const sectionOf = new Map(c.domains.map((d) => [d.id, d.section_id]));
   const sectionOrder = [...c.sections].sort((x, y) => x.position - y.position);
   const questions = [...c.questions].sort((x, y) => x.position - y.position);
   return {
     id: a.id,
-    clientName: a.subject.display_name,
     kind: a.kind,
     completed: a.completed_at !== null,
     sections: sectionOrder
@@ -183,14 +209,19 @@ export async function getSurvey(id: string): Promise<Survey> {
   };
 }
 
-/** Scores the answers with the tested engine and saves answers and scores in one step. */
+/**
+ * The signed-in client submits their answers. The tested engine works out the
+ * scores; the database saves answers and scores in one step and checks them,
+ * and refuses anyone but the client who answers this assessment.
+ */
 export async function submitSurvey(id: string, form: FormData): Promise<void> {
-  await requireDemoAccess();
-  const a = await assignment(id);
+  await requireClient();
+  const db = await userDatabase();
+  const a = await assignment(db, id);
   if (a.completed_at) throw new Error("This assessment has already been submitted.");
-  const c = await content(a.question_set_id);
+  const c = await scoringContent(db, a.question_set_id);
   const submission = buildSubmission(c, answersFromForm(c.questions, form));
-  const result = await database().rpc("submit_assessment", {
+  const result = await db.rpc("submit_assessment", {
     p_assignment_id: a.id,
     p_answers: submission.answers,
     p_scores: submission.scores,
@@ -203,32 +234,40 @@ export interface ReportView extends PlainReport {
   kind: "pre" | "post";
   completedAt: string;
   libraryVersion: string;
+  /** False when this viewer may see only some of the four sections. */
+  complete: boolean;
 }
 
-/** The plain report, rebuilt and checked against the raw answers every time it is shown. */
-export async function getReport(id: string): Promise<ReportView | { notSubmitted: true }> {
-  await requireDemoAccess();
-  const a = await assignment(id);
+export type ReportResult = ReportView | { notSubmitted: true } | { nothingOpen: true; clientName: string };
+
+/**
+ * The plain report for the team: an Admin sees all of it, a coach only the
+ * sections opened to them. Rebuilt and checked against the raw answers every
+ * time it is shown.
+ */
+export async function getReport(id: string): Promise<ReportResult> {
+  await requireTeam();
+  const db = await userDatabase();
+  const a = await assignment(db, id);
   if (!a.completed_at) return { notSubmitted: true };
-  const db = database();
-  const [c, answers, scores] = await Promise.all([
-    content(a.question_set_id),
+  const [content, answers, scores] = await Promise.all([
+    reportContent(db, a.question_set_id),
     db.from("answers").select("question_id, answer").eq("assignment_id", a.id),
     db
       .from("domain_scores")
       .select("domain_id, formula_version, question_count, raw_sum, display_score, score_range")
       .eq("assignment_id", a.id),
   ]);
-  const report = buildReport(
-    c,
-    check(answers, "load the answers") as AnswerRow[],
-    check(scores, "load the scores") as DomainScoreRow[],
-  );
+  const scoreRows = check(scores, "load the scores") as DomainScoreRow[];
+  const visible = visibleContent(content, scoreRows);
+  if (!visible) return { nothingOpen: true, clientName: a.subject.display_name };
+  const report = buildReport(visible, check(answers, "load the answers") as AnswerRow[], scoreRows);
   return {
     ...report,
     clientName: a.subject.display_name,
     kind: a.kind,
     completedAt: a.completed_at,
     libraryVersion: `${NARRATIVE_LIBRARY.name} v${NARRATIVE_LIBRARY.version}`,
+    complete: visible.sections.length === content.sections.length,
   };
 }

@@ -25,6 +25,7 @@ import {
   describeRange,
   ReportCheckError,
   toEngineContent,
+  visibleContent,
   type AnswerRow,
   type Content,
   type DomainScoreRow,
@@ -104,6 +105,12 @@ describe("submitting answers", () => {
       assert.equal(s.display_score, r.displayScore, r.domain);
       assert.equal(s.formula_version, "rescaled-v1");
     }
+  });
+
+  test("a submission needs no narratives, so a client (who cannot read them) can submit", () => {
+    const withoutNarratives: Partial<Content> = contentRows();
+    delete withoutNarratives.narratives;
+    assert.deepEqual(buildSubmission(withoutNarratives as Omit<Content, "narratives">, mikeAnswers), buildSubmission(contentRows(), mikeAnswers));
   });
 
   test("answers are saved against the database question ids", () => {
@@ -197,5 +204,49 @@ describe("the plain report", () => {
   test("score ranges are described in words", () => {
     assert.equal(describeRange(1), "20 or below");
     assert.equal(describeRange(5), "above 80");
+  });
+});
+
+describe("reports limited to the sections a viewer may see", () => {
+  /** The rows a coach gets back when only these sections are open to them. */
+  function rowsFor(content: Content, sectionIds: string[]) {
+    const rows = storedRows(content, mikeAnswers);
+    const inSection = new Map(content.domains.map((d) => [d.id, sectionIds.includes(d.section_id)]));
+    const domainOf = new Map(content.questions.map((q) => [q.id, q.domain_id]));
+    return {
+      answers: rows.answers.filter((a) => inSection.get(domainOf.get(a.question_id)!)),
+      scores: rows.scores.filter((s) => inSection.get(s.domain_id)),
+    };
+  }
+
+  test("all four sections visible gives the whole report", () => {
+    const content = contentRows();
+    const rows = rowsFor(content, ["outer-leadership", "inner-leadership", "attachment", "psychological-health"]);
+    const report = buildReport(visibleContent(content, rows.scores)!, rows.answers, rows.scores);
+    assert.equal(report.sections.flatMap((s) => s.domains).length, 17);
+    assert.equal(report.appendix.length, 70);
+  });
+
+  test("one open section shows only that section, its narratives matched to its scores, and its answers", () => {
+    const content = contentRows();
+    const rows = rowsFor(content, ["attachment"]);
+    const visible = visibleContent(content, rows.scores)!;
+    const report = buildReport(visible, rows.answers, rows.scores);
+    assert.deepEqual(report.sections.map((s) => s.name), ["Attachment"]);
+    const full = buildReport(content, storedRows(content, mikeAnswers).answers, storedRows(content, mikeAnswers).scores);
+    const fullAttachment = full.sections.find((s) => s.name === "Attachment")!;
+    assert.deepEqual(report.sections[0], fullAttachment);
+    assert.ok(report.appendix.length > 0 && report.appendix.every((a) => a.section === "Attachment"));
+  });
+
+  test("no open sections means no report", () => {
+    assert.equal(visibleContent(contentRows(), []), null);
+  });
+
+  test("a section with some of its scores missing is refused", () => {
+    const content = contentRows();
+    const rows = rowsFor(content, ["outer-leadership"]);
+    rows.scores.pop();
+    assert.throws(() => visibleContent(content, rows.scores), ReportCheckError);
   });
 });

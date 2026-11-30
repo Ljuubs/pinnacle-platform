@@ -7,6 +7,7 @@ import {
   CURRENT_FORMULA,
   narrativeFor,
   scoreAssessment,
+  scoreDomains,
   type Answer,
   type Domain,
   type DomainResult,
@@ -77,7 +78,10 @@ export interface EngineContent {
 
 const byPosition = <T extends { position: number }>(rows: T[]) => [...rows].sort((a, b) => a.position - b.position);
 
-export function toEngineContent(content: Content): EngineContent {
+/** What scoring needs: everything except the narratives. */
+export type ScoringContent = Omit<Content, "narratives">;
+
+function engineDomainsAndQuestions(content: ScoringContent): Omit<EngineContent, "library"> {
   const sectionName = new Map(content.sections.map((s) => [s.id, s.name]));
   const nameOf = (sectionId: string) => {
     const name = sectionName.get(sectionId);
@@ -89,15 +93,6 @@ export function toEngineContent(content: Content): EngineContent {
     (a, b) => sectionOrder.get(a.section_id)! - sectionOrder.get(b.section_id)! || a.position - b.position,
   );
   const domainSection = new Map(domains.map((d) => [d.id, d.section_id]));
-
-  const library: NarrativeLibrary = {};
-  for (const d of domains) {
-    const texts = content.narratives.filter((n) => n.domain_id === d.id).sort((a, b) => a.score_range - b.score_range);
-    if (texts.length !== 5 || texts.some((n, i) => n.score_range !== i + 1)) {
-      throw new Error(`Domain "${d.id}" needs one narrative for each of the 5 score ranges.`);
-    }
-    library[d.id] = texts.map((n) => n.body);
-  }
 
   return {
     domains: domains.map((d) => ({
@@ -111,8 +106,20 @@ export function toEngineContent(content: Content): EngineContent {
       if (!section) throw new Error(`Question "${q.code}" belongs to unknown domain "${q.domain_id}".`);
       return { id: q.code, section: nameOf(section), domain: q.domain_id, text: q.text, reverse_scored: q.reverse_scored };
     }),
-    library,
   };
+}
+
+export function toEngineContent(content: Content): EngineContent {
+  const engine = engineDomainsAndQuestions(content);
+  const library: NarrativeLibrary = {};
+  for (const d of engine.domains) {
+    const texts = content.narratives.filter((n) => n.domain_id === d.id).sort((a, b) => a.score_range - b.score_range);
+    if (texts.length !== 5 || texts.some((n, i) => n.score_range !== i + 1)) {
+      throw new Error(`Domain "${d.id}" needs one narrative for each of the 5 score ranges.`);
+    }
+    library[d.id] = texts.map((n) => n.body);
+  }
+  return { ...engine, library };
 }
 
 /**
@@ -143,12 +150,12 @@ export interface Submission {
 
 /** Scores the answers with the tested engine and shapes them for saving. */
 export function buildSubmission(
-  content: Content,
+  content: ScoringContent,
   answers: Answer[],
   formula: ScoringFormula = CURRENT_FORMULA,
 ): Submission {
-  const engine = toEngineContent(content);
-  const results = scoreAssessment({ domains: engine.domains, questions: engine.questions, narratives: engine.library, answers, formula });
+  const engine = engineDomainsAndQuestions(content);
+  const results = scoreDomains({ domains: engine.domains, questions: engine.questions, answers, formula });
   const idOf = new Map(content.questions.map((q) => [q.code, q.id]));
   return {
     answers: answers.map((a) => ({ question_id: idOf.get(a.question)!, answer: a.answer })),
@@ -260,6 +267,37 @@ export function buildReport(
       text: q.text,
       answer: answerFor.get(q.id)!,
     })),
+  };
+}
+
+/**
+ * Narrows the content to the report sections the viewer may see, judged by
+ * which scores the database returned to them (an Admin sees all four; a
+ * coach sees only the sections an Admin opened to them). Every domain of a
+ * visible section must have a score, since access is granted section by
+ * section. Returns null when no section is visible.
+ */
+export function visibleContent(content: Content, scoreRows: DomainScoreRow[]): Content | null {
+  const scored = new Set(scoreRows.map((s) => s.domain_id));
+  const sectionOf = new Map(content.domains.map((d) => [d.id, d.section_id]));
+  const visible = new Set<string>();
+  for (const id of scored) {
+    const section = sectionOf.get(id);
+    if (!section) throw new ReportCheckError(`A stored score is for unknown domain "${id}".`);
+    visible.add(section);
+  }
+  if (visible.size === 0) return null;
+  const domains = content.domains.filter((d) => visible.has(d.section_id));
+  const missing = domains.filter((d) => !scored.has(d.id));
+  if (missing.length) {
+    throw new ReportCheckError(`Scores are missing for ${missing.map((d) => d.id).join(", ")}.`);
+  }
+  const domainIds = new Set(domains.map((d) => d.id));
+  return {
+    sections: content.sections.filter((s) => visible.has(s.id)),
+    domains,
+    questions: content.questions.filter((q) => domainIds.has(q.domain_id)),
+    narratives: content.narratives.filter((n) => domainIds.has(n.domain_id)),
   };
 }
 

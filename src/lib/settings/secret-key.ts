@@ -34,3 +34,12 @@ export function describeSecretKey({ key, hadWhitespace }: CleanedKey): string {
     `unexpected characters: ${odd}`,
   ].join(", ");
 }
+
+/**
+ * A Supabase publishable key is sb_publishable_ followed by letters, digits,
+ * - and _. It is not secret: it only lets a browser ask Supabase to sign
+ * someone in, and every request it makes is held to the database's rules.
+ */
+export function looksLikePublishableKey(key: string): boolean {
+  return /^sb_publishable_[A-Za-z0-9_-]+$/.test(key);
+}

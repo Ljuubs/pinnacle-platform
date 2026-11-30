@@ -1,39 +1,89 @@
-// The app's private connection to the database. Server only.
+// The app's connections to Supabase. Server only.
 //
-// It uses Supabase's secret key, which bypasses row-level security, so it must
-// never reach a browser. Two guards make sure of that:
-//  - `server-only` makes the build fail if any browser code imports this file;
-//  - the variables have no NEXT_PUBLIC_ prefix, so Next.js never puts them in
-//    the code it sends to browsers.
-// The values live in Netlify's environment variables (and in .env.local for
-// local work), never in git.
+// Two connections, for two different jobs:
+//
+//  - userDatabase(): acts as the signed-in person. It sends their login
+//    token (kept in a cookie) with every request, so the database's access
+//    rules decide what they may see and do. Every read and write of
+//    assessment data goes through this. It uses the publishable key, which
+//    is not secret.
+//
+//  - loginAdmin(): uses Supabase's secret key, and is used for one thing
+//    only: creating logins, after the app has checked the caller is an
+//    Admin. The database gives the secret key no rights on any table.
+//
+// The values live in Netlify's environment variables (and .env.local for
+// local work), never in git. `server-only` makes the build fail if browser
+// code ever imports this file.
 
 import "server-only";
 
+import { createServerClient } from "@supabase/ssr";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { cookies } from "next/headers";
+import { connection } from "next/server";
 
-import { cleanSecretKey, describeSecretKey, looksLikeSecretKey } from "../settings/secret-key.ts";
-
-let client: SupabaseClient | undefined;
+import { cleanSecretKey, describeSecretKey, looksLikePublishableKey, looksLikeSecretKey } from "../settings/secret-key.ts";
 
 export class MissingSettingError extends Error {
   name = "MissingSettingError";
 }
 
-function setting(name: "SUPABASE_URL" | "SUPABASE_SECRET_KEY"): string {
+type SettingName = "SUPABASE_URL" | "SUPABASE_PUBLISHABLE_KEY" | "SUPABASE_SECRET_KEY";
+
+function setting(name: SettingName): string {
   const value = process.env[name]?.trim();
   if (!value) throw new MissingSettingError(`The ${name} setting is missing. See docs/HANDOVER.md, "Settings".`);
   return value;
 }
 
-export function database(): SupabaseClient {
-  if (!client) {
+/** The project address and publishable key, which the sign-in page also hands to the browser. */
+export function publicSettings(): { url: string; publishableKey: string } {
+  const publishableKey = setting("SUPABASE_PUBLISHABLE_KEY").replace(/\s+/g, "");
+  if (!looksLikePublishableKey(publishableKey)) {
+    throw new MissingSettingError("SUPABASE_PUBLISHABLE_KEY should be a Supabase publishable key (sb_publishable_ then letters and digits).");
+  }
+  return { url: setting("SUPABASE_URL"), publishableKey };
+}
+
+/** A connection that acts as the signed-in person (or as nobody, if no one is signed in). */
+export async function userDatabase(): Promise<SupabaseClient> {
+  // Wait for the real request first: that marks every caller as
+  // per-request, so no page is ever built ahead of time (where there is no
+  // one signed in), and login checks may use the clock.
+  await connection();
+  const store = await cookies();
+  const { url, publishableKey } = publicSettings();
+  return createServerClient(url, publishableKey, {
+    cookies: {
+      getAll: () => store.getAll(),
+      setAll: (toSet) => {
+        // Pages cannot set cookies; the proxy (src/proxy.ts) refreshes the
+        // login on every request instead, so this only matters in actions.
+        try {
+          for (const { name, value, options } of toSet) store.set(name, value, options);
+        } catch {
+          // Called from a page: safe to ignore, as above.
+        }
+      },
+    },
+  });
+}
+
+let admin: SupabaseClient | undefined;
+
+/**
+ * The secret-key connection, for creating logins only. Callers must check
+ * that the signed-in person is an Admin first (see accounts.ts).
+ */
+export function loginAdmin(): SupabaseClient["auth"]["admin"] {
+  if (!admin) {
     const cleaned = cleanSecretKey(setting("SUPABASE_SECRET_KEY"));
     const about = describeSecretKey(cleaned);
     if (!looksLikeSecretKey(cleaned.key)) {
       throw new MissingSettingError(`SUPABASE_SECRET_KEY should be a Supabase secret key (sb_secret_ then letters and digits). Saved value: ${about}.`);
     }
-    client = createClient(setting("SUPABASE_URL"), cleaned.key, {
+    admin = createClient(setting("SUPABASE_URL"), cleaned.key, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       global: {
         // If Supabase refuses the key, say which key was sent (safely), so a
@@ -46,5 +96,5 @@ export function database(): SupabaseClient {
       },
     });
   }
-  return client;
+  return admin.auth.admin;
 }

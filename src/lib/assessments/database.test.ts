@@ -7,7 +7,9 @@ import { before, describe, test } from "node:test";
 
 import mikeFixture from "../../../content/fixtures/mike-evolve-pre-2026-11-18.json" with { type: "json" };
 import type { Answer } from "../scoring/index.ts";
-import { applyAllMigrations, psql, psqlJson, skipDatabase } from "../testing/database.ts";
+import { RESCALED_V1 } from "../scoring/formulas.ts";
+import { displayToTenth, rangeForFraction } from "../scoring/ranges.ts";
+import { applyAllMigrations, createLogin, psql, psqlAs, psqlJson, skipDatabase } from "../testing/database.ts";
 import { buildReport, buildSubmission, type AnswerRow, type Content, type DomainScoreRow, type Submission } from "./build.ts";
 
 const mikeAnswers = mikeFixture.answers as Answer[];
@@ -30,16 +32,25 @@ function loadContent(): Content {
   };
 }
 
+const FIRST_CLIENT = "(select id from public.clients order by created_at, id limit 1)";
+
 /** A new, unsubmitted pre-program assessment for the first fake client. */
 function newAssignment(): string {
   return psql(`insert into public.assignments (subject_client_id, respondent_client_id, question_set_id, kind)
     select c.id, c.id, s.id, 'pre' from public.clients c, public.question_sets s
-    where s.version = 1 order by c.created_at, c.id limit 1 returning id`).split("\n")[0];
+    where s.version = 1 and c.id = ${FIRST_CLIENT} returning id`).split("\n")[0];
 }
 
+/** The first fake client's login, which answers every assessment in these tests. */
+let clientLogin: string;
+
+function submitCall(id: string, submission: Submission): string {
+  return `select public.submit_assessment(${q(id)}, ${q(JSON.stringify(submission.answers))}::jsonb, ${q(JSON.stringify(submission.scores))}::jsonb)`;
+}
+
+/** Submits as the client who answers the assessment (or as a database role, to check it is refused). */
 function submit(id: string, submission: Submission, role?: string): string {
-  const call = `select public.submit_assessment(${q(id)}, ${q(JSON.stringify(submission.answers))}::jsonb, ${q(JSON.stringify(submission.scores))}::jsonb)`;
-  return psql(role ? `set role ${role}; ${call}` : call);
+  return role ? psql(`set role ${role}; ${submitCall(id, submission)}`) : psqlAs(clientLogin, submitCall(id, submission), "aal1");
 }
 
 const count = (sql: string) => Number(psql(sql));
@@ -49,6 +60,9 @@ describe("clients and assessments in the database", { skip: skipDatabase }, () =
   before(() => {
     applyAllMigrations();
     content = loadContent();
+    psql(`insert into public.account_invites (email, role, display_name, client_id)
+      values ('avery@example.com', 'client', 'Avery Fairbrook (fake)', ${FIRST_CLIENT})`);
+    clientLogin = createLogin("avery@example.com");
   });
 
   test("three fake clients, each with one pre-program assessment not yet taken", () => {
@@ -63,7 +77,7 @@ describe("clients and assessments in the database", { skip: skipDatabase }, () =
 
   test("submitting saves 70 answers and 17 scores and marks the assessment complete", () => {
     const id = newAssignment();
-    submit(id, buildSubmission(content, mikeAnswers), "service_role");
+    submit(id, buildSubmission(content, mikeAnswers));
     assert.equal(count(`select count(*) from public.answers where assignment_id = ${q(id)}`), 70);
     assert.equal(count(`select count(*) from public.domain_scores where assignment_id = ${q(id)} and formula_version = 'rescaled-v1'`), 17);
     assert.equal(psql(`select completed_at is not null from public.assignments where id = ${q(id)}`), "t");
@@ -133,24 +147,62 @@ describe("clients and assessments in the database", { skip: skipDatabase }, () =
     assert.throws(() => psql(`delete from public.assignments where id = ${q(id)}`), /cannot be deleted/);
   });
 
-  test("the public roles can read nothing and submit nothing", () => {
-    for (const role of ["anon", "authenticated"]) {
-      for (const table of ["clients", "assignments", "answers", "domain_scores", "narratives", "questions"]) {
-        assert.throws(() => psql(`set role ${role}; select count(*) from public.${table}`), /permission denied/, `${role} ${table}`);
-      }
+  test("signed-out visitors can read nothing and submit nothing", () => {
+    for (const table of ["clients", "assignments", "answers", "domain_scores", "narratives", "questions", "app_users"]) {
+      assert.throws(() => psql(`set role anon; select count(*) from public.${table}`), /permission denied/, table);
+    }
+    assert.throws(() => submit(newAssignment(), buildSubmission(content, mikeAnswers), "anon"), /permission denied/);
+  });
+
+  test("a login with no access level sees nothing and cannot submit", () => {
+    const stranger = createLogin("stranger@example.com");
+    for (const table of ["clients", "assignments", "answers", "domain_scores", "narratives", "questions", "app_users"]) {
+      assert.equal(psqlAs(stranger, `select count(*) from public.${table}`), "0", table);
+    }
+    assert.throws(() => psqlAs(stranger, submitCall(newAssignment(), buildSubmission(content, mikeAnswers))), /No such assessment/);
+  });
+
+  test("the server's secret key can no longer read or write any table, or submit", () => {
+    for (const table of ["clients", "assignments", "answers", "domain_scores", "narratives", "questions", "app_users", "account_invites"]) {
+      assert.throws(() => psql(`set role service_role; select count(*) from public.${table}`), /permission denied/, table);
+    }
+    assert.throws(() => submit(newAssignment(), buildSubmission(content, mikeAnswers), "service_role"), /permission denied/);
+  });
+
+  test("answers and scores can be written only by submitting", () => {
+    const id = newAssignment();
+    const answer = `insert into public.answers (assignment_id, question_id, answer) select ${q(id)}, id, 3 from public.questions limit 1`;
+    assert.throws(() => psqlAs(clientLogin, answer, "aal1"), /permission denied/);
+    assert.throws(() => psqlAs(clientLogin, "delete from public.clients", "aal1"), /permission denied/);
+    assert.throws(() => psqlAs(clientLogin, "update public.assignments set kind = 'post'", "aal1"), /permission denied/);
+  });
+
+  test("a score with the wrong score range or display value is refused, even if its sum is right", () => {
+    for (const change of [
+      (s: Submission) => (s.scores[0].score_range = (s.scores[0].score_range === 5 ? 4 : s.scores[0].score_range + 1) as 1),
+      (s: Submission) => (s.scores[0].display_score = s.scores[0].display_score + 0.1),
+      (s: Submission) => (s.scores[0].formula_version = "evolve-legacy"),
+    ]) {
       const id = newAssignment();
-      assert.throws(() => submit(id, buildSubmission(content, mikeAnswers), role), /permission denied/, role);
+      const submission = buildSubmission(content, mikeAnswers);
+      change(submission);
+      assert.throws(() => submit(id, submission), /do not match/);
+      assert.equal(count(`select count(*) from public.domain_scores where assignment_id = ${q(id)}`), 0);
     }
   });
 
-  test("the server role can read and start assessments, but writes answers and scores only by submitting", () => {
-    assert.equal(count("set role service_role; select count(*) from public.narratives"), 85);
-    assert.ok(count("set role service_role; select count(*) from public.answers") > 0);
-    const id = newAssignment();
-    const answer = `insert into public.answers (assignment_id, question_id, answer) select ${q(id)}, id, 3 from public.questions limit 1`;
-    assert.throws(() => psql(`set role service_role; ${answer}`), /permission denied/);
-    assert.throws(() => psql(`set role service_role; delete from public.clients`), /permission denied/);
-    assert.throws(() => psql(`set role service_role; update public.assignments set kind = 'post'`), /permission denied/);
-    assert.throws(() => psql(`set role service_role; insert into public.narratives select library_id, domain_id, score_range, 'x' from public.narratives limit 1`), /permission denied/);
+  test("the database's own score check agrees with the scoring engine for every possible total", () => {
+    // Every domain has 2 to 6 questions; check every possible sum for each count.
+    const rows = psqlJson<{ n: number; s: number; d: string; r: number }[]>(`select json_agg(json_build_object(
+        'n', n, 's', s,
+        'd', (((500 * (s - n) + n) / (2 * n))::numeric / 10)::text,
+        'r', 1 + (case when 25 * (s - n) > 20 * n then 1 else 0 end) + (case when 25 * (s - n) > 40 * n then 1 else 0 end)
+               + (case when 25 * (s - n) > 60 * n then 1 else 0 end) + (case when 25 * (s - n) > 80 * n then 1 else 0 end)))
+      from generate_series(1, 10) n, generate_series(1, 50) s where s between n and 5 * n`);
+    for (const row of rows) {
+      const fraction = RESCALED_V1.score(row.s, row.n);
+      assert.equal(Number(row.d), displayToTenth(fraction), `count ${row.n}, sum ${row.s}`);
+      assert.equal(row.r, rangeForFraction(fraction), `count ${row.n}, sum ${row.s}`);
+    }
   });
 });

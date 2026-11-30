@@ -4,8 +4,10 @@ import { Suspense } from "react";
 
 import { describeRange } from "@/lib/assessments/build.ts";
 import { getReport, NotFoundError } from "@/lib/server/assessments.ts";
+import { requireTeam } from "@/lib/server/session.ts";
 
-import { kindLabel, longDate } from "../../format.ts";
+import { Frame, Loading } from "../../../frame.tsx";
+import { kindLabel, longDate } from "../../../format.ts";
 
 export const metadata = { title: "Report · Pinnacle" };
 
@@ -16,12 +18,13 @@ async function Report({ params }: { params: Promise<{ id: string }> }) {
     throw error;
   });
   if ("notSubmitted" in report) {
+    return <p>This assessment has not been submitted yet.</p>;
+  }
+  if ("nothingOpen" in report) {
     return (
-      <p>
-        This assessment has not been submitted yet.{" "}
-        <Link href={`/demo/survey/${id}`} className="underline underline-offset-4">
-          Take the survey
-        </Link>
+      <p className="text-pinnacle-gray-blue">
+        No report sections have been opened to you for {report.clientName}. An Admin chooses which sections each coach
+        or therapist can see.
       </p>
     );
   }
@@ -32,6 +35,11 @@ async function Report({ params }: { params: Promise<{ id: string }> }) {
         <p className="text-pinnacle-gray-blue">
           {report.clientName} · submitted {longDate(report.completedAt)}
         </p>
+        {!report.complete && (
+          <p className="mt-4 border-l-2 border-pinnacle-violet pl-3 text-sm text-pinnacle-gray-blue">
+            Showing only the sections an Admin has opened to you for this client.
+          </p>
+        )}
       </header>
 
       {report.sections.map((section) => (
@@ -91,17 +99,26 @@ async function Report({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-export default function ReportPage({ params }: PageProps<"/demo/report/[id]">) {
+async function ReportFrame({ params }: { params: Promise<{ id: string }> }) {
+  const session = await requireTeam();
   return (
-    <main>
-      <p className="mb-6 text-sm">
-        <Link href="/demo" className="text-pinnacle-gray-blue underline underline-offset-4">
-          All fake clients
-        </Link>
-      </p>
-      <Suspense fallback={<p className="text-pinnacle-gray-blue">Loading…</p>}>
+    <Frame name={session.displayName ?? session.email} role={session.role}>
+      <main>
+        <p className="mb-6 text-sm">
+          <Link href="/team" className="text-pinnacle-gray-blue underline underline-offset-4">
+            All clients
+          </Link>
+        </p>
         <Report params={params} />
-      </Suspense>
-    </main>
+      </main>
+    </Frame>
+  );
+}
+
+export default function ReportPage({ params }: PageProps<"/team/report/[id]">) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <ReportFrame params={params} />
+    </Suspense>
   );
 }

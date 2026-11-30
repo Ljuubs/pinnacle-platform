@@ -44,9 +44,16 @@ export interface ScoreInput {
   formula?: ScoringFormula;
 }
 
-/** Scores every domain. Results come back in the order the domains are listed. */
-export function scoreAssessment(input: ScoreInput): DomainResult[] {
-  const { domains, questions, narratives, answers, formula = CURRENT_FORMULA } = input;
+/** A domain's score without its narrative. */
+export type DomainScore = Omit<DomainResult, "narrative">;
+
+/**
+ * Scores every domain, without choosing narratives. Used where narratives
+ * are not available, such as when a client submits (clients cannot read the
+ * narrative library). Results come back in the order the domains are listed.
+ */
+export function scoreDomains(input: Omit<ScoreInput, "narratives">): DomainScore[] {
+  const { domains, questions, answers, formula = CURRENT_FORMULA } = input;
   const byQuestion = validateAnswers(questions, answers);
   const domainIds = new Set(domains.map((d) => d.id));
   for (const q of questions) {
@@ -58,17 +65,22 @@ export function scoreAssessment(input: ScoreInput): DomainResult[] {
     if (domainQuestions.length === 0) throw new Error(`Domain "${domain.id}" has no questions.`);
     const rawSum = domainQuestions.reduce((sum, q) => sum + effectiveAnswer(q, byQuestion.get(q.id)!), 0);
     const fraction = formula.score(rawSum, domainQuestions.length);
-    const range = rangeForFraction(fraction);
-    const score = fraction.numerator / fraction.denominator;
     return {
       domain: domain.id,
       formulaVersion: formula.version,
       questionCount: domainQuestions.length,
       rawSum,
-      score,
+      score: fraction.numerator / fraction.denominator,
       displayScore: displayToTenth(fraction),
-      range,
-      narrative: narrativeFor(narratives, domain.id, range),
+      range: rangeForFraction(fraction),
     };
   });
+}
+
+/** Scores every domain and picks each one's narrative. Results come back in the order the domains are listed. */
+export function scoreAssessment(input: ScoreInput): DomainResult[] {
+  return scoreDomains(input).map((result) => ({
+    ...result,
+    narrative: narrativeFor(input.narratives, result.domain, result.range),
+  }));
 }
