@@ -1,6 +1,6 @@
 # Handover: Pinnacle Assessment Platform
 
-Status as of 27 Nov 2026. Read `CLAUDE.md` first (rules and decisions), then this
+Status as of 30 Nov 2026. Read `CLAUDE.md` first (rules and decisions), then this
 file (history, current state, next steps). Update the "Current state" and "Next
 steps" sections at the end of every working session.
 
@@ -104,20 +104,45 @@ Supabase project to another region (recreate project, rerun migrations).
 
 - Step 1 nearly done: starter app live on Netlify; Supabase project created and
   linked to GitHub.
-- Waiting on Mike: in Supabase → Project Settings → Integrations → GitHub, turn
-  on "Deploy to production", set production branch to `main`, save.
-- Then: push a tiny test migration to confirm Supabase applies database changes
-  automatically from the repo (free plan supports GitHub deploys; automatic
-  migrations on the free plan are not yet confirmed). Fallback: Mike pastes SQL
-  into the Supabase SQL editor.
-- Step 2 approved in principle, not started: scoring engine with automated tests,
-  verified against Mike's Evolve answers.
+- Still waiting on Mike: in Supabase → Project Settings → Integrations → GitHub,
+  turn on "Deploy to production", set production branch to `main`, save. Then a
+  tiny test migration confirms Supabase applies database changes from the repo
+  (fallback: Mike pastes SQL into the Supabase SQL editor).
+- Step 2, part 1 done (30 Nov 2026, branch `step-2-scoring-engine`, pull request
+  open): the scoring engine in `src/lib/scoring/`. Pure functions, no database.
+  - `formulas.ts`: `rescaled-v1` (current, approved) and `evolve-legacy` (for
+    comparison). Scores are held as whole-number fractions so decimal rounding
+    error can never move a score across a range limit.
+  - `ranges.ts`: the five score ranges, chosen from the exact score; display
+    rounds halves up.
+  - `narratives.ts`: picks the narrative for a domain and range; a missing or
+    blank narrative is an error, never a blank report.
+  - `score.ts`: validates answers (complete, each once, whole numbers 1–5),
+    applies reverse scoring, returns per-domain results recording the formula
+    version.
+  - Tests: `npm test` (Node's built-in test runner; no test library needed).
+    23 tests, including all 17 of Evolve's scores reproduced from Mike's answers
+    and a sweep of every possible total in every domain checking the narrative
+    matches the range.
+- Technical note: `npm install vitest` fails with an npm bug ("edgesOut"), so
+  tests use Node's built-in runner. `tsconfig.json` now allows `.ts` import
+  paths for this. `@types/node` moved to v22 to match Node 22.
+
+## Next steps
+
+1. Mike: review and merge the scoring-engine pull request (merging to `main`
+   costs one Netlify production deploy; nothing visible changes on the site).
+2. Step 2, part 2: load questions, domains and narratives into Supabase (needs
+   the "Deploy to production" switch above), then a plain survey page and a
+   plain report page using fake clients only.
 
 ## Open items
 
 - Nohemi headline font files (Mike to supply; do not substitute)
 - Pinnacle logo asset file (Mike to supply; never recreate)
 - Inner Leadership question stem (see Content)
+- Report rounding: display rounds halves up (12.5 shows as 13). Confirm with
+  Sharon if a different convention is wanted.
 - Email-sending service (choose at build step 6)
 - Lawyer: which privacy laws apply; data region
 - Before real data: specialist security review, penetration test, a review gate
