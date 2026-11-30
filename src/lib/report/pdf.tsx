@@ -8,9 +8,10 @@ import "server-only";
 
 import path from "node:path";
 
-import { Circle, Document, Font, Image as PdfImage, Line, Page, Path, Polygon, renderToBuffer, Svg, Text, View } from "@react-pdf/renderer";
+import { Circle, Document, Font, Image as PdfImage, Line, Page, Path, Polygon, Rect, renderToBuffer, Svg, Text, View } from "@react-pdf/renderer";
 
 import { radarGeometry, ringArc, scoreLabel } from "./charts.ts";
+import { APPENDIX, layoutAppendix, rowHeight, type PlacedTable } from "./appendix.ts";
 import { fontMetrics, itemsFrom, splitColumns, type ColumnItem } from "./columns.ts";
 import type { DesignedDomain, DesignedReport, DesignedSection } from "./designed.ts";
 
@@ -22,11 +23,13 @@ const photo = (file: string) => path.join(process.cwd(), "public/report", file);
 
 const GEIST = font("Geist-Regular.ttf");
 const GEIST_BOLD = font("Geist-Bold.ttf");
+const GEIST_MEDIUM = font("Geist-Medium.ttf");
 Font.register({ family: "Nohemi", src: font("Nohemi-Regular.ttf"), fontWeight: 400 });
 Font.register({
   family: "Geist",
   fonts: [
     { src: GEIST, fontWeight: 400 },
+    { src: GEIST_MEDIUM, fontWeight: 500 },
     { src: GEIST_BOLD, fontWeight: 700 },
   ],
 });
@@ -43,6 +46,9 @@ const PHOTO = {
   attachment: photo("attachment.jpg"),
   psychologicalHealth: photo("psychological-health.jpg"),
   summary: photo("summary.jpg"),
+  // The dandelion behind "How to Read This Report", taken from Mike's report
+  // of 18 Nov 2026 (the page with its text removed).
+  howToRead: photo("how-to-read.jpg"),
 };
 
 // ---- Measurements from the design ------------------------------------------
@@ -77,6 +83,8 @@ const CAP = { Geist: 0.3, Nohemi: -0.07 };
 /** The same for body text (react-pdf adds no space above the first line). */
 const BODY_OFFSET = BODY.size * CAP.Geist;
 const HEAD12 = 12 * CAP.Nohemi;
+/** The same for the How to Read page's text (8.37 pt on 11.6 pt lines); calibrated like CAP. */
+const READ_OFFSET = 8.37 * CAP.Geist + (11.6 - 8.37 * 11 / 8) / 2;
 
 const metrics = fontMetrics(GEIST, GEIST_BOLD, BODY.size);
 
@@ -86,6 +94,13 @@ const FG: Record<Tone, string> = { gray: C.white, black: C.white, white: C.black
 
 type TextStyle = Record<string, string | number>;
 
+/**
+ * Mike's report of 18 Nov 2026 sets its text without kerning (the small
+ * spacing adjustments between letter pairs), so its lines run slightly
+ * wider; matching it keeps every line break where the original has it.
+ */
+const NO_KERNING = { fontFeatureSettings: { kern: false } } as unknown as TextStyle;
+
 // ---- Text --------------------------------------------------------------------
 
 interface AtProps {
@@ -94,6 +109,12 @@ interface AtProps {
   size: number;
   family?: "Geist" | "Nohemi";
   bold?: boolean;
+  /** Geist Medium (500), used by the appendix table. */
+  medium?: boolean;
+  /** Set without kerning, as Mike's report of 18 Nov 2026 is. */
+  unkerned?: boolean;
+  /** Extra space between letters, in points. */
+  spacing?: number;
   color: string;
   width?: number;
   align?: "left" | "center" | "right";
@@ -101,7 +122,7 @@ interface AtProps {
 }
 
 /** One line of text placed so the top of its letters lands at `top` (relative to its parent box). */
-function At({ left, top, size, family = "Geist", bold = false, color, width, align = "left", children }: AtProps) {
+function At({ left, top, size, family = "Geist", bold = false, medium = false, unkerned = false, spacing, color, width, align = "left", children }: AtProps) {
   return (
     <Text
       style={{
@@ -110,11 +131,13 @@ function At({ left, top, size, family = "Geist", bold = false, color, width, ali
         top: top - size * CAP[family],
         width,
         fontFamily: family,
-        fontWeight: bold ? 700 : 400,
+        fontWeight: bold ? 700 : medium ? 500 : 400,
         fontSize: size,
         lineHeight: 1,
         color,
         textAlign: align,
+        ...(unkerned ? NO_KERNING : {}),
+        ...(spacing ? { letterSpacing: spacing } : {}),
       }}
     >
       {children}
@@ -222,6 +245,19 @@ const PagePhoto = ({ src }: { src: string }) => (
   <PdfImage fixed src={src} style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} />
 );
 
+/**
+ * The page number, centred at the foot of every page except the covers, as
+ * in Mike's report of 18 Nov 2026 (Geist 8.37 pt, letters' top at 823.8).
+ */
+const PageNumber = ({ color }: { color: string }) => (
+  <View fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
+    <Text
+      style={{ position: "absolute", left: 0, width: W, textAlign: "center", top: 823.8 - 8.37 * CAP.Geist, fontFamily: "Geist", fontSize: 8.37, lineHeight: 1, color }}
+      render={({ pageNumber }) => `${pageNumber}`}
+    />
+  </View>
+);
+
 /** The section title, Nohemi 30 pt, on every page of the section. */
 const Title = ({ children, color }: { children: string; color: string }) => (
   <View fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: 120 }}>
@@ -256,6 +292,7 @@ function InsidePage({
       <Sidebar tone={tone} />
       <Title color={FG[tone]}>{title}</Title>
       {children}
+      <PageNumber color={FG[tone]} />
     </Page>
   );
 }
@@ -681,32 +718,149 @@ function SectionPages({ s }: { s: DesignedSection }) {
   return s.id === "psychological-health" ? <PsychPages s={s} /> : <OuterPages s={s} />;
 }
 
-/** The client's answers, styled to sit with the white Psychological Health pages. */
-function Appendix({ report }: { report: DesignedReport }) {
+// ---- How to Read This Report ----------------------------------------------------
+// Measured from Mike's report of 18 Nov 2026 (page 3): one full-width column
+// of Geist 8.37 pt on 11.6 pt lines, Nohemi 29.75 pt title, no side logo.
+
+const READ = { letterSpacing: -0.024, size: 8.37, line: 11.6, left: 69.73, width: 455.54, gap: 9.3, beforeList: 9.8, afterList: 10.3, itemGap: 1.42, indent: 8.36 };
+
+function ReadText({ children, style }: { children: React.ReactNode; style?: TextStyle }) {
+  return <Text style={{ fontFamily: "Geist", fontSize: READ.size, lineHeight: READ.line / READ.size, color: C.white, ...NO_KERNING, letterSpacing: READ.letterSpacing, ...style }}>{children}</Text>;
+}
+
+function HowToReadPage({ part }: { part: DesignedReport["howToRead"] }) {
+  const items = itemsFrom(null, part.paragraphs);
   return (
-    <InsidePage tone="white" title="Appendix" contentTop={122 - BODY_OFFSET}>
-      <Body color={C.black} style={{ marginBottom: BODY.gap }}>
-        Your answer to each statement, from 1 (strongly disagree) to 5 (strongly agree).
-      </Body>
-      {report.appendix.map((item, i) => (
-        <View
-          key={item.code}
-          wrap={false}
-          style={{ flexDirection: "row", borderTopWidth: 0.25, borderTopColor: C.black, paddingTop: 3, paddingBottom: 3 }}
-        >
-          <Body color={C.gray} style={{ width: 20 }}>
-            {i + 1}
-          </Body>
-          <View style={{ flex: 1, paddingRight: 12 }}>
-            <Body color={C.black}>{item.text}</Body>
-            <Text style={{ fontFamily: "Geist", fontSize: 6, lineHeight: 1.4, color: C.gray }}>{item.domain}</Text>
-          </View>
-          <Body color={C.black} style={{ width: 20, textAlign: "right" }}>
-            {item.answer}
-          </Body>
-        </View>
+    <Page size="A4" style={{ backgroundColor: C.black, paddingTop: 125.2 - READ_OFFSET, paddingLeft: READ.left, paddingRight: W - READ.left - READ.width }}>
+      <PagePhoto src={PHOTO.howToRead} />
+      <At unkerned left={READ.left} top={68.8} size={29.75} family="Nohemi" color={C.white}>
+        {part.heading}
+      </At>
+      {items.map((it, i) => {
+        const next = items[i + 1];
+        const last = !next;
+        if (it.kind === "bullet") {
+          const after = last ? 0 : next.kind === "bullet" ? READ.itemGap : READ.afterList;
+          return (
+            <View key={i} style={{ flexDirection: "row", marginBottom: after }}>
+              {/* The dot is centred 0.7 pt right of the text edge, so its box starts 2 pt to the left. */}
+              <Svg style={{ marginLeft: -2, width: READ.indent + 2, height: READ.line }} viewBox={`0 0 ${READ.indent + 2} ${READ.line}`}>
+                <Circle cx={2.695} cy={READ_OFFSET + 2.88} r={1.625} fill={C.white} />
+              </Svg>
+              <ReadText style={{ flex: 1 }}>{it.text}</ReadText>
+            </View>
+          );
+        }
+        const after = last ? 0 : next.kind === "bullet" ? READ.beforeList : READ.gap;
+        return (
+          <ReadText key={i} style={{ marginBottom: after }}>
+            {it.text}
+          </ReadText>
+        );
+      })}
+      <PageNumber color={C.white} />
+    </Page>
+  );
+}
+
+// ---- Appendix --------------------------------------------------------------------
+// The client's answers, one table per section, as in Mike's report of
+// 18 Nov 2026 (pages 14 to 16). Every row is measured and placed here, so
+// a section starts on a new page when it does not fit, and a long section's
+// rows are drawn closer together (as the original does on its first page)
+// before any section is split.
+
+/** The letters' top sits this far below the top of the row's text area (calibrated by measuring the rendered PDF). */
+const APPENDIX_TEXT = 2.65;
+/** Letter spacing of the legend and answer scale (measured from the original's line widths). */
+const APPENDIX_SPACING = 0.052;
+/** The legend's wording for a pre-program report. */
+const APPENDIX_LEGEND = "pre-program";
+
+const tableMetrics = fontMetrics(GEIST_MEDIUM, GEIST_MEDIUM, APPENDIX.size, { kerning: false });
+
+/** The violet ring used as the appendix's marker. */
+const Ring = ({ cx, cy, outer, inner }: { cx: number; cy: number; outer: number; inner: number }) => (
+  <Circle cx={cx} cy={cy} r={(outer + inner) / 2} fill={C.white} stroke={C.violet} strokeWidth={outer - inner} />
+);
+
+function AppendixTable({ table }: { table: PlacedTable }) {
+  const a = APPENDIX;
+  const shapes: React.ReactNode[] = [];
+  const texts: React.ReactNode[] = [];
+  let y = table.top + a.headerHeight;
+  table.rows.forEach((row, i) => {
+    const first = i === 0;
+    const h = rowHeight(row, first, table.pad);
+    if (!first) shapes.push(<Rect key={`b${i}`} x={a.left} y={y} width={a.right - a.left} height={a.border} fill={a.rule} />);
+    shapes.push(<Rect key={`c${i}`} x={a.col1} y={y} width={0.46} height={h} fill={a.rule} />);
+    shapes.push(<Rect key={`d${i}`} x={a.col2} y={y} width={a.border} height={h} fill={a.rule} />);
+    const textTop = y + (first ? 0 : a.border) + table.pad + APPENDIX_TEXT;
+    row.question.forEach((line, j) =>
+      texts.push(
+        <At unkerned key={`q${i}.${j}`} left={a.questionX} top={textTop + j * a.line} size={a.size} medium color={C.black}>
+          {line}
+        </At>,
+      ),
+    );
+    row.domain.forEach((line, j) =>
+      texts.push(
+        <At unkerned key={`n${i}.${j}`} left={a.domainX} top={textTop + j * a.line} size={a.size} medium color={C.black}>
+          {line}
+        </At>,
+      ),
+    );
+    const lines = Math.max(row.question.length, row.domain.length, 1);
+    texts.push(
+      <Centred unkerned key={`a${i}`} x={a.answerX} width={30} top={textTop + ((lines - 1) * a.line) / 2} size={a.size} medium color={C.black}>
+        {String(row.answer)}
+      </Centred>,
+    );
+    y += h;
+  });
+  return (
+    <>
+      <Svg fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} viewBox={`0 0 ${W} ${H}`}>
+        <Rect x={a.left} y={table.top + 19.52} width={a.right - a.left} height={0.93} fill={C.violet} />
+        <Ring cx={513.655} cy={table.top + 12.085} outer={5.115} inner={3.255} />
+        {shapes}
+      </Svg>
+      <At unkerned left={a.left} top={table.top + 8.82} size={11.16} color={C.violet}>
+        {table.section}
+      </At>
+      {texts}
+    </>
+  );
+}
+
+function AppendixPage({ tables }: { tables: PlacedTable[] }) {
+  return (
+    <Page size="A4" style={{ backgroundColor: C.white }}>
+      <Strip color={C.violet} />
+      <Sidebar tone="white" />
+      <At unkerned left={APPENDIX.left} top={68.8} size={29.75} family="Nohemi" color={C.black}>
+        Appendix
+      </At>
+      <Svg fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} viewBox={`0 0 ${W} ${H}`}>
+        <Ring cx={78.095} cy={127.83} outer={8.365} inner={4.645} />
+      </Svg>
+      <At unkerned spacing={APPENDIX_SPACING} left={92.97} top={125.7} size={READ.size} color={C.black}>
+        {APPENDIX_LEGEND}
+      </At>
+      {[
+        ["1 - Strongly Disagree, 2 - Disagree,", 125.7, 523.13],
+        ["3 - Neither Agree or Disagree,", 138.2, APPENDIX.right],
+        ["4 - Agree, 5 - Strongly Agree", 150.8, APPENDIX.right],
+      ].map(([text, top, right]) => (
+        <At unkerned spacing={APPENDIX_SPACING} key={text as string} left={(right as number) - 200} width={200} align="right" top={top as number} size={READ.size} color={C.black}>
+          {text}
+        </At>
       ))}
-    </InsidePage>
+      {tables.map((t) => (
+        <AppendixTable key={`${t.section}${t.top}`} table={t} />
+      ))}
+      <PageNumber color={C.black} />
+    </Page>
   );
 }
 
@@ -714,16 +868,18 @@ function ReportDocument({ report }: { report: DesignedReport }) {
   const year = new Date(report.date).getUTCFullYear();
   const footer = `${report.confidentiality} Copyright ${year} Pinnacle.`;
   const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(report.date));
-  const introduction = [...itemsFrom(null, report.introduction.paragraphs), ...itemsFrom(report.howToRead.heading, report.howToRead.paragraphs)];
   return (
     <Document title={`${report.title}: ${report.clientName}`} author="Pinnacle" creator="Pinnacle" producer="Pinnacle">
       <Cover report={report} footer={footer} date={date} />
-      <TextPage title={report.introduction.heading} items={introduction} background={PHOTO.introduction} />
+      <TextPage title={report.introduction.heading} items={itemsFrom(null, report.introduction.paragraphs)} background={PHOTO.introduction} />
+      <HowToReadPage part={report.howToRead} />
       {report.sections.map((s) => (
         <SectionPages key={s.id} s={s} />
       ))}
       <TextPage title="Summary" items={itemsFrom(report.summary.heading, report.summary.paragraphs)} background={PHOTO.summary} />
-      <Appendix report={report} />
+      {layoutAppendix(report.appendix, tableMetrics).map((tables, i) => (
+        <AppendixPage key={i} tables={tables} />
+      ))}
       <BackCover footer={footer} />
     </Document>
   );

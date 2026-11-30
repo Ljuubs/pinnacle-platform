@@ -304,6 +304,33 @@ Supabase project to another region (recreate project, rerun migrations).
     server errors can be read in Netlify under Logs, Functions,
     `___netlify-server-handler` (Mike's built-in browser is signed in).
 
+- Appendix and "How to Read This Report" (30 Nov 2026, branch
+  `claude/project-thread-pqpbz4`, builds on the PDF fix in PR #10). Mike
+  supplied his real Evolve report of 18 Nov 2026 ("Pinnacle Report - Mike
+  Ljubsa 19-11-2026", 17 pages); it is a newer design than v5.5 and is now
+  the reference for these two parts:
+  - "How to Read This Report" is its own page after the introduction (black,
+    one full-width column, dandelion photo `public/report/how-to-read.jpg`
+    taken from that PDF with its text removed). Wording copied from it
+    (template version 2), with the typo "opporutnity" corrected.
+  - The appendix is one table per section (question, domain, answer) with
+    the violet "pre-program" legend and the 1 to 5 scale, in Geist Medium
+    7.44 pt (`src/lib/report/assets/Geist-Medium.ttf`). Layout in
+    `src/lib/report/appendix.ts`; a section that does not fit starts a new
+    page, and Outer Leadership's 30 rows are drawn closer together, both as
+    in the original. Attachment's domain column is empty, as there.
+  - Page numbers at the foot of every inside page, as in that report.
+  - That report's text is set without kerning; these pages do the same so
+    every line breaks where the original's does.
+  - Checked against Mike's PDF with his own answers: every line of both
+    parts in the same place within 1 pt (text measured with pdfplumber, pages
+    overlaid as images). 80 tests pass; build passes.
+  - Differences kept on purpose: our domain name "Well-being" (the original
+    says "Mental Health & Wellbeing"), per the locked naming decision. The
+    rest of the report (cover title "Summit Pre-Program Profile", violet
+    charts and markers, single-column introduction, domain orders) still
+    follows v5.5, not this newer report; see Next steps.
+
 ## Settings (environment variables)
 
 Names are in `.env.example`. Values never go in git or chat; Mike enters them
@@ -333,12 +360,17 @@ logins (switched off by Mike and checked, 30 Nov 2026).
    created and two-factor set up (done 30 Nov 2026).
 2. Step 4: merged. Check the PDF fix in its deploy preview, merge it, then
    confirm the report shows on the live site. Sharon reviews the wording.
-3. Then step 5: campaigns and client hub, autosave and resume.
+3. Appendix and How to Read pull request: Mike checks the preview, then
+   merge (after PR #10). Mike to decide whether the rest of the report
+   should also follow his 18 Nov 2026 report instead of v5.5.
+4. Then step 5: campaigns and client hub, autosave and resume.
 
 ## Open items
 
 - Nohemi font and logo files: supplied by Mike (30 Nov 2026) and in use.
   Nohemi's licence forbids modifying the font files.
+- The appendix scale says "Neither Agree or Disagree" (copied as in the
+  original; "nor" would be correct). For Sharon with the other wording.
 - Report wording for Sharon: the edits to the copied text, the cover title
   "Pre-program report", and some narratives in the library that mix US and
   British spelling. The old Psychological Health part 2 docx says

@@ -9,37 +9,20 @@ import "server-only";
 import * as fontkit from "fontkit";
 
 import type { Block } from "./template.ts";
+import { wrap, type TextMetrics } from "./wrap.ts";
+
+export { wrap, type TextMetrics };
 
 /** One piece of column text: a bold heading line, a paragraph, or a bullet point. */
 export type ColumnItem = { kind: "heading" | "paragraph" | "bullet"; text: string; continues?: boolean };
 
-export interface TextMetrics {
-  /** The width of a string in points. */
-  width(text: string, bold?: boolean): number;
-}
-
-export function fontMetrics(regularFile: string, boldFile: string, size: number): TextMetrics {
+/** `kerning: false` measures text set without kerning (as the PDF does when told to). */
+export function fontMetrics(regularFile: string, boldFile: string, size: number, { kerning = true } = {}): TextMetrics {
   const regular = fontkit.openSync(regularFile) as fontkit.Font;
   const bold = fontkit.openSync(boldFile) as fontkit.Font;
-  const measure = (font: fontkit.Font, text: string) => (font.layout(text).advanceWidth / font.unitsPerEm) * size;
+  const features = kerning ? undefined : ({ kern: false } as unknown as string[]);
+  const measure = (font: fontkit.Font, text: string) => (font.layout(text, features).advanceWidth / font.unitsPerEm) * size;
   return { width: (text, isBold = false) => measure(isBold ? bold : regular, text) };
-}
-
-/** The lines a piece of text wraps to at this width (greedy, word by word). */
-export function wrap(text: string, width: number, metrics: TextMetrics, bold = false): string[] {
-  const lines: string[] = [];
-  let line = "";
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const next = line ? `${line} ${word}` : word;
-    if (line && metrics.width(next, bold) > width) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = next;
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
 }
 
 export function itemsFrom(heading: string | null, blocks: Block[]): ColumnItem[] {
