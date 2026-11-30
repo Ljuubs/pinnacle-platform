@@ -1,12 +1,10 @@
 // Tests for loading content into the database. Run with: npm test
 //
 // The database tests run only when PINNACLE_TEST_DATABASE_URL points at an
-// empty, throwaway Postgres database (they create and drop tables in it).
-// They apply every migration in supabase/migrations/ and check the result.
+// empty, throwaway Postgres database (see src/lib/testing/database.ts).
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
 import questionFile from "../../../content/questions-current.json" with { type: "json" };
@@ -21,6 +19,7 @@ import {
   type QuestionFile,
 } from "./migration.ts";
 import { CONTENT_MIGRATION_PATH } from "./paths.ts";
+import { applyAllMigrations, psql, skipDatabase } from "../testing/database.ts";
 
 const questions = questionFile as QuestionFile;
 const narratives = narrativeFile as NarrativeFile;
@@ -90,23 +89,9 @@ describe("SQL text", () => {
   });
 });
 
-const databaseUrl = process.env.PINNACLE_TEST_DATABASE_URL;
-
-describe("database (applies every migration to a throwaway database)", { skip: !databaseUrl && "PINNACLE_TEST_DATABASE_URL not set" }, () => {
-  const psql = (sql: string): string =>
-    execFileSync("psql", [databaseUrl!, "-X", "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1", "-c", sql], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    }).trim();
-
+describe("database (applies every migration to a throwaway database)", { skip: skipDatabase }, () => {
   test("all migrations apply cleanly, in order, each in one transaction", () => {
-    psql("drop schema public cascade; create schema public;");
-    const dir = repoFile("supabase/migrations/");
-    for (const name of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
-      execFileSync("psql", [databaseUrl!, "-X", "-q", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-f", new URL(name, dir).pathname], {
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-    }
+    applyAllMigrations();
     assert.equal(psql("select to_regclass('public.deploy_check') is null"), "t");
   });
 
