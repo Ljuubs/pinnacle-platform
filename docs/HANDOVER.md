@@ -274,18 +274,18 @@ contexts, and a new deploy is needed before changes take effect.
 Supabase settings this step relies on (Authentication section of the
 dashboard): TOTP (App Authenticator) multi-factor enabled (checked: on, 30
 Nov 2026); "Allow new users to sign up" switched OFF, so only Admins create
-logins (it was still on when checked on 30 Nov 2026).
+logins (switched off by Mike and checked, 30 Nov 2026).
+`SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
 
 ## Next steps
 
-1. Mike, before merging the logins pull request: add `SUPABASE_PUBLISHABLE_KEY`
-   in Netlify and switch off "Allow new users to sign up" in Supabase.
-2. Merge it (one production deploy), then create Mike's own login in
+1. Logins pull request merged 30 Nov 2026 (settings above done first).
+   Next: create Mike's own login in
    Supabase (Authentication, Users, add user, with his
    mike@pinnaclepsychedelicleaders.com address and "auto confirm"); it becomes the Admin. Then
    sign in, set up two-factor, and create fake coach and client logins from
    "Logins and coach access".
-3. Then step 4: the real report (brand, charts, pre template, PDF).
+2. Then step 4: the real report (brand, charts, pre template, PDF).
 
 ## Open items
 
