@@ -130,6 +130,10 @@ describe("pre-program template", () => {
     const d = copy();
     d.summary.paragraphs.push({ list: [""] });
     assert.throws(() => checkTemplate(d, allDomains), TemplateError);
+    const e = copy();
+    const order = e.sections["psychological-health"].pageOrder!;
+    order[1] = order[0]; // one domain twice, another missing
+    assert.throws(() => checkTemplate(e, allDomains), TemplateError);
   });
 
   test("follows the house terms: no 'retreat', 'ceremony', 'assisted' or 'percentile'", () => {
@@ -158,6 +162,36 @@ describe("designed report", () => {
       ["Self-Mastery", "Creative Problem Solving", "Purposeful Impact", "Execution Excellence", "Bold Entrepreneurialism", "Enduring Resilience"],
     );
     assert.equal(r.appendix.length, fileQuestions.length);
+  });
+
+  test("follows the design's page, description and radar orders, and marks the reversed domains", () => {
+    const r = designReport(reportFor(mikeFixture.answers as Answer[]), PRE_PROGRAM_TEMPLATE);
+    const psych = r.sections[3];
+    assert.deepEqual(
+      r.sections[0].domains.map((d) => d.id),
+      ["self-mastery", "creative-problem-solving", "purposeful-impact", "bold-entrepreneurialism", "execution-excellence", "enduring-resilience"],
+    );
+    assert.deepEqual(
+      psych.domains.map((d) => d.id),
+      ["self-esteem", "well-being", "depression-burnout", "anxiety-stress", "coping-support"],
+    );
+    assert.deepEqual(
+      psych.descriptions.map((d) => d.id),
+      ["self-esteem", "coping-support", "well-being", "anxiety-stress", "depression-burnout"],
+    );
+    assert.deepEqual(
+      psych.domains.filter((d) => d.reversed).map((d) => d.id),
+      ["depression-burnout", "anxiety-stress"],
+    );
+    assert.deepEqual(
+      psych.radar!.filter((a) => a.reversed).map((a) => a.name),
+      psych.radar!.filter((a) => /Depression|Anxiety/.test(a.name)).map((a) => a.name),
+    );
+    // Every domain still appears exactly once in each order.
+    for (const s of r.sections) {
+      assert.equal(new Set(s.domains.map((d) => d.id)).size, s.domains.length);
+      assert.deepEqual([...s.descriptions].map((d) => d.id).sort(), [...s.domains].map((d) => d.id).sort());
+    }
   });
 
   test("radar scores are the same scores the domain pages show", () => {

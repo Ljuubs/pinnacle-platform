@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // The PDF route reads its fonts and logo from disk; ship them with it.
   outputFileTracingIncludes: {
-    "/team/report/[id]/pdf": ["./src/lib/report/assets/**/*", "./public/brand/**/*"],
+    "/team/report/[id]/pdf": ["./src/lib/report/assets/**/*", "./public/brand/**/*", "./public/report/**/*"],
   },
   turbopack: {
     rules: {

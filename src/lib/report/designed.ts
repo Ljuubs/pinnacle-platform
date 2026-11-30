@@ -11,6 +11,8 @@ export interface DesignedDomain extends ReportDomain {
   description?: string;
   low?: string;
   high?: string;
+  /** Scored so that a high score is the one to watch (shown as "reversed score"). */
+  reversed?: boolean;
 }
 
 export interface DesignedSection {
@@ -18,10 +20,12 @@ export interface DesignedSection {
   name: string;
   style: SectionStyle;
   intro: Block[];
-  /** Domains in report order (the order the detail pages show them). */
+  /** In the order the domain pages show them. */
   domains: DesignedDomain[];
+  /** In the order the opening page describes them. */
+  descriptions: DesignedDomain[];
   /** For radar sections: the domains in radar order, clockwise from the top. */
-  radar?: { name: string; score: number }[];
+  radar?: { name: string; score: number; reversed: boolean }[];
 }
 
 export interface DesignedReport {
@@ -80,13 +84,18 @@ export function designReport(report: ReportInput, template: ReportTemplate): Des
       const text = template.sections[s.id];
       const domains = s.domains.map((d) => ({ ...d, ...template.domains[d.id] }));
       const byId = new Map(domains.map((d) => [d.id, d]));
+      const inOrder = (order?: string[]) => (order ? order.map((id) => byId.get(id)!) : domains);
       return {
         id: s.id,
         name: s.name,
         style: SECTION_STYLE[s.id],
         intro: text.intro,
-        domains,
-        radar: text.radarOrder?.map((id) => ({ name: byId.get(id)!.name, score: byId.get(id)!.displayScore })),
+        domains: inOrder(text.pageOrder),
+        descriptions: inOrder(text.descriptionOrder),
+        radar: text.radarOrder?.map((id) => {
+          const d = byId.get(id)!;
+          return { name: d.name, score: d.displayScore, reversed: d.reversed === true };
+        }),
       };
     }),
   };

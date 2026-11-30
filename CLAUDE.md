@@ -66,9 +66,12 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
 
 ## Brand
 Colours: black #000 (dominant), #eef5fd light, #616b84 gray-blue,
-#4f19ff violet (accent, used sparingly). Fonts: Nohemi Light for headlines
-(font files still to be supplied), Geist for body. Never recreate the Pinnacle
-logo; use the supplied asset file.
+#4f19ff violet (accent, used sparingly). Fonts: Nohemi Regular for headlines
+(the weight the v5.5 report design uses; files supplied by Pinnacle), Geist
+Regular for body and Geist Bold for small subheadings. Never recreate the
+Pinnacle logo; use the supplied asset file. The report PDF replicates the
+designer's "Pinnacle Report v5.5" exactly: measure against it before changing
+any size, position or colour.
 
 All on-screen and report text: British spelling; elevated, assured,
 understated voice. Summit has "immersions" (never "retreats"); never

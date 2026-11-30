@@ -8,7 +8,6 @@ import { getReport, NotFoundError } from "@/lib/server/assessments.ts";
 import { requireTeam } from "@/lib/server/session.ts";
 
 import { Frame, Loading } from "../../../frame.tsx";
-import { ReportView } from "../../../report/report-view.tsx";
 
 export const metadata = { title: "Report · Pinnacle" };
 
@@ -50,7 +49,12 @@ async function Report({ id }: { id: string }) {
           Showing only the sections an Admin has opened to you for this client.
         </p>
       )}
-      <ReportView report={designed} />
+      {/* The page shows the same PDF that downloads, so screen and file always match. */}
+      <iframe
+        src={`/team/report/${id}/pdf?inline=1#view=FitH`}
+        title={`${report.clientName} · pre-program report`}
+        className="h-[85vh] w-full border border-pinnacle-gray-blue/40 bg-pinnacle-gray-blue"
+      />
       <footer className="mt-4 text-xs text-pinnacle-gray-blue">
         Scores use formula {designed.formulaVersion}; narratives from {designed.libraryVersion}; fixed text from template{" "}
         {designed.templateVersion}. Each time this report is shown, the scores are worked out again from the raw answers

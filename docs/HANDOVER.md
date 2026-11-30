@@ -262,23 +262,39 @@ Supabase project to another region (recreate project, rerun migrations).
 
 - Step 4 (the real report) built on branch `claude/project-thread-jt80tz`,
   30 Nov 2026, following the designer's "Pinnacle Report v5.5" mock-up
-  (Mike chose to follow it closely):
-  - `src/app/report/report-view.tsx` draws the report on screen;
-    `src/lib/report/pdf.tsx` builds the A4 PDF on the server
+  (Mike chose to follow it closely, then asked for an exact replica):
+  - `src/lib/report/pdf.tsx` builds the A4 PDF on the server
     (@react-pdf/renderer), served by `/team/report/[id]/pdf` (team only,
-    same section rules as the page, never cached).
+    same section rules as the page, never cached). The report page shows
+    that same PDF in the page (`?inline=1`), so screen and download always
+    match; the old on-screen version was removed.
+  - Every size, weight, colour and position was measured from the v5.5 PDF
+    (pdfplumber) and the rendered PDF was measured the same way: text
+    positions match to the point. Where the designer's spacing varies
+    between blocks, the average is used. To check a change, render the
+    report, measure both PDFs and compare page by page.
+  - Two-column text (introduction, summary) is split with real font
+    measurements in `src/lib/report/columns.ts`.
   - Four chart types, with shared geometry in `src/lib/report/charts.ts`:
     radar (Outer Leadership, Psychological Health), position bars, two-ended
     bars (Inner Leadership) and a ring (Attachment).
-  - Fonts: Nohemi Light (headlines) and Geist (body), from the files Mike
+  - Fonts as in v5.5: Nohemi Regular (headlines), Geist Regular (body) and
+    Geist Bold (domain names on opening pages), from the files Mike
     supplied; logo PNGs in `public/brand/` are Mike's files, cropped and
     resized only.
+  - The design's photos are in `public/report/` (cover, introduction,
+    Attachment, Psychological Health line art, summary). Mike's rule: if a
+    photo is part of something he supplies, its licence is in place.
+  - Domain orders, "(reversed score)" headings and "(reverse scored)" radar
+    labels follow v5.5 (orders and the reversed flag live in
+    `content/report-template-pre-v1.json`).
   - Left out on purpose: Psychological Health part 2 (clinical screenings
-    that are not collected), "reverse scored" labels, and the mock-up's
-    stock photos (licence unknown).
+    that are not collected) and the second "Submission 2" series (that is
+    the post-program report, step 7). The legend says "Submission 1", as in
+    the design.
   - Checked end to end against a local Supabase: client submits, Admin page
     and PDF (18 pages), coach PDF holds only Attachment, signed-out and
-    client requests refused (15 of 15 checks). 76 unit tests pass.
+    client requests refused (15 of 15 checks). 77 unit tests pass.
 
 ## Settings (environment variables)
 
@@ -319,7 +335,6 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   "Pre-program report", and some narratives in the library that mix US and
   British spelling. The old Psychological Health part 2 docx says
   "Psilocybin-assisted", against the house terms.
-- Stock photos from the v5.5 mock-up: left out until their licence is known.
 - Inner Leadership question stem (see Content)
 - Survey answer scale: only the end labels are confirmed (1 strongly
   disagree, 5 strongly agree); labels for 2 to 4 are not shown until confirmed.

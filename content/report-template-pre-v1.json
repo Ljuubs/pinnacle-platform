@@ -14,18 +14,22 @@
     "paragraphs": [
       "This report represents your baseline leadership profile at the outset of the Pinnacle Summit Leadership Program. It is designed to support self-awareness, accelerate meaningful leadership development, and provide a clear baseline from which transformation can be tracked and integrated over time.",
       "The Summit program works from the principle that sustainable leadership performance emerges from the inside out. As such, this report brings together insights across three interdependent levels of change:",
-      { "list": [
-        "Psychological Health: the emotional and mental foundations that sustain clarity, energy, and resilience",
-        "Inner Leadership: personality patterns that shape how you think, relate, and respond under pressure",
-        "Outer Leadership: how your internal world expresses itself through visible leadership impact and results"
-      ] },
+      {
+        "list": [
+          "Psychological Health: the emotional and mental foundations that sustain clarity, energy, and resilience",
+          "Inner Leadership: personality patterns that shape how you think, relate, and respond under pressure",
+          "Outer Leadership: how your internal world expresses itself through visible leadership impact and results"
+        ]
+      },
       "Your results reflect how you responded to a series of robustly designed assessments. Together, these perspectives offer a holistic view of how you currently operate as a leader: not as a static profile, but as a dynamic system of tendencies, strengths, and growth edges. They are intended to be read as information for reflection, not as labels or judgements. Leadership capability is dynamic and context-dependent; this report highlights tendencies and patterns rather than fixed traits.",
       "Within the Summit program, this pre-program report serves as:",
-      { "list": [
-        "a starting reference point for development",
-        "a mirror for increasing self-awareness",
-        "a foundation for intention-setting ahead of immersive and coaching work"
-      ] },
+      {
+        "list": [
+          "a starting reference point for development",
+          "a mirror for increasing self-awareness",
+          "a foundation for intention-setting ahead of immersive and coaching work"
+        ]
+      },
       "The most important question at this stage is “What patterns am I bringing into this program and which of them am I ready to evolve?”"
     ]
   },
@@ -36,28 +40,34 @@
       "Narrative insights throughout the report are tailored to your specific profile. Different score patterns result in different reflections and developmental prompts, ensuring relevance and precision.",
       "As with all Summit inputs, this report is best used alongside coaching conversations, experiential learning, and integration practices. Development occurs not through insight alone, but through conscious experimentation and sustained application.",
       "Within the Summit program, this report acts as:",
-      { "list": [
-        "a baseline for tracking psychological and leadership development over time",
-        "a reflection tool to support coaching, insight, application and integration",
-        "a guide for focusing development effort where it will have the greatest impact"
-      ] },
+      {
+        "list": [
+          "a baseline for tracking psychological and leadership development over time",
+          "a reflection tool to support coaching, insight, application and integration",
+          "a guide for focusing development effort where it will have the greatest impact"
+        ]
+      },
       "Scores help you compare relative strengths and developmental opportunities. In some areas, higher scores indicate greater capacity; in others, balance and flexibility are more important than extremes. The accompanying narrative explains how different score ranges may show up in day-to-day leadership.",
       "As with any assessment, these results are best considered alongside other sources of insight such as feedback, lived experience, and coaching conversations. The greatest value comes not from the scores themselves, but from how thoughtfully and intentionally you work with the patterns they reveal.",
       "As you review your results:",
-      { "list": [
-        "Focus on noticing what resonates, surprises, or feels uncomfortable",
-        "Pay attention to recurring themes across sections rather than isolated scores",
-        "Treat insights as hypotheses to be explored, not concrete conclusions"
-      ] },
+      {
+        "list": [
+          "Focus on noticing what resonates, surprises, or feels uncomfortable",
+          "Pay attention to recurring themes across sections rather than isolated scores",
+          "Treat insights as hypotheses to be explored, not concrete conclusions"
+        ]
+      },
       "At this stage of the Summit journey, the goal is not immediate change. It is curiosity, openness, and readiness. These results will be revisited, reinterpreted, and recontextualised as your development unfolds.",
       "Some key questions for you to consider as you read the report:",
-      { "list": [
-        "What do these results suggest about how I habitually operate?",
-        "Where do I recognise myself most clearly?",
-        "Where do patterns feel rigid or overused?",
-        "What kind of leader do I want to become more capable of being?",
-        "What am I genuinely curious to explore or loosen?"
-      ] }
+      {
+        "list": [
+          "What do these results suggest about how I habitually operate?",
+          "Where do I recognise myself most clearly?",
+          "Where do patterns feel rigid or overused?",
+          "What kind of leader do I want to become more capable of being?",
+          "What am I genuinely curious to explore or loosen?"
+        ]
+      }
     ]
   },
   "sections": {
@@ -65,7 +75,22 @@
       "intro": [
         "These six domains represent essential dimensions of exceptional leadership. Together, they form the structure for Outer Leadership: how internal clarity expresses itself through external performance. In combination they support and enable accelerated performance of leaders and their organisations."
       ],
-      "radarOrder": ["self-mastery", "creative-problem-solving", "purposeful-impact", "execution-excellence", "bold-entrepreneurialism", "enduring-resilience"]
+      "radarOrder": [
+        "self-mastery",
+        "creative-problem-solving",
+        "purposeful-impact",
+        "execution-excellence",
+        "bold-entrepreneurialism",
+        "enduring-resilience"
+      ],
+      "pageOrder": [
+        "self-mastery",
+        "creative-problem-solving",
+        "purposeful-impact",
+        "bold-entrepreneurialism",
+        "execution-excellence",
+        "enduring-resilience"
+      ]
     },
     "inner-leadership": {
       "intro": [
@@ -85,16 +110,48 @@
         "Your capacity to sustain high performance is inseparable from the state of your psychological health.",
         "Our five domains (Self-Esteem, Coping & Support, Well-being, Anxiety & Stress, and Depression & Burnout) together capture the core foundations of your inner stability and vitality. They measure how you perceive yourself, regulate stress, maintain energy, and balance your personal fulfilment with professional demands. By assessing these dimensions, we gain a holistic understanding of how your psychological patterns influence presence, resilience, and leadership effectiveness."
       ],
-      "radarOrder": ["self-esteem", "well-being", "depression-burnout", "anxiety-stress", "coping-support"]
+      "radarOrder": [
+        "self-esteem",
+        "well-being",
+        "depression-burnout",
+        "anxiety-stress",
+        "coping-support"
+      ],
+      "descriptionOrder": [
+        "self-esteem",
+        "coping-support",
+        "well-being",
+        "anxiety-stress",
+        "depression-burnout"
+      ],
+      "pageOrder": [
+        "self-esteem",
+        "well-being",
+        "depression-burnout",
+        "anxiety-stress",
+        "coping-support"
+      ]
     }
   },
   "domains": {
-    "purposeful-impact": { "description": "The clarity and conviction with which a leader defines why they lead as well as what impact they aim to have. Leaders high in this dimension inspire alignment and meaningful engagement in others." },
-    "enduring-resilience": { "description": "The capacity to sustain performance, emotional balance, and perspective through adversity. Resilient leaders absorb pressure without transmitting it, recover rapidly from setbacks, and model stability for others." },
-    "creative-problem-solving": { "description": "The ability to challenge conventional assumptions and habitual thought patterns to generate transformative insights that open new pathways for progress." },
-    "execution-excellence": { "description": "The disciplined ability to convert strategy and insight into effective, coordinated action that delivers meaningful outcomes at pace." },
-    "self-mastery": { "description": "The ability to lead from grounded self-awareness rather than egoic defensiveness. Leaders high in Self-Mastery respond to challenges without reactivity, build trust, and create collaborative and innovative cultures." },
-    "bold-entrepreneurialism": { "description": "The courage to pursue opportunity and innovation despite ambiguity. Boldly entrepreneurial leaders embrace intelligent risk, experiment rapidly, and act decisively when no clear precedent exists." },
+    "purposeful-impact": {
+      "description": "The clarity and conviction with which a leader defines why they lead as well as what impact they aim to have. Leaders high in this dimension inspire alignment and meaningful engagement in others."
+    },
+    "enduring-resilience": {
+      "description": "The capacity to sustain performance, emotional balance, and perspective through adversity. Resilient leaders absorb pressure without transmitting it, recover rapidly from setbacks, and model stability for others."
+    },
+    "creative-problem-solving": {
+      "description": "The ability to challenge conventional assumptions and habitual thought patterns to generate transformative insights that open new pathways for progress."
+    },
+    "execution-excellence": {
+      "description": "The disciplined ability to convert strategy and insight into effective, coordinated action that delivers meaningful outcomes at pace."
+    },
+    "self-mastery": {
+      "description": "The ability to lead from grounded self-awareness rather than egoic defensiveness. Leaders high in Self-Mastery respond to challenges without reactivity, build trust, and create collaborative and innovative cultures."
+    },
+    "bold-entrepreneurialism": {
+      "description": "The courage to pursue opportunity and innovation despite ambiguity. Boldly entrepreneurial leaders embrace intelligent risk, experiment rapidly, and act decisively when no clear precedent exists."
+    },
     "openness": {
       "low": "Grounded and practical, with strong respect for proven methods, but may resist innovation or abstract thinking.",
       "high": "Imaginative and visionary, quick to embrace new ideas, but may become unfocused or detached from practical realities."
@@ -116,11 +173,23 @@
       "high": "Sensitive, self-aware, and emotionally expressive, but may be prone to anxiety or over-reactivity."
     },
     "attachment": {},
-    "self-esteem": { "description": "Assesses your sense of self-worth, confidence, and belief in your capacity to meet challenges. Leaders with strong self-esteem trust their judgement, recover quickly from setbacks, and project a calm sense of capability that builds confidence in others." },
-    "coping-support": { "description": "Examines how you navigate stress through personal resilience and interpersonal resources. This domain reflects the ability to manage pressure, seek connection when needed, and use strategies that sustain balance during demanding periods." },
-    "well-being": { "description": "Captures your overall sense of satisfaction, balance, and vitality across personal and professional life. High well-being reflects the ability to experience fulfilment, maintain perspective, and enjoy work without sacrificing inner stability or personal meaning." },
-    "anxiety-stress": { "description": "Measures how effectively you manage tension, worry, and physiological signs of stress. Leaders with psychological steadiness can maintain focus and composure under uncertainty, allowing them to respond with clarity rather than reactivity." },
-    "depression-burnout": { "description": "Assesses your emotional energy, motivation, and engagement with work. Leaders who score high in this area feel connected to purpose and energised by their roles, sustaining productivity and inspiration over the long term." }
+    "self-esteem": {
+      "description": "Assesses your sense of self-worth, confidence, and belief in your capacity to meet challenges. Leaders with strong self-esteem trust their judgement, recover quickly from setbacks, and project a calm sense of capability that builds confidence in others."
+    },
+    "coping-support": {
+      "description": "Examines how you navigate stress through personal resilience and interpersonal resources. This domain reflects the ability to manage pressure, seek connection when needed, and use strategies that sustain balance during demanding periods."
+    },
+    "well-being": {
+      "description": "Captures your overall sense of satisfaction, balance, and vitality across personal and professional life. High well-being reflects the ability to experience fulfilment, maintain perspective, and enjoy work without sacrificing inner stability or personal meaning."
+    },
+    "anxiety-stress": {
+      "description": "Measures how effectively you manage tension, worry, and physiological signs of stress. Leaders with psychological steadiness can maintain focus and composure under uncertainty, allowing them to respond with clarity rather than reactivity.",
+      "reversed": true
+    },
+    "depression-burnout": {
+      "description": "Assesses your emotional energy, motivation, and engagement with work. Leaders who score high in this area feel connected to purpose and energised by their roles, sustaining productivity and inspiration over the long term.",
+      "reversed": true
+    }
   },
   "summary": {
     "heading": "Bringing It All Together",
@@ -128,19 +197,23 @@
       "This report offers a snapshot of your leadership at this moment in time across psychological foundations, inner patterns, and outward impact. Taken together, these dimensions highlight how you currently create results, navigate challenge, and influence others.",
       "Rather than pointing to a single “right” way to lead, your profile reveals trade-offs: areas where strengths may be supporting performance, and areas where those same strengths, when over-relied upon, could become limiting. Development, therefore, is less about fixing weaknesses and more about increasing range, choice, and adaptability.",
       "As you reflect on your results, consider the following questions:",
-      { "list": [
-        "Which insights feel immediately recognisable or affirming?",
-        "Where do you see patterns that have helped you succeed, and where might they now be constraining you?",
-        "In which situations do your Inner Leadership tendencies most strongly shape your Outer Leadership impact?",
-        "What shifts, if any, would most meaningfully enhance your effectiveness, presence, or sustainability as a leader?"
-      ] },
+      {
+        "list": [
+          "Which insights feel immediately recognisable or affirming?",
+          "Where do you see patterns that have helped you succeed, and where might they now be constraining you?",
+          "In which situations do your Inner Leadership tendencies most strongly shape your Outer Leadership impact?",
+          "What shifts, if any, would most meaningfully enhance your effectiveness, presence, or sustainability as a leader?"
+        ]
+      },
       "You may find it useful to focus your reflection on a small number of themes rather than trying to address everything at once:",
-      { "list": [
-        "Leverage: Which strengths, if used more consciously, could amplify your leadership impact?",
-        "Balance: Where might greater flexibility or moderation unlock better outcomes?",
-        "Integration: How can insights from this report translate into practical changes in how you think, decide, and act?",
-        "Sustainability: What would support not just performance, but endurance, clarity, and well-being over time?"
-      ] },
+      {
+        "list": [
+          "Leverage: Which strengths, if used more consciously, could amplify your leadership impact?",
+          "Balance: Where might greater flexibility or moderation unlock better outcomes?",
+          "Integration: How can insights from this report translate into practical changes in how you think, decide, and act?",
+          "Sustainability: What would support not just performance, but endurance, clarity, and well-being over time?"
+        ]
+      },
       "Leadership development is not a one-off event but an ongoing process of awareness, experimentation, and integration. This report is intended as a starting point: a mirror to support honest reflection and intentional growth.",
       "Rather than attempting to address everything in this report, focus on a small number of high-leverage themes that will most meaningfully accelerate your leadership impact during the Summit program, which you can explore with your coach and the Pinnacle team there to support your development."
     ]

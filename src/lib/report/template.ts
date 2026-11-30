@@ -17,6 +17,10 @@ export interface SectionText {
   intro: Block[];
   /** Domain ids in the order the section's radar chart places them, clockwise from the top. */
   radarOrder?: string[];
+  /** Domain ids in the order the domain pages show them, when not the usual order. */
+  pageOrder?: string[];
+  /** Domain ids in the order the opening page describes them, when not the usual order. */
+  descriptionOrder?: string[];
 }
 
 export interface DomainText {
@@ -25,6 +29,8 @@ export interface DomainText {
   /** For two-ended traits (Inner Leadership): what a low and a high score look like. */
   low?: string;
   high?: string;
+  /** Marked "(reversed score)" in the report: a high score means less of what the name says. */
+  reversed?: boolean;
 }
 
 export interface ReportTemplate {
@@ -85,11 +91,12 @@ export function checkTemplate(template: ReportTemplate, domains: { id: string; s
     if (!text) throw new TemplateError(`Section "${s}" has no introduction.`);
     checkBlocks(text.intro, `Section "${s}"`);
     const ids = domains.filter((d) => d.section === s).map((d) => d.id);
-    if (style === "radar-and-bars") {
-      const order = text.radarOrder ?? [];
-      if (order.length !== ids.length || [...order].sort().join() !== [...ids].sort().join()) {
-        throw new TemplateError(`Section "${s}" radar order must list each of its domains once.`);
-      }
+    const sameDomains = (order: string[]) => order.length === ids.length && [...order].sort().join() === [...ids].sort().join();
+    if (style === "radar-and-bars" && !sameDomains(text.radarOrder ?? [])) {
+      throw new TemplateError(`Section "${s}" radar order must list each of its domains once.`);
+    }
+    for (const key of ["pageOrder", "descriptionOrder"] as const) {
+      if (text[key] && !sameDomains(text[key])) throw new TemplateError(`Section "${s}" ${key} must list each of its domains once.`);
     }
     for (const id of ids) {
       const t = template.domains[id];

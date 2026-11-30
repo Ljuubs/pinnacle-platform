@@ -1,266 +1,712 @@
-// The designed report as an A4 PDF, built on the server with @react-pdf/renderer
-// (plain JavaScript, so it runs the same on Netlify or Vercel). It follows
-// Pinnacle's v5.5 report design and draws every chart from charts.ts, the
-// same geometry the on-screen report uses.
+// The report as an A4 PDF, built on the server with @react-pdf/renderer, as a
+// replica of Pinnacle's "Pinnacle Report v5.5" design. Every size, weight,
+// colour and position below was measured from the designer's PDF, in points
+// (A4 is 595.28 x 841.89). "top" always means the top of the letters, as it
+// was measured there. Chart maths comes from charts.ts.
 
 import "server-only";
 
 import path from "node:path";
 
-import { Circle, Document, Font, Image as PdfImage, Line, Page, Path, Polygon, renderToBuffer, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
+import { Circle, Document, Font, Image as PdfImage, Line, Page, Path, Polygon, renderToBuffer, Svg, Text, View } from "@react-pdf/renderer";
 
-import { barPosition, radarGeometry, ringArc, scoreLabel } from "./charts.ts";
+import { radarGeometry, ringArc, scoreLabel } from "./charts.ts";
+import { fontMetrics, itemsFrom, splitColumns, type ColumnItem } from "./columns.ts";
 import type { DesignedDomain, DesignedReport, DesignedSection } from "./designed.ts";
-import type { Block } from "./template.ts";
 
-// Font and logo files are read from disk; next.config.ts makes sure they are
-// shipped with the PDF route.
+// ---- Files -----------------------------------------------------------------
+// Read from disk; next.config.ts makes sure they ship with the PDF route.
 const font = (file: string) => path.join(process.cwd(), "src/lib/report/assets", file);
 const brand = (file: string) => path.join(process.cwd(), "public/brand", file);
-Font.register({ family: "Nohemi", src: font("Nohemi-Light.ttf"), fontWeight: 300 });
+const photo = (file: string) => path.join(process.cwd(), "public/report", file);
+
+const GEIST = font("Geist-Regular.ttf");
+const GEIST_BOLD = font("Geist-Bold.ttf");
+Font.register({ family: "Nohemi", src: font("Nohemi-Regular.ttf"), fontWeight: 400 });
 Font.register({
   family: "Geist",
   fonts: [
-    { src: font("Geist-Light.ttf"), fontWeight: 300 },
-    { src: font("Geist-Regular.ttf"), fontWeight: 400 },
-    { src: font("Geist-Medium.ttf"), fontWeight: 500 },
+    { src: GEIST, fontWeight: 400 },
+    { src: GEIST_BOLD, fontWeight: 700 },
   ],
 });
-// Long words are never split with hyphens.
+// The design breaks lines between words only.
 Font.registerHyphenationCallback((word) => [word]);
-const LOGO_WHITE = brand("pinnacle-logo-white.png");
-const LOGO_BLACK = brand("pinnacle-logo-black.png");
 
-const C = { black: "#000000", light: "#eef5fd", gray: "#616b84", violet: "#4f19ff", white: "#ffffff" };
+const LOGO = { black: brand("pinnacle-logo-black.png"), white: brand("pinnacle-logo-white.png") };
+// The supplied symbol, cut where the page edge cuts it on the back cover (it bleeds off the page there).
+const SYMBOL_BACK_COVER = brand("pinnacle-symbol-black-back-cover.png");
+// Background photos from the design, already blended into the page colour.
+const PHOTO = {
+  cover: photo("cover.jpg"),
+  introduction: photo("introduction.jpg"),
+  attachment: photo("attachment.jpg"),
+  psychologicalHealth: photo("psychological-health.jpg"),
+  summary: photo("summary.jpg"),
+};
+
+// ---- Measurements from the design ------------------------------------------
+const W = 595.28;
+const H = 841.89;
+const LEFT = 70.87;
+const RIGHT = 524.41;
+const CONTENT = RIGHT - LEFT;
+const COLUMN = 212.6;
+const COLUMN_2 = 310.4;
+const MID = 297.64;
+
+const C = {
+  black: "#000000",
+  white: "#ffffff",
+  gray: "#616b84",
+  light: "#eef5fd",
+  violet: "#4f19ff",
+  spoke: "#b0b6c2",
+  trackOuter: "#848ba0",
+  trackInner: "#717b91",
+  ringTrack: "#80899c",
+};
+
+/** Body text: Geist Regular 8 pt on 11 pt lines, 6 pt between paragraphs. */
+const BODY = { size: 8, line: 11, gap: 6 };
+
+// How far the top of the letters (as measured in the design) sits below the
+// top of a text box, as a share of the font size. Nohemi's sits slightly
+// above. Calibrated by measuring the rendered PDF the same way as the design.
+const CAP = { Geist: 0.3, Nohemi: -0.07 };
+/** The same for body text (react-pdf adds no space above the first line). */
+const BODY_OFFSET = BODY.size * CAP.Geist;
+const HEAD12 = 12 * CAP.Nohemi;
+
+const metrics = fontMetrics(GEIST, GEIST_BOLD, BODY.size);
 
 type Tone = "gray" | "black" | "white";
 const BG: Record<Tone, string> = { gray: C.gray, black: C.black, white: C.white };
-const FG: Record<Tone, string> = { gray: C.light, black: C.light, white: C.black };
+const FG: Record<Tone, string> = { gray: C.white, black: C.white, white: C.black };
 
-const A4_WIDTH = 595.28;
-const LEFT = 72;
-const RIGHT = 48;
-const CONTENT = A4_WIDTH - LEFT - RIGHT;
+type TextStyle = Record<string, string | number>;
 
-const s = StyleSheet.create({
-  page: { fontFamily: "Geist", fontWeight: 300, fontSize: 9, lineHeight: 1.5, paddingTop: 48, paddingBottom: 56, paddingLeft: LEFT, paddingRight: RIGHT },
-  h1: { fontFamily: "Nohemi", fontSize: 46, lineHeight: 1.1, marginBottom: 28 },
-  h2: { fontFamily: "Nohemi", fontSize: 26, lineHeight: 1.2, marginBottom: 16 },
-  h3: { fontFamily: "Nohemi", fontSize: 14, lineHeight: 1.3, marginBottom: 4 },
-  para: { marginBottom: 7 },
-  bullet: { flexDirection: "row", marginBottom: 2, paddingLeft: 6 },
-  small: { fontSize: 7 },
-});
+// ---- Text --------------------------------------------------------------------
 
-function Sidebar({ tone }: { tone: Tone }) {
-  // The design's vertical logo down the left edge, on every page of a section.
-  return (
-    <View fixed style={{ position: "absolute", left: 18, top: 120, width: 14, height: 80 }}>
-      <PdfImage
-        src={tone === "white" ? LOGO_BLACK : LOGO_WHITE}
-        style={{ position: "absolute", width: 80, height: 14, left: -33, top: 33, transform: "rotate(-90deg)" }}
-      />
-    </View>
-  );
+interface AtProps {
+  left: number;
+  top: number;
+  size: number;
+  family?: "Geist" | "Nohemi";
+  bold?: boolean;
+  color: string;
+  width?: number;
+  align?: "left" | "center" | "right";
+  children: React.ReactNode;
 }
 
-function Footer({ tone, text }: { tone: Tone; text: string }) {
+/** One line of text placed so the top of its letters lands at `top` (relative to its parent box). */
+function At({ left, top, size, family = "Geist", bold = false, color, width, align = "left", children }: AtProps) {
   return (
-    <View fixed style={{ position: "absolute", bottom: 24, left: LEFT, right: RIGHT, flexDirection: "row", justifyContent: "space-between", color: FG[tone], opacity: 0.75 }}>
-      <Text style={s.small}>{text}</Text>
-      <Text style={s.small} render={({ pageNumber }) => `${pageNumber}`} />
-    </View>
-  );
-}
-
-function ReportPage({ tone, edge = false, footer, children }: { tone: Tone; edge?: boolean; footer: string; children: React.ReactNode }) {
-  return (
-    <Page size="A4" style={[s.page, { backgroundColor: BG[tone], color: FG[tone] }]}>
-      {edge && <View fixed style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 10, backgroundColor: C.violet }} />}
-      <Sidebar tone={tone} />
+    <Text
+      style={{
+        position: "absolute",
+        left,
+        top: top - size * CAP[family],
+        width,
+        fontFamily: family,
+        fontWeight: bold ? 700 : 400,
+        fontSize: size,
+        lineHeight: 1,
+        color,
+        textAlign: align,
+      }}
+    >
       {children}
-      <Footer tone={tone} text={footer} />
-    </Page>
+    </Text>
   );
 }
 
-function Blocks({ blocks }: { blocks: Block[] }) {
+/** One line of text centred on x. */
+function Centred({ x, width = 200, ...rest }: Omit<AtProps, "left" | "width" | "align"> & { x: number; width?: number }) {
+  return <At {...rest} left={x - width / 2} width={width} align="center" />;
+}
+
+function Body({ children, color, style }: { children: React.ReactNode; color: string; style?: TextStyle }) {
+  const base = { fontFamily: "Geist", fontSize: BODY.size, lineHeight: BODY.line / BODY.size, color };
+  return <Text style={{ ...base, ...style }}>{children}</Text>;
+}
+
+/** Paragraphs, bold subheadings and bullet points in body text. */
+function Blocks({ items, color, gap = BODY.gap }: { items: ColumnItem[]; color: string; gap?: number }) {
   return (
     <View>
-      {blocks.map((b, i) =>
-        typeof b === "string" ? (
-          <Text key={i} style={s.para}>
-            {b}
-          </Text>
-        ) : (
-          <View key={i} style={{ marginBottom: 7 }}>
-            {b.list.map((item) => (
-              <View key={item} style={s.bullet} wrap={false}>
-                <Text style={{ width: 10 }}>•</Text>
-                <Text style={{ flex: 1 }}>{item}</Text>
-              </View>
-            ))}
-          </View>
-        ),
-      )}
-    </View>
-  );
-}
-
-function Legend({ tone }: { tone: Tone }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
-      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.black, marginRight: 5, borderWidth: tone === "black" ? 1 : 0, borderColor: C.light }} />
-      <Text style={s.small}>Pre-program score</Text>
-    </View>
-  );
-}
-
-// ---- Charts ----------------------------------------------------------------
-
-function Radar({ axes, tone }: { axes: { name: string; score: number }[]; tone: Tone }) {
-  const W = CONTENT;
-  const H = 250;
-  const g = radarGeometry(
-    axes.map((a) => a.score),
-    { x: W / 2, y: H / 2 + 4 },
-    95,
-    10,
-  );
-  const spoke = tone === "white" ? C.gray : C.light;
-  const LABEL_W = 130;
-  return (
-    <View style={{ width: W, height: H, position: "relative" }} wrap={false}>
-      <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
-        {g.axes.map((a, i) => (
-          <Line key={i} x1={g.centre.x} y1={g.centre.y} x2={a.end.x} y2={a.end.y} stroke={spoke} strokeOpacity={0.45} strokeWidth={0.7} />
-        ))}
-        <Polygon points={g.axes.map((a) => `${a.end.x},${a.end.y}`).join(" ")} fill="none" stroke={spoke} strokeOpacity={0.2} strokeWidth={0.7} />
-        <Polygon points={g.polygon} fill={C.black} fillOpacity={0.08} stroke={C.black} strokeWidth={1.5} />
-        {g.points.map((p, i) => (
-          <Circle key={i} cx={p.x} cy={p.y} r={2.8} fill={C.black} />
-        ))}
-      </Svg>
-      {g.axes.map((a, i) => {
-        const left = a.anchor === "start" ? a.label.x : a.anchor === "end" ? a.label.x - LABEL_W : a.label.x - LABEL_W / 2;
-        const align = a.anchor === "start" ? "left" : a.anchor === "end" ? "right" : "center";
+      {items.map((it, i) => {
+        const last = i === items.length - 1;
+        if (it.kind === "heading") {
+          return (
+            <Body key={i} color={color} style={{ fontWeight: 700 }}>
+              {it.text}
+            </Body>
+          );
+        }
+        if (it.kind === "bullet") {
+          const after = last || items[i + 1]?.kind === "bullet" ? 0 : gap;
+          return (
+            <View key={i} style={{ flexDirection: "row", marginBottom: after }}>
+              <Body color={color} style={{ width: 10 }}>
+                •
+              </Body>
+              <Body color={color} style={{ flex: 1 }}>
+                {it.text}
+              </Body>
+            </View>
+          );
+        }
         return (
-          <Text key={i} style={{ position: "absolute", left, top: a.label.y - 6, width: LABEL_W, textAlign: align, fontSize: 8.5 }}>
-            {axes[i].name}
-          </Text>
+          <Body key={i} color={color} style={{ marginBottom: last || it.continues ? 0 : gap }}>
+            {it.text}
+          </Body>
         );
       })}
     </View>
   );
 }
 
-function PositionBar({ score, tone }: { score: number; tone: Tone }) {
-  const x = barPosition(score, 0, CONTENT);
-  const track = tone === "white" ? "#d5d8e0" : "#8a92a6";
+/**
+ * Text in two columns. Running text (the introduction and summary) carries on
+ * from the first column into the second; a section introduction of two
+ * paragraphs puts one in each column, as the design does.
+ */
+function TwoColumns({ items, color }: { items: ColumnItem[]; color: string }) {
+  const onePerColumn = items.length === 2 && items.every((it) => it.kind === "paragraph");
+  const [first, second] = onePerColumn
+    ? [[items[0]], [items[1]]]
+    : splitColumns(items, { lineHeight: BODY.line, paragraphGap: BODY.gap, bulletGap: 0, bulletIndent: 10, width: COLUMN }, metrics);
   return (
-    <View style={{ height: 34, position: "relative", marginTop: 4 }}>
-      <Text style={{ position: "absolute", top: 0, left: x - 30, width: 60, textAlign: "center", fontSize: 7.5 }}>{scoreLabel(score)}</Text>
-      <View style={{ position: "absolute", top: 14, left: 0, width: CONTENT, height: 3, borderRadius: 2, backgroundColor: track }} />
-      <View style={{ position: "absolute", top: 10, left: x - 5.5, width: 11, height: 11, borderRadius: 6, backgroundColor: C.black, borderWidth: 1.2, borderColor: C.white }} />
-      <Text style={{ position: "absolute", top: 22, left: 0, fontSize: 6.5, opacity: 0.75 }}>0%</Text>
-      <Text style={{ position: "absolute", top: 22, right: 0, fontSize: 6.5, opacity: 0.75 }}>100%</Text>
+    <View style={{ flexDirection: "row" }}>
+      <View style={{ width: COLUMN }}>
+        <Blocks items={first} color={color} />
+      </View>
+      <View style={{ width: COLUMN, marginLeft: COLUMN_2 - LEFT - COLUMN }}>
+        <Blocks items={second} color={color} />
+      </View>
     </View>
   );
 }
 
-function Ring({ score }: { score: number }) {
-  const size = 150;
-  const c = { x: size / 2, y: size / 2 };
+/** Body text whose first line's letters start at page y `top`, placed absolutely. */
+function Placed({ top, width = CONTENT, left = LEFT, children }: { top: number; width?: number; left?: number; children: React.ReactNode }) {
+  return <View style={{ position: "absolute", left, top: top - BODY_OFFSET, width }}>{children}</View>;
+}
+
+// ---- Page furniture ------------------------------------------------------------
+
+/** The coloured strip down the left edge of a section's pages. */
+const Strip = ({ color }: { color: string }) => (
+  <View fixed style={{ position: "absolute", left: 0, top: 0, width: 16.51, height: H, backgroundColor: color }} />
+);
+
+/** The Pinnacle logo running up the left side of each inside page. */
+function Sidebar({ tone }: { tone: Tone }) {
+  // In the design it fills x 30.64 to 43.22 and y 76.71 to 146.83, reading upwards.
+  const w = 70.12;
+  const h = 12.58;
+  const cx = 36.93;
+  const cy = 111.77;
   return (
-    <View style={{ width: size, height: size, position: "relative" }}>
-      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <Circle cx={c.x} cy={c.y} r={60} fill="none" stroke={C.light} strokeOpacity={0.3} strokeWidth={8} />
-        {score > 0 && <Path d={ringArc(score, c, 60)} fill="none" stroke={C.black} strokeWidth={8} strokeLinecap="round" />}
+    <PdfImage
+      fixed
+      src={tone === "black" ? LOGO.white : LOGO.black}
+      style={{ position: "absolute", left: cx - w / 2, top: cy - h / 2, width: w, height: h, transform: "rotate(-90deg)" }}
+    />
+  );
+}
+
+const PagePhoto = ({ src }: { src: string }) => (
+  <PdfImage fixed src={src} style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} />
+);
+
+/** The section title, Nohemi 30 pt, on every page of the section. */
+const Title = ({ children, color }: { children: string; color: string }) => (
+  <View fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: 120 }}>
+    <At left={LEFT} top={71} size={30} family="Nohemi" color={color}>
+      {children}
+    </At>
+  </View>
+);
+
+function InsidePage({
+  tone,
+  strip,
+  title,
+  contentTop = 122,
+  background,
+  children,
+}: {
+  tone: Tone;
+  strip?: string;
+  title: string;
+  contentTop?: number;
+  background?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Page
+      size="A4"
+      style={{ backgroundColor: BG[tone], fontFamily: "Geist", paddingTop: contentTop, paddingBottom: 56, paddingLeft: LEFT, paddingRight: W - RIGHT }}
+    >
+      {background && <PagePhoto src={background} />}
+      {strip && <Strip color={strip} />}
+      <Sidebar tone={tone} />
+      <Title color={FG[tone]}>{title}</Title>
+      {children}
+    </Page>
+  );
+}
+
+// ---- Legends -----------------------------------------------------------------
+
+type Marker = "line" | "circle" | "tick";
+
+/** Space above the legend text, so the marker is never clipped. */
+const LEGEND_PAD = 6;
+
+/**
+ * "Submission 1" with its marker, for a box that starts at the content edge.
+ * The top of the text is LEGEND_PAD below the top of the box; `x` is where
+ * the marker starts on the page.
+ */
+function Legend({ marker, color, x = LEFT }: { marker: Marker; color: string; x?: number }) {
+  const textX = marker === "line" ? x + 22.43 : marker === "circle" ? x + 14.53 : x + 10.53;
+  return (
+    <View style={{ position: "relative", height: LEGEND_PAD + 12 }}>
+      <Svg style={{ position: "absolute", left: -LEFT, top: 0, width: W, height: LEGEND_PAD + 12 }} viewBox={`0 0 ${W} ${LEGEND_PAD + 12}`}>
+        {marker === "line" && <Line x1={x + 5.26} y1={LEGEND_PAD + 3.65} x2={x + 13.04} y2={LEGEND_PAD + 3.65} stroke={C.black} strokeWidth={4} strokeLinecap="round" />}
+        {marker === "circle" && <Circle cx={x + 3.25} cy={LEGEND_PAD + 3.3} r={3.715} fill={C.white} stroke={C.black} strokeWidth={2} />}
+        {marker === "tick" && <Line x1={x + 2.78} y1={LEGEND_PAD - 1.95} x2={x + 2.78} y2={LEGEND_PAD + 9.75} stroke={C.black} strokeWidth={3} />}
       </Svg>
-      <Text style={{ position: "absolute", top: size / 2 - 14, left: 0, width: size, textAlign: "center", fontFamily: "Nohemi", fontSize: 24 }}>
-        {scoreLabel(score)}
-      </Text>
+      <At left={textX - LEFT} top={LEGEND_PAD} size={BODY.size} color={color}>
+        Submission 1
+      </At>
     </View>
   );
 }
 
-// ---- Pages -----------------------------------------------------------------
+/** A legend placed with the top of its text at page y `top`. */
+const LegendAt = ({ top, ...props }: { top: number; marker: Marker; color: string; x?: number }) => (
+  <View style={{ position: "absolute", left: LEFT, top: top - LEGEND_PAD, width: CONTENT }}>
+    <Legend {...props} />
+  </View>
+);
 
-function DomainBlock({ d, tone, twoEnded }: { d: DesignedDomain; tone: Tone; twoEnded: boolean }) {
+/** The legend at the top of domain pages: on every page, or only after the first. */
+function RepeatedLegend({ top, marker, color, fromFirstPage }: { top: number; marker: Marker; color: string; fromFirstPage: boolean }) {
   return (
-    <View style={{ marginBottom: 18 }} wrap={false}>
-      <Text style={s.h3}>{d.name}</Text>
-      <PositionBar score={d.displayScore} tone={tone} />
-      {twoEnded && (
-        <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4, fontSize: 7.5 }}>
-          <Text style={{ width: "44%" }}>{d.low}</Text>
-          <Text style={{ width: "44%", textAlign: "right" }}>{d.high}</Text>
-        </View>
-      )}
-      <Text style={{ marginTop: 4 }}>{d.narrative}</Text>
-    </View>
+    <View
+      fixed
+      style={{ position: "absolute", left: LEFT, top: top - LEGEND_PAD, width: CONTENT, height: LEGEND_PAD + 12 }}
+      render={({ subPageNumber }) => (fromFirstPage || subPageNumber > 1 ? <Legend marker={marker} color={color} /> : null)}
+    />
   );
 }
 
-function SectionPages({ section, footer }: { section: DesignedSection; footer: string }) {
-  const tone: Tone = section.id === "psychological-health" ? "white" : "gray";
-  const edge = tone === "white";
-  if (section.style === "ring") {
-    const d = section.domains[0];
-    return (
-      <ReportPage tone={tone} footer={footer}>
-        <Text style={s.h2}>{section.name}</Text>
-        <View style={{ flexDirection: "row", gap: 24 }}>
-          <View style={{ flex: 1 }}>
-            <Blocks blocks={section.intro} />
-          </View>
-          <View style={{ alignItems: "center" }}>
-            <Ring score={d.displayScore} />
-            <Legend tone={tone} />
-          </View>
-        </View>
-        <Text style={{ marginTop: 12 }}>{d.narrative}</Text>
-      </ReportPage>
-    );
-  }
-  if (section.style === "two-ended-bars") {
-    return (
-      <ReportPage tone={tone} footer={footer}>
-        <Text style={s.h2}>{section.name}</Text>
-        <Blocks blocks={section.intro} />
-        <View style={{ marginTop: 6 }}>
-          <Legend tone={tone} />
-        </View>
-        {section.domains.map((d) => (
-          <DomainBlock key={d.id} d={d} tone={tone} twoEnded />
-        ))}
-      </ReportPage>
-    );
-  }
+// ---- Bars ----------------------------------------------------------------------
+
+type BarStyle = "outer" | "psych" | "inner";
+// labelAbove and endsAbove: how far above the track the score and the 0% / 100% labels sit.
+const BAR: Record<BarStyle, { from: number; to: number; track: string; score: string; labelAbove: number; endsAbove: number }> = {
+  outer: { from: 74.29, to: 522.65, track: C.trackOuter, score: C.white, labelAbove: 11.5, endsAbove: 0.5 },
+  psych: { from: 72.55, to: 520.91, track: C.gray, score: C.black, labelAbove: 13.4, endsAbove: 1.9 },
+  inner: { from: 72.55, to: 520.91, track: C.trackInner, score: C.white, labelAbove: 15.5, endsAbove: 1.5 },
+};
+
+/** A score bar whose track is centred at y (in its parent box). */
+function Bar({ score, y, style }: { score: number; y: number; style: BarStyle }) {
+  const b = BAR[style];
+  const x = b.from + (score / 100) * (b.to - b.from);
   return (
     <>
-      <ReportPage tone={tone} edge={edge} footer={footer}>
-        <Text style={s.h2}>{section.name}</Text>
-        <Blocks blocks={section.intro} />
-        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginTop: 6, marginBottom: 8 }}>
-          {section.domains.map((d) => (
-            <View key={d.id} style={{ width: "48%", marginBottom: 8 }} wrap={false}>
-              <Text style={{ fontWeight: 500, fontSize: 8.5 }}>{d.name}</Text>
-              <Text style={{ fontSize: 7.5 }}>{d.description}</Text>
-            </View>
-          ))}
-        </View>
-        <Legend tone={tone} />
-        <Radar axes={section.radar!} tone={tone} />
-      </ReportPage>
-      <ReportPage tone={tone} edge={edge} footer={footer}>
-        <Text style={s.h2}>{section.name}</Text>
-        <Legend tone={tone} />
-        {section.domains.map((d) => (
-          <DomainBlock key={d.id} d={d} tone={tone} twoEnded={false} />
+      <Svg style={{ position: "absolute", left: -LEFT, top: 0, width: W, height: y + 12 }} viewBox={`0 0 ${W} ${y + 12}`}>
+        <Line x1={b.from} y1={y} x2={b.to} y2={y} stroke={b.track} strokeWidth={7} strokeLinecap="round" />
+        {[191.8, MID, 403.47].map((tx) => (
+          <Line key={tx} x1={tx} y1={y - 4.71} x2={tx} y2={y + 4.71} stroke={C.gray} strokeWidth={1} />
         ))}
-      </ReportPage>
+        {style === "inner" ? (
+          <Line x1={x} y1={y - 5.855} x2={x} y2={y + 5.855} stroke={C.black} strokeWidth={3} />
+        ) : (
+          <Circle cx={x} cy={y} r={3.715} fill={C.white} stroke={C.black} strokeWidth={2} />
+        )}
+      </Svg>
+      <At left={72.9 - LEFT} top={y - b.endsAbove} size={6} color={C.white}>
+        0%
+      </At>
+      <At left={RIGHT - 60 - LEFT} width={60} align="right" top={y - b.endsAbove} size={6} color={C.white}>
+        100%
+      </At>
+      <Centred x={x - LEFT} width={40} top={y - b.labelAbove} size={6} color={b.score}>
+        {scoreLabel(score)}
+      </Centred>
     </>
+  );
+}
+
+const nameOf = (d: DesignedDomain) => (d.reversed ? `${d.name} (reversed score)` : d.name);
+
+/** A domain on the Outer Leadership or Psychological Health pages: name, bar, narrative. */
+function DomainBars({ d, style, color }: { d: DesignedDomain; style: "outer" | "psych"; color: string }) {
+  // Distances from the top of the name, measured in the design (averaged
+  // where the designer's spacing varies from block to block).
+  const o = style === "outer" ? { left: 70.8, track: 29.5, text: 44, next: 47 } : { left: 69, track: 31.4, text: 56, next: 50 };
+  return (
+    <View wrap={false} style={{ marginBottom: o.next - BODY.line + BODY_OFFSET - HEAD12 }}>
+      <View style={{ position: "relative", height: HEAD12 + o.text - BODY_OFFSET }}>
+        <At left={o.left - LEFT} top={HEAD12} size={12} family="Nohemi" color={color}>
+          {nameOf(d)}
+        </At>
+        <Bar score={d.displayScore} y={HEAD12 + o.track} style={style} />
+      </View>
+      <Body color={color}>{d.narrative}</Body>
+    </View>
+  );
+}
+
+/** An Inner Leadership trait: centred name, bar, its two ends, narrative. */
+function DomainTwoEnded({ d }: { d: DesignedDomain }) {
+  return (
+    <View wrap={false} style={{ marginBottom: 46 - BODY.line + BODY_OFFSET - HEAD12 }}>
+      <View style={{ position: "relative", height: HEAD12 + 61 - BODY_OFFSET }}>
+        <Centred x={MID - LEFT} width={CONTENT} top={HEAD12} size={12} family="Nohemi" color={C.white}>
+          {d.name}
+        </Centred>
+        <Bar score={d.displayScore} y={HEAD12 + 38.5} style="inner" />
+      </View>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 24 - BODY.line }}>
+        <Body color={C.white} style={{ width: 183 }}>
+          {d.low}
+        </Body>
+        <Body color={C.white} style={{ width: 183, textAlign: "right" }}>
+          {d.high}
+        </Body>
+      </View>
+      <Body color={C.white}>{d.narrative}</Body>
+    </View>
+  );
+}
+
+// ---- Radar charts ----------------------------------------------------------------
+
+/** Where each label sits in the design: its centre x and the top of its letters, from the chart centre. */
+const OUTER_LABELS = [
+  [0, -187.7],
+  [149.4, -101.7],
+  [149.4, 98.3],
+  [-2.4, 195.3],
+  [-172, 98.3],
+  [-172, -101.7],
+];
+const PSYCH_LABELS = [
+  [0.7, -105.7],
+  [97, -38.7],
+  [66.1, 101.3],
+  [-61.8, 101.3],
+  [-124.2, -38.7],
+];
+const MINI_LABELS = [
+  [0.3, -48.9],
+  [44.9, -17.9],
+  [30.8, 47.1],
+  [-28.6, 47.1],
+  [-57.5, -17.9],
+];
+
+/** Long names break after the "&" as in the design: "Depression &" / "Burnout". */
+function nameLines(name: string): string[] {
+  const amp = name.indexOf("& ");
+  return name.length > 16 && amp > 0 ? [name.slice(0, amp + 1), name.slice(amp + 2)] : [name];
+}
+
+function RadarShape(props: {
+  scores: number[];
+  cx: number;
+  cy: number;
+  radius: number;
+  line: number;
+  dot: number;
+  dotLine: number;
+  spoke: number;
+}) {
+  const g = radarGeometry(props.scores, { x: props.cx, y: props.cy }, props.radius);
+  return (
+    <>
+      {g.axes.map((a, i) => (
+        <Line key={`s${i}`} x1={props.cx} y1={props.cy} x2={a.end.x} y2={a.end.y} stroke={C.spoke} strokeWidth={props.spoke} />
+      ))}
+      <Polygon points={g.polygon} fill="none" stroke={C.black} strokeWidth={props.line} strokeLinejoin="round" />
+      {g.points.map((p, i) => (
+        <Circle key={`p${i}`} cx={p.x} cy={p.y} r={props.dot} fill={C.white} stroke={C.black} strokeWidth={props.dotLine} />
+      ))}
+    </>
+  );
+}
+
+/** Outer Leadership's six-axis radar, centred at page (300.29, legendTop + 225.7). */
+function OuterRadar({ section, legendTop }: { section: DesignedSection; legendTop: number }) {
+  const cx = 300.29;
+  const cy = legendTop + 225.7;
+  const radar = section.radar!;
+  return (
+    <>
+      <Svg fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} viewBox={`0 0 ${W} ${H}`}>
+        <RadarShape scores={radar.map((a) => a.score)} cx={cx} cy={cy} radius={169.5} line={3} dot={5.82} dotLine={2.62} spoke={0.65} />
+      </Svg>
+      <View fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
+        {radar.map((a, i) => (
+          <Centred key={a.name} x={cx + OUTER_LABELS[i][0]} width={180} top={cy + OUTER_LABELS[i][1]} size={10.46} color={C.white}>
+            {a.name}
+          </Centred>
+        ))}
+      </View>
+    </>
+  );
+}
+
+/** Psychological Health's large radar and the small "Submission 1" radar beside it. */
+function PsychRadar({ section, legendTop }: { section: DesignedSection; legendTop: number }) {
+  const big = { x: 238.54, y: legendTop + 160.71 };
+  const mini = { x: 474.98, y: legendTop + 68.87 };
+  const radar = section.radar!;
+  const scores = radar.map((a) => a.score);
+  return (
+    <>
+      <Svg fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} viewBox={`0 0 ${W} ${H}`}>
+        <Line x1={379.97} y1={legendTop - 15.35} x2={379.97} y2={legendTop + 360} stroke={C.black} strokeWidth={0.25} />
+        <RadarShape scores={scores} cx={big.x} cy={big.y} radius={92} line={2} dot={4.035} dotLine={1.55} spoke={0.45} />
+        <RadarShape scores={scores} cx={mini.x} cy={mini.y} radius={42} line={0.7} dot={1.41} dotLine={0.54} spoke={0.2} />
+      </Svg>
+      <View fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
+        {radar.map((a, i) => {
+          const [dx, dy] = PSYCH_LABELS[i];
+          const lines = nameLines(a.name);
+          return [
+            ...lines.map((l, j) => (
+              <Centred key={`${a.name}${j}`} x={big.x + dx} width={140} top={big.y + dy + j * 13} size={10.88} family="Nohemi" color={C.black}>
+                {l}
+              </Centred>
+            )),
+            a.reversed ? (
+              <Centred key={`${a.name}r`} x={big.x + dx} width={140} top={big.y + dy + (lines.length - 1) * 13 + 15} size={9} family="Nohemi" color={C.black}>
+                (reverse scored)
+              </Centred>
+            ) : null,
+          ];
+        })}
+        <Centred x={471.8} width={120} top={legendTop} size={8.83} family="Nohemi" color={C.black}>
+          Submission 1
+        </Centred>
+        {radar.map((a, i) => {
+          const [dx, dy] = MINI_LABELS[i];
+          return nameLines(a.name).map((l, j) => (
+            <Centred key={`${a.name}m${j}`} x={mini.x + dx} width={70} top={mini.y + dy + j * 6} size={5.04} family="Nohemi" color={C.black}>
+              {l}
+            </Centred>
+          ));
+        })}
+      </View>
+    </>
+  );
+}
+
+// ---- Pages ---------------------------------------------------------------------
+
+function Cover({ report, footer, date }: { report: DesignedReport; footer: string; date: string }) {
+  return (
+    <Page size="A4" style={{ backgroundColor: C.gray }}>
+      <PagePhoto src={PHOTO.cover} />
+      <PdfImage src={LOGO.black} style={{ position: "absolute", left: 46.62, top: 81.78, width: 182.28, height: 32.69 }} />
+      <At left={42.5} top={278} size={50} family="Nohemi" color={C.white}>
+        {report.title}
+      </At>
+      {[
+        ["Name", report.clientName, 359],
+        ["Date", date, 383],
+      ].map(([label, value, top]) => (
+        <View key={label as string}>
+          <At left={42.5} top={top as number} size={16} family="Nohemi" color={C.white}>
+            {label}
+          </At>
+          <At left={114.5} top={top as number} size={16} family="Nohemi" color={C.white}>
+            {value}
+          </At>
+        </View>
+      ))}
+      <At left={42.5} top={793} size={BODY.size} color={C.black}>
+        {footer}
+      </At>
+    </Page>
+  );
+}
+
+function BackCover({ footer }: { footer: string }) {
+  return (
+    <Page size="A4" style={{ backgroundColor: C.gray }}>
+      <PdfImage fixed src={SYMBOL_BACK_COVER} style={{ position: "absolute", left: 316.39, top: 563.58, width: W - 316.39, height: H - 563.58 }} />
+      <PdfImage src={LOGO.black} style={{ position: "absolute", left: 46.62, top: 740, width: 182.28, height: 32.69 }} />
+      <At left={42.5} top={793} size={BODY.size} color={C.black}>
+        {footer}
+      </At>
+    </Page>
+  );
+}
+
+/** A black page of running text in two columns: the introduction and the summary. */
+function TextPage({ title, items, background }: { title: string; items: ColumnItem[]; background: string }) {
+  return (
+    <InsidePage tone="black" title={title} contentTop={122 - BODY_OFFSET} background={background}>
+      <TwoColumns items={items} color={C.white} />
+    </InsidePage>
+  );
+}
+
+/** The two columns of domain definitions on a section's opening page. */
+function Descriptions({ domains, color, pitch }: { domains: DesignedDomain[]; color: string; pitch: number }) {
+  const half = Math.ceil(domains.length / 2);
+  const column = (list: DesignedDomain[]) =>
+    list.map((d, i) => (
+      <View key={d.id} style={{ marginBottom: i === list.length - 1 ? 0 : pitch - BODY.line }}>
+        <Body color={color} style={{ fontWeight: 700 }}>
+          {d.name}
+        </Body>
+        <Body color={color}>{d.description}</Body>
+      </View>
+    ));
+  return (
+    <View style={{ flexDirection: "row" }}>
+      <View style={{ width: COLUMN }}>{column(domains.slice(0, half))}</View>
+      <View style={{ width: COLUMN, marginLeft: COLUMN_2 - LEFT - COLUMN }}>{column(domains.slice(half))}</View>
+    </View>
+  );
+}
+
+function OuterPages({ s }: { s: DesignedSection }) {
+  const legendTop = 360;
+  return (
+    <>
+      <InsidePage tone="gray" strip={C.light} title={s.name}>
+        <Placed top={114}>
+          <Blocks items={itemsFrom(null, s.intro)} color={C.white} />
+        </Placed>
+        <Placed top={159}>
+          <Descriptions domains={s.descriptions} color={C.white} pitch={22} />
+        </Placed>
+        <LegendAt top={legendTop} marker="line" color={C.white} />
+        <OuterRadar section={s} legendTop={legendTop} />
+      </InsidePage>
+      <InsidePage tone="gray" strip={C.light} title={s.name} contentTop={146 - HEAD12}>
+        <RepeatedLegend top={129} marker="circle" color={C.white} fromFirstPage />
+        {s.domains.map((d) => (
+          <DomainBars key={d.id} d={d} style="outer" color={C.white} />
+        ))}
+      </InsidePage>
+    </>
+  );
+}
+
+function InnerPages({ s }: { s: DesignedSection }) {
+  // Pages after the first start with the legend at 118 and the first trait at
+  // 155. The first page pulls its introduction up to 122, with the legend at
+  // 216 and the first trait at 252.
+  const contentTop = 155 - HEAD12;
+  const introTop = 122 - BODY_OFFSET;
+  return (
+    <InsidePage tone="gray" strip={C.black} title={s.name} contentTop={contentTop}>
+      <RepeatedLegend top={118} marker="tick" color={C.white} fromFirstPage={false} />
+      <View style={{ marginTop: introTop - contentTop, height: 216 - LEGEND_PAD - introTop }}>
+        <TwoColumns items={itemsFrom(null, s.intro)} color={C.white} />
+      </View>
+      <View style={{ height: 252 - HEAD12 - 216 + LEGEND_PAD }}>
+        <Legend marker="tick" color={C.white} />
+      </View>
+      {s.domains.map((d) => (
+        <DomainTwoEnded key={d.id} d={d} />
+      ))}
+    </InsidePage>
+  );
+}
+
+function AttachmentPage({ s }: { s: DesignedSection }) {
+  const d = s.domains[0];
+  const centre = { x: 441.3, y: 200.2 };
+  return (
+    <InsidePage tone="gray" strip={C.white} title={s.name} contentTop={122 - BODY_OFFSET} background={PHOTO.attachment}>
+      <Svg fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} viewBox={`0 0 ${W} ${H}`}>
+        <Circle cx={centre.x} cy={centre.y} r={80.1} fill="none" stroke={C.ringTrack} strokeWidth={6} />
+        {d.displayScore > 0 && <Path d={ringArc(d.displayScore, centre, 72.9)} fill="none" stroke={C.black} strokeWidth={4} strokeLinecap="round" />}
+      </Svg>
+      <View fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
+        <Centred x={centre.x} width={160} top={189} size={30} family="Nohemi" color={C.white}>
+          {scoreLabel(d.displayScore)}
+        </Centred>
+      </View>
+      <LegendAt top={339} marker="line" color={C.white} x={356.9} />
+      <View style={{ width: 228 }}>
+        <Blocks items={[...itemsFrom(null, s.intro), { kind: "paragraph", text: d.narrative }]} color={C.white} />
+      </View>
+    </InsidePage>
+  );
+}
+
+function PsychPages({ s }: { s: DesignedSection }) {
+  const legendTop = 449;
+  return (
+    <>
+      <InsidePage tone="white" strip={C.violet} title={s.name}>
+        <Placed top={115}>
+          <Blocks items={itemsFrom(null, s.intro)} color={C.black} gap={5} />
+        </Placed>
+        <Placed top={200}>
+          <Descriptions domains={s.descriptions} color={C.black} pitch={20} />
+        </Placed>
+        <LegendAt top={legendTop} marker="circle" color={C.black} />
+        <PsychRadar section={s} legendTop={legendTop} />
+      </InsidePage>
+      <InsidePage tone="white" strip={C.violet} title={s.name} contentTop={144 - HEAD12} background={PHOTO.psychologicalHealth}>
+        <RepeatedLegend top={118} marker="circle" color={C.black} fromFirstPage />
+        {s.domains.map((d) => (
+          <DomainBars key={d.id} d={d} style="psych" color={C.black} />
+        ))}
+      </InsidePage>
+    </>
+  );
+}
+
+function SectionPages({ s }: { s: DesignedSection }) {
+  if (s.style === "ring") return <AttachmentPage s={s} />;
+  if (s.style === "two-ended-bars") return <InnerPages s={s} />;
+  return s.id === "psychological-health" ? <PsychPages s={s} /> : <OuterPages s={s} />;
+}
+
+/** The client's answers, styled to sit with the white Psychological Health pages. */
+function Appendix({ report }: { report: DesignedReport }) {
+  return (
+    <InsidePage tone="white" title="Appendix" contentTop={122 - BODY_OFFSET}>
+      <Body color={C.black} style={{ marginBottom: BODY.gap }}>
+        Your answer to each statement, from 1 (strongly disagree) to 5 (strongly agree).
+      </Body>
+      {report.appendix.map((item, i) => (
+        <View
+          key={item.code}
+          wrap={false}
+          style={{ flexDirection: "row", borderTopWidth: 0.25, borderTopColor: C.black, paddingTop: 3, paddingBottom: 3 }}
+        >
+          <Body color={C.gray} style={{ width: 20 }}>
+            {i + 1}
+          </Body>
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <Body color={C.black}>{item.text}</Body>
+            <Text style={{ fontFamily: "Geist", fontSize: 6, lineHeight: 1.4, color: C.gray }}>{item.domain}</Text>
+          </View>
+          <Body color={C.black} style={{ width: 20, textAlign: "right" }}>
+            {item.answer}
+          </Body>
+        </View>
+      ))}
+    </InsidePage>
   );
 }
 
@@ -268,59 +714,17 @@ function ReportDocument({ report }: { report: DesignedReport }) {
   const year = new Date(report.date).getUTCFullYear();
   const footer = `${report.confidentiality} Copyright ${year} Pinnacle.`;
   const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(report.date));
+  const introduction = [...itemsFrom(null, report.introduction.paragraphs), ...itemsFrom(report.howToRead.heading, report.howToRead.paragraphs)];
   return (
     <Document title={`${report.title}: ${report.clientName}`} author="Pinnacle" creator="Pinnacle" producer="Pinnacle">
-      <Page size="A4" style={[s.page, { backgroundColor: C.gray, color: C.light, paddingLeft: 48 }]}>
-        <PdfImage src={LOGO_WHITE} style={{ width: 150, height: 27, marginBottom: 190 }} />
-        <Text style={{ fontSize: 9, letterSpacing: 2.5, marginBottom: 10, opacity: 0.85 }}>{report.programme.toUpperCase()}</Text>
-        <Text style={s.h1}>{report.title}</Text>
-        <View style={{ flexDirection: "row", fontSize: 10.5, marginBottom: 3 }}>
-          <Text style={{ width: 60, opacity: 0.8 }}>Name</Text>
-          <Text>{report.clientName}</Text>
-        </View>
-        <View style={{ flexDirection: "row", fontSize: 10.5 }}>
-          <Text style={{ width: 60, opacity: 0.8 }}>Date</Text>
-          <Text>{date}</Text>
-        </View>
-        <Text style={[s.small, { position: "absolute", bottom: 30, left: 48, opacity: 0.8 }]}>{footer}</Text>
-      </Page>
-
-      <ReportPage tone="black" footer={footer}>
-        <Text style={s.h2}>{report.introduction.heading}</Text>
-        <Blocks blocks={report.introduction.paragraphs} />
-        <Text style={[s.h2, { fontSize: 18, marginTop: 10 }]}>{report.howToRead.heading}</Text>
-        <Blocks blocks={report.howToRead.paragraphs} />
-      </ReportPage>
-
-      {report.sections.map((section) => (
-        <SectionPages key={section.id} section={section} footer={footer} />
+      <Cover report={report} footer={footer} date={date} />
+      <TextPage title={report.introduction.heading} items={introduction} background={PHOTO.introduction} />
+      {report.sections.map((s) => (
+        <SectionPages key={s.id} s={s} />
       ))}
-
-      <ReportPage tone="black" footer={footer}>
-        <Text style={s.h2}>Summary</Text>
-        <Text style={[s.h3, { marginBottom: 10 }]}>{report.summary.heading}</Text>
-        <Blocks blocks={report.summary.paragraphs} />
-      </ReportPage>
-
-      <ReportPage tone="white" footer={footer}>
-        <Text style={s.h2}>Appendix: your answers</Text>
-        <Text style={[s.small, { color: C.gray, marginBottom: 8 }]}>1 = strongly disagree, 5 = strongly agree.</Text>
-        {report.appendix.map((item, i) => (
-          <View key={item.code} wrap={false} style={{ flexDirection: "row", borderTopWidth: 0.5, borderTopColor: "#d5d8e0", paddingVertical: 3, fontSize: 7.5 }}>
-            <Text style={{ width: 20, color: C.gray }}>{i + 1}</Text>
-            <View style={{ flex: 1, paddingRight: 8 }}>
-              <Text>{item.text}</Text>
-              <Text style={{ fontSize: 6.5, color: C.gray }}>{item.domain}</Text>
-            </View>
-            <Text style={{ width: 20, textAlign: "right" }}>{item.answer}</Text>
-          </View>
-        ))}
-      </ReportPage>
-
-      <Page size="A4" style={[s.page, { backgroundColor: C.gray, color: C.light, paddingLeft: 48, justifyContent: "flex-end" }]}>
-        <PdfImage src={LOGO_WHITE} style={{ width: 150, height: 27, marginBottom: 10 }} />
-        <Text style={[s.small, { opacity: 0.8 }]}>{footer}</Text>
-      </Page>
+      <TextPage title="Summary" items={itemsFrom(report.summary.heading, report.summary.paragraphs)} background={PHOTO.summary} />
+      <Appendix report={report} />
+      <BackCover footer={footer} />
     </Document>
   );
 }

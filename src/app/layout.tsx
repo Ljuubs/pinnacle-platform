@@ -3,13 +3,13 @@ import localFont from "next/font/local";
 import { GeistSans } from "geist/font/sans";
 import "./globals.css";
 
-// Geist is the Pinnacle body font; Nohemi Light is the headline font (file
+// Geist is the Pinnacle body font; Nohemi Regular is the headline font (as in the v5.5 report design) (file
 // supplied by Pinnacle, free for commercial use under its licence). Both are
 // self-hosted, so no calls to outside font services.
 const geistSans = GeistSans;
 const nohemi = localFont({
-  src: "./fonts/Nohemi-Light.woff2",
-  weight: "300",
+  src: "./fonts/Nohemi-Regular.woff2",
+  weight: "400",
   variable: "--font-nohemi",
   display: "swap",
 });
