@@ -56,7 +56,8 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
   only assigned clients and only the report sections an Admin opens to them
   (none by default); Client sees only their own released reports.
 - Admins and coaches must pass two-factor login (authenticator app); the
-  database itself refuses them otherwise. Only Admins create logins (public
+  database itself refuses them otherwise. Clients are offered two-factor
+  login but not required to use it. Only Admins create logins (public
   sign-up is off). The secret key has no table rights; all data access runs
   as the signed-in person under row-level security.
 - Analytics: admin-only, group averages, matched pre/post pairs only.

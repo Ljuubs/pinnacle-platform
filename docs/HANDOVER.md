@@ -297,8 +297,8 @@ logins (it was still on when checked on 30 Nov 2026).
 - Lost phone / two-factor reset and password reset: not built yet (team
   management, step 10; reset emails need the email service, step 6). Until
   then a lost authenticator is fixed in the Supabase dashboard.
-- Clients' two-factor login is offered, not required (blueprint proposal;
-  awaiting Mike's confirmation, 30 Nov 2026).
+- Clients' two-factor login is offered, not required (confirmed by Mike,
+  30 Nov 2026).
 - For the security specialist: Supabase's sign-in limit is per address
   (150 password attempts per 5 minutes); no per-account lockout yet. Idle
   sign-out is enforced by the app (Supabase's own session limits are a paid
