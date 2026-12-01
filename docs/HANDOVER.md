@@ -1,6 +1,6 @@
 # Handover: Pinnacle Assessment Platform
 
-Status as of 1 Dec 2026 (build steps 1 to 6 merged; step 7, the post-program report, is built on a branch and waiting for Mike's review). Read `CLAUDE.md` first (rules and decisions), then this
+Status as of 1 Dec 2026 (build steps 1 to 6 merged; step 7, the post-program report, and step 8, the builders, are built on branches and waiting for Mike's review; step 8's branch includes step 7). Read `CLAUDE.md` first (rules and decisions), then this
 file (history, current state, next steps). Update the "Current state" and "Next
 steps" sections at the end of every working session.
 
@@ -553,6 +553,63 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     the live database.
   - Samples (fake client): `/mnt/project-files/step7/` in the project.
 
+- Step 8 (1 Dec 2026, branch `claude/project-thread-138de5`, built on top
+  of step 7): the builders. Admins edit the assessment content from the
+  dashboard (`/team/content`, "Assessment content" in the team menu).
+  - `supabase/migrations/20261205010000_content_builders.sql`:
+    - Question sets: a question set now locks the first time anyone is sent
+      it (any assessment, not only a campaign), and the migration locks
+      sets already sent, so on the live site version 1 locks (it was sent
+      to the step 2 fake assessments). A set can only lock when every
+      domain has a question. `create_question_set_draft` copies a set to
+      the next version number; `add_question` (new code, one higher than
+      any code used by any version, so a code always means one question),
+      `remove_question`, `move_question` (within its report section) and
+      `delete_question_set_draft`; Admins may update wording, domain and
+      reverse scoring directly, on drafts only. Positions are unique but
+      checked at the end of each step (deferred), so moves work.
+    - Narrative libraries: `published_at` (17.0 is published), and
+      `content_settings`, one row naming the library reports use (always a
+      published one). `create_narrative_library_draft` copies a library with
+      a new version label; Admins edit draft narratives;
+      `publish_narrative_library` (needs all 85) locks it for good and puts
+      it into use; `use_narrative_library` switches back to any published
+      one; `delete_narrative_library_draft`. Published libraries and their
+      narratives can never change.
+    - Domains: Admins may rename (40 characters at most, unique). Sections,
+      the number of domains and which end is healthy stay fixed, because the
+      report layout is built around them.
+    - Drafts are visible to Admins only; coaches and clients see locked sets
+      and published libraries. Every change needs an Admin with two-factor.
+  - Reports now take narratives from the library in use
+    (`libraryInUse` in `src/lib/server/assessments.ts`) instead of the fixed
+    17.0. Released reports are frozen copies, so only reports not yet
+    released change when a new library is published.
+  - Scoring settings (`/team/content/scoring`) are shown, not editable: Mike
+    chose (1 Dec 2026) no formula switch until Pinnacle wants one. The page
+    reads the formula, ranges and scale from the scoring engine itself.
+  - Code: `src/lib/server/builders.ts` (server, Admin only),
+    `src/lib/content/builder.ts` (pure checks and labels), pages under
+    `src/app/team/content/`. The cohort page labels a draft set "draft:
+    starting the campaign locks it", and refuses an incomplete one with a
+    plain message.
+  - Not built (left for later): editing the report templates' fixed text
+    (introductions, domain descriptions), answer-scale labels, and the
+    Inner Leadership question stem. All three are still in files in
+    `content/`.
+  - Tests: 186 with a test database (`builders.test.ts`: 12 database tests;
+    `builder.test.ts`: 6). Build and lint pass.
+  - Checked end to end on 1 Dec 2026 against a full local Supabase (all
+    eight migrations applied by Supabase itself), in a real browser: a
+    client submits a survey; the Admin makes version 2, edits wording and
+    reverse scoring, moves, adds and removes a question (version 1
+    untouched); renames a domain (the report PDF shows the new name; a
+    duplicate is refused); sees the scoring settings with no switch; makes
+    library 17.1, edits a narrative (not in the report until published),
+    publishes it (the report PDF shows the new text), switches back to 17.0
+    (the old text returns); starts a campaign on version 2, which locks it;
+    a coach and a client are kept out of the builders (35 of 35 checks).
+
 `SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
 
 ## Next steps
@@ -561,10 +618,12 @@ logins (switched off by Mike and checked, 30 Nov 2026).
    approval of the recipients and wording. First check on the live site:
    send a test invitation to a Pinnacle address and confirm it arrives and
    shows as "Sent" on the Emails page.
-2. Step 7 (post-program report): Mike reviews the sample PDFs and the
-   Deploy Preview, then approves the merge. On the live site, a post
-   report needs a cohort with both a pre and a post campaign submitted.
-3. Then step 8, the builders.
+2. Step 7 (post-program report, PR #14) and step 8 (builders, branch
+   `claude/project-thread-138de5`, which contains step 7): Mike reviews,
+   then approves the merges. Merging step 8 applies its migration to the
+   live database (version 1 of the questions locks; it was already sent).
+   Merge PR #14 first, then step 8, or step 8 alone (it carries both).
+3. Then step 9, aggregate analytics.
 
 ## Open items
 
