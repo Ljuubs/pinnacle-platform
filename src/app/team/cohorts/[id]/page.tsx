@@ -132,7 +132,7 @@ function StartCampaign({ cohort }: { cohort: CohortView }) {
                 {cohort.questionSets.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.label}
-                    {s.locked ? " (locked)" : " (not yet locked)"}
+                    {s.locked ? " (locked)" : " (draft: starting the campaign locks it)"}
                   </option>
                 ))}
               </select>

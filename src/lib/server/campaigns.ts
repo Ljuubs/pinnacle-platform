@@ -358,7 +358,11 @@ export async function startCampaign(input: { cohortId: string; kind: string; que
     .insert({ cohort_id: cohortId, kind: input.kind, question_set_id: questionSetId, due_on: dueOn, created_by: session.userId })
     .select("id")
     .single();
-  if (created.error) throw new Error(`Could not start the campaign: ${created.error.message}`);
+  if (created.error) {
+    // An incomplete draft question set (a domain with no questions) is refused by the database.
+    if (created.error.message.includes("cannot be used yet")) throw new CampaignError(created.error.message);
+    throw new Error(`Could not start the campaign: ${created.error.message}`);
+  }
   return sendCampaign(created.data.id as string);
 }
 

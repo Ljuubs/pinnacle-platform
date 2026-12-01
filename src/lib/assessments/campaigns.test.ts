@@ -49,7 +49,8 @@ describe("cohorts, campaigns, progress and autosave", { skip: skipDatabase }, ()
   test("the fake cohort is seeded with the three fake clients, and no campaign", () => {
     assert.equal(n(psql(`select count(*) from public.cohort_members where cohort_id = ${q(cohort)}`)), 3);
     assert.equal(n(psql("select count(*) from public.campaigns")), 0);
-    assert.equal(psql("select locked_at is null from public.question_sets where version = 1"), "t");
+    // Already locked by the step 2 fake assessments, which were sent it (step 8 rule).
+    assert.equal(psql("select locked_at is not null from public.question_sets where version = 1"), "t");
   });
 
   test("only an Admin who has passed two-factor login adds cohorts and members", () => {

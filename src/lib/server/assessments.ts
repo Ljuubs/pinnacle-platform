@@ -20,7 +20,6 @@ import {
   type PlainReport,
   type ScoringContent,
 } from "../assessments/build.ts";
-import { NARRATIVE_LIBRARY } from "../content/migration.ts";
 import { deliverPendingEmails } from "./email.ts";
 import { requireClient, requireTeam } from "./session.ts";
 import { userDatabase } from "./supabase.ts";
@@ -77,17 +76,19 @@ async function scoringContent(db: SupabaseClient, questionSetId: string): Promis
   };
 }
 
+/** The narrative library reports use now: the published one an Admin last chose (team only). */
+async function libraryInUse(db: SupabaseClient): Promise<{ id: string; label: string }> {
+  const row = check(
+    await db.from("content_settings").select("narrative_libraries(id, name, version)").single(),
+    "find the narrative library in use",
+  ) as unknown as { narrative_libraries: { id: string; name: string; version: string } };
+  const l = row.narrative_libraries;
+  return { id: l.id, label: `${l.name} v${l.version}` };
+}
+
 /** Everything a report needs, narratives included (team only). */
 async function reportContent(db: SupabaseClient, questionSetId: string): Promise<Content> {
-  const library = check(
-    await db
-      .from("narrative_libraries")
-      .select("id")
-      .eq("name", NARRATIVE_LIBRARY.name)
-      .eq("version", NARRATIVE_LIBRARY.version)
-      .single(),
-    "find the narrative library",
-  );
+  const library = await libraryInUse(db);
   const [content, narratives] = await Promise.all([
     scoringContent(db, questionSetId),
     db.from("narratives").select("domain_id, score_range, body").eq("library_id", library.id),
@@ -336,14 +337,18 @@ export async function getReport(id: string): Promise<ReportResult> {
   const db = await userDatabase();
   const a = await assignment(db, id);
   if (!a.completed_at) return { notSubmitted: true };
-  const [own, preRow] = await Promise.all([checkedReport(db, a), a.kind === "post" ? pairedPre(db, a) : null]);
+  const [own, preRow, library] = await Promise.all([
+    checkedReport(db, a),
+    a.kind === "post" ? pairedPre(db, a) : null,
+    libraryInUse(db),
+  ]);
   if (!own) return { nothingOpen: true, clientName: a.subject.display_name };
   const view: ReportView = {
     ...own.report,
     clientName: a.subject.display_name,
     kind: a.kind,
     completedAt: a.completed_at,
-    libraryVersion: `${NARRATIVE_LIBRARY.name} v${NARRATIVE_LIBRARY.version}`,
+    libraryVersion: library.label,
     complete: own.complete,
   };
   if (a.kind === "post") {

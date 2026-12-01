@@ -137,7 +137,8 @@ describe("database (applies every migration to a throwaway database)", { skip: s
   });
 
   test("a locked question set cannot be changed, added to, or unlocked", () => {
-    psql("update public.question_sets set locked_at = now()");
+    // Version 1 is already locked: the step 2 fake assessments were sent it.
+    assert.equal(psql("select locked_at is not null from public.question_sets where version = 1"), "t");
     assert.throws(() => psql("update public.questions set text = 'changed' where code = 'q01'"), /locked/);
     assert.throws(() => psql("delete from public.questions where code = 'q01'"), /locked/);
     assert.throws(() => psql("insert into public.questions (question_set_id, code, domain_id, position, text) select id, 'q99', 'openness', 99, 'new' from public.question_sets"), /locked/);
