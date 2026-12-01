@@ -18,6 +18,8 @@ import {
   setDueDate,
   startCampaign,
 } from "@/lib/server/campaigns.ts";
+import { retryPendingEmails } from "@/lib/server/email.ts";
+import { ReleaseError, releaseReport, sendReminder, withdrawReport } from "@/lib/server/releases.ts";
 
 const text = (form: FormData, name: string) => {
   const value = form.get(name);
@@ -32,7 +34,7 @@ async function attempt(run: () => Promise<string | void>): Promise<FormResult> {
     const done = await run();
     return done ? { done } : null;
   } catch (error) {
-    if (error instanceof CampaignError) return { error: error.message };
+    if (error instanceof CampaignError || error instanceof ReleaseError) return { error: error.message };
     throw error;
   }
 }
@@ -129,4 +131,46 @@ export async function saveSections(form: FormData): Promise<void> {
   await setOpenSections(text(form, "coachId"), text(form, "clientId"), form.getAll("section").map(String));
   revalidatePath("/team/accounts");
   redirect("/team/accounts");
+}
+
+// ---------------------------------------------------------------- release and notifications (step 6)
+
+/** Pages that show an assessment's status, refreshed after a change. */
+function refreshStatusPages(form: FormData) {
+  revalidatePath("/team");
+  revalidatePath("/team/cohorts", "layout");
+  revalidatePath("/team/clients", "layout");
+  revalidatePath("/team/report", "layout");
+  const back = text(form, "back");
+  if (back.startsWith("/team/")) revalidatePath(back);
+}
+
+export async function remindClient(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const result = await attempt(async () => {
+    await sendReminder(text(form, "assessmentId"));
+    return "Reminder sent.";
+  });
+  refreshStatusPages(form);
+  return result;
+}
+
+export async function releaseToClient(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const result = await attempt(async () => {
+    await releaseReport(text(form, "assessmentId"));
+    return "Released. The client can now read this report in their portal.";
+  });
+  refreshStatusPages(form);
+  return result;
+}
+
+export async function withdrawRelease(form: FormData): Promise<void> {
+  await withdrawReport(text(form, "releaseId"));
+  refreshStatusPages(form);
+}
+
+export async function sendWaitingEmails(): Promise<FormResult> {
+  const r = await retryPendingEmails();
+  revalidatePath("/team/emails");
+  if (!r.configured) return { error: "The email service is not set up yet, so nothing was sent." };
+  return { done: `Sent ${r.sent}, held ${r.held}, failed ${r.failed}.` };
 }

@@ -10,6 +10,7 @@ import { requireTeam } from "@/lib/server/session.ts";
 import { kindLabel, longDate } from "../../../format.ts";
 import { Frame, Loading } from "../../../frame.tsx";
 import { teamLinks } from "../../nav.ts";
+import { ReminderButton } from "../../notify.tsx";
 import { StatusText } from "../../status.tsx";
 
 export const metadata = { title: "Client · Pinnacle" };
@@ -53,10 +54,20 @@ async function Hub({ id }: { id: string }) {
                 {a.dueOn && ` · due ${longDate(a.dueOn)}`}
                 {a.stage === "in-progress" && a.lastSavedAt && ` · last saved ${longDate(a.lastSavedAt)}`}
               </p>
-              {a.submitted && (
-                <Link href={`/team/report/${a.id}`} className="mt-2 inline-block text-sm underline underline-offset-4">
-                  View report
-                </Link>
+              {a.submitted ? (
+                <p className="mt-2 text-sm">
+                  <Link href={`/team/report/${a.id}`} className="underline underline-offset-4">
+                    View report
+                  </Link>
+                  <span className="text-pinnacle-gray-blue">
+                    {" "}
+                    · {a.releasedAt ? `released to the client ${longDate(a.releasedAt)}` : "not yet released to the client"}
+                  </span>
+                </p>
+              ) : (
+                <div className="mt-2">
+                  <ReminderButton assessmentId={a.id} lastInvitedAt={a.lastInvitedAt} lastRemindedAt={a.lastRemindedAt} back={`/team/clients/${hub.id}`} />
+                </div>
               )}
             </li>
           ))}
