@@ -6,8 +6,8 @@
 //  2. Sign out idle sessions. If nobody has used the session for a while it
 //     is ended, so a computer left unattended does not stay signed in:
 //     30 minutes for a session that has passed two-factor login (the team),
-//     2 hours otherwise (clients, so a long survey is not cut off; autosave
-//     arrives in build step 5).
+//     2 hours otherwise (clients; answers autosave since build step 5, and
+//     Mike chose on 1 Dec 2026 to keep 2 hours for clients).
 
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";

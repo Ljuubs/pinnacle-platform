@@ -19,7 +19,7 @@ import {
   type ScoringContent,
 } from "../assessments/build.ts";
 import { NARRATIVE_LIBRARY } from "../content/migration.ts";
-import { requireAdmin, requireClient, requireTeam } from "./session.ts";
+import { requireClient, requireTeam } from "./session.ts";
 import { userDatabase } from "./supabase.ts";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -98,73 +98,44 @@ export interface AssessmentSummary {
   completedAt: string | null;
 }
 
-export interface ClientSummary {
-  id: string;
-  name: string;
-  assessments: AssessmentSummary[];
+export interface MyAssessment extends AssessmentSummary {
+  dueOn: string | null;
+  answered: number;
+  total: number;
 }
 
-type ClientRow = {
-  id: string;
-  display_name: string;
-  assignments: { id: string; kind: "pre" | "post"; created_at: string; completed_at: string | null }[];
-};
-
-const toSummary = (c: ClientRow): ClientSummary => ({
-  id: c.id,
-  name: c.display_name,
-  assessments: [...c.assignments]
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))
-    .map((a) => ({ id: a.id, kind: a.kind, createdAt: a.created_at, completedAt: a.completed_at })),
-});
-
-/** The clients this team member may see (all for an Admin, assigned ones for a coach), with their assessments. */
-export async function listClients(): Promise<ClientSummary[]> {
-  await requireTeam();
-  const db = await userDatabase();
-  const rows = check(
-    await db
-      .from("clients")
-      .select("id, display_name, assignments!assignments_subject_client_id_fkey(id, kind, created_at, completed_at)")
-      .order("display_name"),
-    "load the clients",
-  ) as unknown as ClientRow[];
-  return rows.map(toSummary);
-}
-
-/** Admins only: starts a fresh pre-program assessment for a client, on the newest question set. */
-export async function startAssessment(clientId: string): Promise<string> {
-  await requireAdmin();
-  if (!UUID.test(clientId)) throw new NotFoundError("No such client.");
-  const db = await userDatabase();
-  const set = check(
-    await db.from("question_sets").select("id").eq("name", "Summit assessment").order("version", { ascending: false }).limit(1).single(),
-    "find the question set",
-  );
-  const created = check(
-    await db
-      .from("assignments")
-      .insert({ subject_client_id: clientId, respondent_client_id: clientId, question_set_id: set.id, kind: "pre" })
-      .select("id")
-      .single(),
-    "start the assessment",
-  );
-  return created.id as string;
-}
-
-/** The signed-in client's own assessments, newest first. */
-export async function myAssessments(): Promise<AssessmentSummary[]> {
+/** The signed-in client's own assessments, newest first, with how far each has got. */
+export async function myAssessments(): Promise<MyAssessment[]> {
   const session = await requireClient();
   const db = await userDatabase();
-  const rows = check(
-    await db
+  const [rows, progress] = await Promise.all([
+    db
       .from("assignments")
-      .select("id, kind, created_at, completed_at")
+      .select("id, kind, created_at, completed_at, campaigns(due_on)")
       .eq("respondent_client_id", session.clientId!)
       .order("created_at", { ascending: false }),
-    "load your assessments",
-  ) as { id: string; kind: "pre" | "post"; created_at: string; completed_at: string | null }[];
-  return rows.map((a) => ({ id: a.id, kind: a.kind, createdAt: a.created_at, completedAt: a.completed_at }));
+    db.rpc("assessment_progress"),
+  ]);
+  const counts = new Map(
+    (check(progress, "load your progress") as { assignment_id: string; answered: number; total: number }[]).map((p) => [p.assignment_id, p]),
+  );
+  return (
+    check(rows, "load your assessments") as unknown as {
+      id: string;
+      kind: "pre" | "post";
+      created_at: string;
+      completed_at: string | null;
+      campaigns: { due_on: string | null } | null;
+    }[]
+  ).map((a) => ({
+    id: a.id,
+    kind: a.kind,
+    createdAt: a.created_at,
+    completedAt: a.completed_at,
+    dueOn: a.campaigns?.due_on ?? null,
+    answered: counts.get(a.id)?.answered ?? 0,
+    total: counts.get(a.id)?.total ?? 0,
+  }));
 }
 
 export interface SurveyQuestion {
@@ -184,6 +155,8 @@ export interface Survey {
   kind: "pre" | "post";
   completed: boolean;
   sections: SurveySection[];
+  /** Answers already saved, by question code, so the survey resumes where the client stopped. */
+  saved: Record<string, number>;
 }
 
 /** One of the signed-in client's own surveys. */
@@ -191,7 +164,16 @@ export async function getSurvey(id: string): Promise<Survey> {
   await requireClient();
   const db = await userDatabase();
   const a = await assignment(db, id);
-  const c = await scoringContent(db, a.question_set_id);
+  const [c, savedRows] = await Promise.all([
+    scoringContent(db, a.question_set_id),
+    a.completed_at ? Promise.resolve({ data: [], error: null }) : db.from("answers").select("question_id, answer").eq("assignment_id", a.id),
+  ]);
+  const codeOf = new Map(c.questions.map((q) => [q.id, q.code]));
+  const saved: Record<string, number> = {};
+  for (const row of check(savedRows, "load your saved answers") as AnswerRow[]) {
+    const code = codeOf.get(row.question_id);
+    if (code) saved[code] = row.answer;
+  }
   const sectionOf = new Map(c.domains.map((d) => [d.id, d.section_id]));
   const sectionOrder = [...c.sections].sort((x, y) => x.position - y.position);
   const questions = [...c.questions].sort((x, y) => x.position - y.position);
@@ -206,7 +188,40 @@ export async function getSurvey(id: string): Promise<Survey> {
         questions: questions.filter((q) => sectionOf.get(q.domain_id) === s.id).map((q) => ({ code: q.code, text: q.text })),
       }))
       .filter((s) => s.questions.length > 0),
+    saved,
   };
+}
+
+/**
+ * Autosave: the signed-in client saves some answers (question code to 1–5)
+ * to their own open assessment. Unknown codes and values outside 1 to 5 are
+ * refused here; the database refuses anyone but the client who answers it,
+ * and anything once it is submitted.
+ */
+export async function saveProgress(id: string, answers: Record<string, unknown>): Promise<void> {
+  await requireClient();
+  const db = await userDatabase();
+  const a = await assignment(db, id);
+  if (a.completed_at) throw new Error("This assessment has already been submitted.");
+  const questions = check(
+    await db.from("questions").select("id, code").eq("question_set_id", a.question_set_id),
+    "load the questions",
+  ) as { id: string; code: string }[];
+  const idOf = new Map(questions.map((q) => [q.code, q.id]));
+  const rows = Object.entries(answers).map(([code, value]) => {
+    const questionId = idOf.get(code);
+    if (!questionId || typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 5) {
+      throw new AnswerSaveError("That answer could not be saved.");
+    }
+    return { question_id: questionId, answer: value };
+  });
+  if (rows.length === 0) return;
+  const result = await db.rpc("save_answers", { p_assignment_id: a.id, p_answers: rows });
+  if (result.error) throw new Error(`Could not save your answers: ${result.error.message}`);
+}
+
+export class AnswerSaveError extends Error {
+  name = "AnswerSaveError";
 }
 
 /**

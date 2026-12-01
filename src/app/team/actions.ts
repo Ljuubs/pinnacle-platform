@@ -8,19 +8,95 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { AccountError, assignCoach, createAccount, setOpenSections, unassignCoach } from "@/lib/server/accounts.ts";
-import { startAssessment } from "@/lib/server/assessments.ts";
+import {
+  addClient,
+  addMember,
+  CampaignError,
+  createCohort,
+  removeMember,
+  sendCampaign,
+  setDueDate,
+  startCampaign,
+} from "@/lib/server/campaigns.ts";
 
 const text = (form: FormData, name: string) => {
   const value = form.get(name);
   return typeof value === "string" ? value : "";
 };
 
-export async function newAssessment(form: FormData): Promise<void> {
-  await startAssessment(text(form, "clientId"));
-  revalidatePath("/team");
+export type FormResult = { error?: string; done?: string } | null;
+
+/** Runs a change; a problem with what was typed goes back to the form, anything else is a real fault. */
+async function attempt(run: () => Promise<string | void>): Promise<FormResult> {
+  try {
+    const done = await run();
+    return done ? { done } : null;
+  } catch (error) {
+    if (error instanceof CampaignError) return { error: error.message };
+    throw error;
+  }
 }
 
-export type FormResult = { error?: string; done?: string } | null;
+export async function newClient(_previous: FormResult, form: FormData): Promise<FormResult> {
+  let created = "";
+  const result = await attempt(async () => {
+    created = await addClient(text(form, "name"));
+  });
+  if (result?.error) return result;
+  revalidatePath("/team");
+  redirect(`/team/clients/${created}`);
+}
+
+export async function newCohort(_previous: FormResult, form: FormData): Promise<FormResult> {
+  let created = "";
+  const result = await attempt(async () => {
+    created = await createCohort({ name: text(form, "name"), startsOn: text(form, "startsOn"), endsOn: text(form, "endsOn") });
+  });
+  if (result?.error) return result;
+  revalidatePath("/team/cohorts");
+  redirect(`/team/cohorts/${created}`);
+}
+
+export async function addCohortMember(form: FormData): Promise<void> {
+  const cohortId = text(form, "cohortId");
+  await addMember(cohortId, text(form, "clientId"));
+  revalidatePath(`/team/cohorts/${cohortId}`);
+}
+
+export async function removeCohortMember(form: FormData): Promise<void> {
+  const cohortId = text(form, "cohortId");
+  await removeMember(cohortId, text(form, "clientId"));
+  revalidatePath(`/team/cohorts/${cohortId}`);
+}
+
+export async function newCampaign(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const cohortId = text(form, "cohortId");
+  const result = await attempt(async () => {
+    const sent = await startCampaign({
+      cohortId,
+      kind: text(form, "kind"),
+      questionSetId: text(form, "questionSetId"),
+      dueOn: text(form, "dueOn"),
+    });
+    return `Campaign started and sent to ${sent} ${sent === 1 ? "client" : "clients"}.`;
+  });
+  revalidatePath(`/team/cohorts/${cohortId}`);
+  return result;
+}
+
+export async function sendToNewMembers(form: FormData): Promise<void> {
+  await sendCampaign(text(form, "campaignId"));
+  revalidatePath(`/team/cohorts/${text(form, "cohortId")}`);
+}
+
+export async function changeDueDate(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const result = await attempt(async () => {
+    await setDueDate(text(form, "campaignId"), text(form, "dueOn"));
+    return "Due date saved.";
+  });
+  revalidatePath(`/team/cohorts/${text(form, "cohortId")}`);
+  return result;
+}
 
 export async function addAccount(_previous: FormResult, form: FormData): Promise<FormResult> {
   try {

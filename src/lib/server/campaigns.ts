@@ -1,0 +1,471 @@
+// Cohorts, campaigns and the client hub. Server only.
+//
+// As everywhere, each function first checks who is signed in, then reads and
+// writes as that person, so the database's access rules decide what comes
+// back: a coach gets only their own clients' rows, and only an Admin can
+// change anything here.
+
+import "server-only";
+
+import { parseDate, stageOf, tally, type Progress, type Stage, type Tally } from "../campaigns/status.ts";
+import { requireAdmin, requireTeam, type Role } from "./session.ts";
+import { loginAdmin, userDatabase } from "./supabase.ts";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export type Kind = "pre" | "post";
+
+/** A problem with what was typed, shown back on the form. */
+export class CampaignError extends Error {
+  name = "CampaignError";
+}
+
+export class NotFoundError extends Error {
+  name = "NotFoundError";
+}
+
+function check<T>(result: { data: T; error: { message: string } | null }, what: string): NonNullable<T> {
+  if (result.error) throw new Error(`Could not ${what}: ${result.error.message}`);
+  return (result.data ?? []) as NonNullable<T>;
+}
+
+function id(value: string, what: string): string {
+  if (!UUID.test(value)) throw new NotFoundError(`No such ${what}.`);
+  return value;
+}
+
+function date(value: string): string | null {
+  try {
+    return parseDate(value);
+  } catch (error) {
+    if (error instanceof RangeError) throw new CampaignError(error.message);
+    throw error;
+  }
+}
+
+interface ProgressRow {
+  assignment_id: string;
+  answered: number;
+  total: number;
+  last_saved_at: string | null;
+}
+
+/** How far each visible assessment has got, by assessment id. */
+async function progressById(db: SupabaseClient): Promise<Map<string, ProgressRow>> {
+  const rows = check(await db.rpc("assessment_progress"), "load progress") as ProgressRow[];
+  return new Map(rows.map((r) => [r.assignment_id, r]));
+}
+
+interface AssignmentRow {
+  id: string;
+  kind: Kind;
+  subject_client_id: string;
+  campaign_id: string | null;
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface AssessmentStatus extends Stage {
+  id: string;
+  kind: Kind;
+  clientId: string;
+  campaignId: string | null;
+  sentAt: string;
+  answered: number;
+  total: number;
+  lastSavedAt: string | null;
+  submitted: boolean;
+}
+
+function status(a: AssignmentRow, p: ProgressRow | undefined, dueOn: string | null): AssessmentStatus {
+  const progress: Progress = {
+    completedAt: a.completed_at,
+    answered: p?.answered ?? 0,
+    total: p?.total ?? 0,
+    lastSavedAt: p?.last_saved_at ?? null,
+  };
+  return {
+    ...stageOf(progress, dueOn),
+    id: a.id,
+    kind: a.kind,
+    clientId: a.subject_client_id,
+    campaignId: a.campaign_id,
+    sentAt: a.created_at,
+    answered: progress.answered,
+    total: progress.total,
+    lastSavedAt: progress.lastSavedAt,
+    submitted: a.completed_at !== null,
+  };
+}
+
+// ---------------------------------------------------------------- cohorts
+
+export interface CohortSummary {
+  id: string;
+  name: string;
+  startsOn: string;
+  endsOn: string | null;
+  members: number;
+  campaigns: { id: string; kind: Kind; dueOn: string | null; tally: Tally }[];
+}
+
+interface CohortRow {
+  id: string;
+  name: string;
+  starts_on: string;
+  ends_on: string | null;
+  cohort_members: { client_id: string }[];
+  campaigns: { id: string; kind: Kind; due_on: string | null }[];
+}
+
+/** Cohorts this team member may see, newest first, each with a summary of its campaigns. */
+export async function listCohorts(): Promise<CohortSummary[]> {
+  await requireTeam();
+  const db = await userDatabase();
+  const [cohorts, assignments, progress] = await Promise.all([
+    db.from("cohorts").select("id, name, starts_on, ends_on, cohort_members(client_id), campaigns(id, kind, due_on)").order("starts_on", { ascending: false }),
+    db.from("assignments").select("id, kind, subject_client_id, campaign_id, created_at, completed_at").not("campaign_id", "is", null),
+    progressById(db),
+  ]);
+  const rows = check(assignments, "load the assessments") as AssignmentRow[];
+  return (check(cohorts, "load the cohorts") as CohortRow[]).map((c) => ({
+    id: c.id,
+    name: c.name,
+    startsOn: c.starts_on,
+    endsOn: c.ends_on,
+    members: c.cohort_members.length,
+    campaigns: [...c.campaigns]
+      .sort((x, y) => (x.kind === y.kind ? 0 : x.kind === "pre" ? -1 : 1))
+      .map((k) => ({
+        id: k.id,
+        kind: k.kind,
+        dueOn: k.due_on,
+        tally: tally(rows.filter((a) => a.campaign_id === k.id).map((a) => status(a, progress.get(a.id), k.due_on))),
+      })),
+  }));
+}
+
+export async function createCohort(input: { name: string; startsOn: string; endsOn: string }): Promise<string> {
+  const session = await requireAdmin();
+  const name = input.name.trim();
+  if (!name) throw new CampaignError("Please give the cohort a name.");
+  const startsOn = date(input.startsOn);
+  if (!startsOn) throw new CampaignError("Please give the start date.");
+  const endsOn = date(input.endsOn);
+  if (endsOn && endsOn < startsOn) throw new CampaignError("The end date must not be before the start date.");
+  const db = await userDatabase();
+  const created = await db
+    .from("cohorts")
+    .insert({ name, starts_on: startsOn, ends_on: endsOn, created_by: session.userId })
+    .select("id")
+    .single();
+  if (created.error) {
+    if (created.error.code === "23505") throw new CampaignError("A cohort with that name already exists.");
+    throw new Error(`Could not add the cohort: ${created.error.message}`);
+  }
+  return created.data.id as string;
+}
+
+export interface CampaignView {
+  id: string;
+  kind: Kind;
+  dueOn: string | null;
+  questionSet: string;
+  startedAt: string;
+  tally: Tally;
+  /** One row per member who has received it (that this viewer may see). */
+  assessments: AssessmentStatus[];
+  /** Members who have not received it yet. */
+  waiting: number;
+}
+
+export interface CohortView {
+  id: string;
+  name: string;
+  startsOn: string;
+  endsOn: string | null;
+  members: { id: string; name: string }[];
+  campaigns: CampaignView[];
+  /** Admins only: clients who could be added. */
+  otherClients: { id: string; name: string }[];
+  /** Admins only, for a new pre-program campaign: the question sets to choose from, newest first. */
+  questionSets: { id: string; label: string; locked: boolean }[];
+}
+
+export async function getCohort(cohortId: string): Promise<CohortView> {
+  const session = await requireTeam();
+  const isAdmin = session.role === "admin";
+  const db = await userDatabase();
+  id(cohortId, "cohort");
+  const cohort = await db
+    .from("cohorts")
+    .select("id, name, starts_on, ends_on, cohort_members(client_id, clients(display_name)), campaigns(id, kind, due_on, created_at, question_sets(name, version))")
+    .eq("id", cohortId)
+    .maybeSingle();
+  if (cohort.error) throw new Error(`Could not load the cohort: ${cohort.error.message}`);
+  if (!cohort.data) throw new NotFoundError("No such cohort.");
+  const c = cohort.data as unknown as {
+    id: string;
+    name: string;
+    starts_on: string;
+    ends_on: string | null;
+    cohort_members: { client_id: string; clients: { display_name: string } }[];
+    campaigns: { id: string; kind: Kind; due_on: string | null; created_at: string; question_sets: { name: string; version: number } }[];
+  };
+  const campaignIds = c.campaigns.map((k) => k.id);
+  const [assignments, progress, clients, sets] = await Promise.all([
+    campaignIds.length
+      ? db.from("assignments").select("id, kind, subject_client_id, campaign_id, created_at, completed_at").in("campaign_id", campaignIds)
+      : Promise.resolve({ data: [], error: null }),
+    progressById(db),
+    isAdmin ? db.from("clients").select("id, display_name").order("display_name") : Promise.resolve({ data: [], error: null }),
+    isAdmin
+      ? db.from("question_sets").select("id, name, version, locked_at").order("version", { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const rows = check(assignments, "load the assessments") as AssignmentRow[];
+  const members = c.cohort_members
+    .map((m) => ({ id: m.client_id, name: m.clients.display_name }))
+    .sort((x, y) => x.name.localeCompare(y.name));
+  const memberIds = new Set(members.map((m) => m.id));
+  const nameOf = new Map(members.map((m) => [m.id, m.name]));
+  return {
+    id: c.id,
+    name: c.name,
+    startsOn: c.starts_on,
+    endsOn: c.ends_on,
+    members,
+    campaigns: [...c.campaigns]
+      .sort((x, y) => (x.kind === y.kind ? 0 : x.kind === "pre" ? -1 : 1))
+      .map((k) => {
+        const assessments = rows
+          .filter((a) => a.campaign_id === k.id)
+          .map((a) => status(a, progress.get(a.id), k.due_on))
+          .sort((x, y) => (nameOf.get(x.clientId) ?? "").localeCompare(nameOf.get(y.clientId) ?? ""));
+        const received = new Set(assessments.map((a) => a.clientId));
+        return {
+          id: k.id,
+          kind: k.kind,
+          dueOn: k.due_on,
+          questionSet: `${k.question_sets.name}, version ${k.question_sets.version}`,
+          startedAt: k.created_at,
+          tally: tally(assessments),
+          assessments,
+          waiting: members.filter((m) => !received.has(m.id)).length,
+        };
+      }),
+    otherClients: (check(clients, "load the clients") as { id: string; display_name: string }[])
+      .filter((x) => !memberIds.has(x.id))
+      .map((x) => ({ id: x.id, name: x.display_name })),
+    questionSets: (check(sets, "load the question sets") as { id: string; name: string; version: number; locked_at: string | null }[]).map((s) => ({
+      id: s.id,
+      label: `${s.name}, version ${s.version}`,
+      locked: s.locked_at !== null,
+    })),
+  };
+}
+
+export async function addMember(cohortId: string, clientId: string): Promise<void> {
+  const session = await requireAdmin();
+  const db = await userDatabase();
+  const result = await db
+    .from("cohort_members")
+    .insert({ cohort_id: id(cohortId, "cohort"), client_id: id(clientId, "client"), added_by: session.userId });
+  if (result.error && result.error.code !== "23505") throw new Error(`Could not add the client: ${result.error.message}`);
+}
+
+/** Takes a client out of a cohort. Assessments already sent stay with the campaign. */
+export async function removeMember(cohortId: string, clientId: string): Promise<void> {
+  await requireAdmin();
+  const db = await userDatabase();
+  const result = await db.from("cohort_members").delete().eq("cohort_id", id(cohortId, "cohort")).eq("client_id", id(clientId, "client"));
+  if (result.error) throw new Error(`Could not remove the client: ${result.error.message}`);
+}
+
+// ---------------------------------------------------------------- campaigns
+
+/**
+ * Starts a cohort's pre- or post-program campaign and sends it to every
+ * member. A post-program campaign always uses the pre-program campaign's
+ * question set; the database checks this too, and locks the set.
+ */
+export async function startCampaign(input: { cohortId: string; kind: string; questionSetId: string; dueOn: string }): Promise<number> {
+  const session = await requireAdmin();
+  const cohortId = id(input.cohortId, "cohort");
+  if (input.kind !== "pre" && input.kind !== "post") throw new CampaignError("Please choose pre- or post-program.");
+  const dueOn = date(input.dueOn);
+  const db = await userDatabase();
+  const existing = check(await db.from("campaigns").select("kind, question_set_id").eq("cohort_id", cohortId), "load the campaigns") as {
+    kind: Kind;
+    question_set_id: string;
+  }[];
+  if (existing.some((k) => k.kind === input.kind)) throw new CampaignError("This cohort already has that campaign.");
+  const pre = existing.find((k) => k.kind === "pre");
+  let questionSetId: string;
+  if (input.kind === "post") {
+    if (!pre) throw new CampaignError("Start the pre-program campaign first; the post-program one uses the same questions.");
+    questionSetId = pre.question_set_id;
+  } else {
+    if (!UUID.test(input.questionSetId)) throw new CampaignError("Please choose a question set.");
+    questionSetId = input.questionSetId;
+  }
+  const created = await db
+    .from("campaigns")
+    .insert({ cohort_id: cohortId, kind: input.kind, question_set_id: questionSetId, due_on: dueOn, created_by: session.userId })
+    .select("id")
+    .single();
+  if (created.error) throw new Error(`Could not start the campaign: ${created.error.message}`);
+  return sendCampaign(created.data.id as string);
+}
+
+/** Sends a campaign to members who have not had it yet (for example, added later). Returns how many were sent. */
+export async function sendCampaign(campaignId: string): Promise<number> {
+  await requireAdmin();
+  const db = await userDatabase();
+  const sent = await db.rpc("send_campaign", { p_campaign_id: id(campaignId, "campaign") });
+  if (sent.error) throw new Error(`Could not send the campaign: ${sent.error.message}`);
+  return sent.data as number;
+}
+
+export async function setDueDate(campaignId: string, dueOn: string): Promise<void> {
+  await requireAdmin();
+  const db = await userDatabase();
+  const result = await db.from("campaigns").update({ due_on: date(dueOn) }).eq("id", id(campaignId, "campaign"));
+  if (result.error) throw new Error(`Could not change the due date: ${result.error.message}`);
+}
+
+// ---------------------------------------------------------------- clients
+
+export interface ClientListItem {
+  id: string;
+  name: string;
+  cohorts: string[];
+  /** The most recent assessment's status, if any. */
+  latest: AssessmentStatus | null;
+}
+
+/** Clients this team member may see (all for an Admin, assigned ones for a coach), with where each stands. */
+export async function listClients(): Promise<ClientListItem[]> {
+  await requireTeam();
+  const db = await userDatabase();
+  const [clients, assignments, progress, campaigns] = await Promise.all([
+    db.from("clients").select("id, display_name, cohort_members(cohorts(name))").order("display_name"),
+    db.from("assignments").select("id, kind, subject_client_id, campaign_id, created_at, completed_at").order("created_at", { ascending: false }),
+    progressById(db),
+    db.from("campaigns").select("id, due_on"),
+  ]);
+  const dueOf = new Map((check(campaigns, "load the campaigns") as { id: string; due_on: string | null }[]).map((k) => [k.id, k.due_on]));
+  const rows = check(assignments, "load the assessments") as AssignmentRow[];
+  return (check(clients, "load the clients") as unknown as { id: string; display_name: string; cohort_members: { cohorts: { name: string } }[] }[]).map((c) => {
+    const latest = rows.find((a) => a.subject_client_id === c.id);
+    return {
+      id: c.id,
+      name: c.display_name,
+      cohorts: c.cohort_members.map((m) => m.cohorts.name).sort(),
+      latest: latest ? status(latest, progress.get(latest.id), latest.campaign_id ? (dueOf.get(latest.campaign_id) ?? null) : null) : null,
+    };
+  });
+}
+
+/** Admins only: adds an invented client (no login; create one on the logins page). */
+export async function addClient(name: string): Promise<string> {
+  await requireAdmin();
+  const display = name.trim();
+  if (!display) throw new CampaignError("Please give the client's name.");
+  const db = await userDatabase();
+  const created = await db.from("clients").insert({ display_name: display }).select("id").single();
+  if (created.error) throw new Error(`Could not add the client: ${created.error.message}`);
+  return created.data.id as string;
+}
+
+export interface ClientHub {
+  id: string;
+  name: string;
+  isFake: boolean;
+  addedAt: string;
+  cohorts: { id: string; name: string; startsOn: string; endsOn: string | null }[];
+  assessments: (AssessmentStatus & { campaignLabel: string | null; dueOn: string | null })[];
+  /** Admins only (null for coaches): the client's login, and the coaches who work with them. */
+  login: { email: string; twoFactor: boolean } | null | undefined;
+  coaches: { name: string; sections: string[] }[] | undefined;
+}
+
+/** Everything about one client in one place: details, cohorts, assessments and their status, and (for Admins) login and coaches. */
+export async function getClientHub(clientId: string): Promise<ClientHub> {
+  const session = await requireTeam();
+  const isAdmin = session.role === "admin";
+  const db = await userDatabase();
+  id(clientId, "client");
+  const client = await db
+    .from("clients")
+    .select("id, display_name, is_fake, created_at, cohort_members(cohorts(id, name, starts_on, ends_on))")
+    .eq("id", clientId)
+    .maybeSingle();
+  if (client.error) throw new Error(`Could not load the client: ${client.error.message}`);
+  if (!client.data) throw new NotFoundError("No such client.");
+  const c = client.data as unknown as {
+    id: string;
+    display_name: string;
+    is_fake: boolean;
+    created_at: string;
+    cohort_members: { cohorts: { id: string; name: string; starts_on: string; ends_on: string | null } }[];
+  };
+
+  const [assignments, progress, campaigns, users, coachClients, coachSections, sections] = await Promise.all([
+    db.from("assignments").select("id, kind, subject_client_id, campaign_id, created_at, completed_at").eq("subject_client_id", clientId).order("created_at", { ascending: false }),
+    progressById(db),
+    db.from("campaigns").select("id, kind, due_on, cohorts(name)"),
+    isAdmin ? db.from("app_users").select("user_id, role, display_name, client_id") : Promise.resolve({ data: [], error: null }),
+    isAdmin ? db.from("coach_clients").select("coach_user_id").eq("client_id", clientId) : Promise.resolve({ data: [], error: null }),
+    isAdmin ? db.from("coach_sections").select("coach_user_id, section_id").eq("client_id", clientId) : Promise.resolve({ data: [], error: null }),
+    db.from("sections").select("id, name, position").order("position"),
+  ]);
+  const campaignOf = new Map(
+    (check(campaigns, "load the campaigns") as unknown as { id: string; kind: Kind; due_on: string | null; cohorts: { name: string } }[]).map((k) => [k.id, k]),
+  );
+
+  let login: ClientHub["login"];
+  let coaches: ClientHub["coaches"];
+  if (isAdmin) {
+    const userRows = check(users, "load the access levels") as { user_id: string; role: Role; display_name: string; client_id: string | null }[];
+    const own = userRows.find((u) => u.client_id === clientId);
+    if (own) {
+      const [user, factors] = await Promise.all([loginAdmin().getUserById(own.user_id), loginAdmin().mfa.listFactors({ userId: own.user_id })]);
+      if (user.error) throw new Error(`Could not load the login: ${user.error.message}`);
+      login = {
+        email: user.data.user?.email ?? "",
+        twoFactor: (factors.data?.factors ?? []).some((f) => f.status === "verified"),
+      };
+    } else {
+      login = null;
+    }
+    const sectionName = new Map((check(sections, "load the sections") as { id: string; name: string }[]).map((s) => [s.id, s.name]));
+    const opened = check(coachSections, "load the opened sections") as { coach_user_id: string; section_id: string }[];
+    coaches = (check(coachClients, "load the coaches") as { coach_user_id: string }[]).map((k) => ({
+      name: userRows.find((u) => u.user_id === k.coach_user_id)?.display_name ?? "Unknown",
+      sections: opened.filter((s) => s.coach_user_id === k.coach_user_id).map((s) => sectionName.get(s.section_id) ?? s.section_id),
+    }));
+  }
+
+  return {
+    id: c.id,
+    name: c.display_name,
+    isFake: c.is_fake,
+    addedAt: c.created_at,
+    cohorts: c.cohort_members
+      .map((m) => ({ id: m.cohorts.id, name: m.cohorts.name, startsOn: m.cohorts.starts_on, endsOn: m.cohorts.ends_on }))
+      .sort((x, y) => y.startsOn.localeCompare(x.startsOn)),
+    assessments: (check(assignments, "load the assessments") as AssignmentRow[]).map((a) => {
+      const k = a.campaign_id ? campaignOf.get(a.campaign_id) : undefined;
+      return {
+        ...status(a, progress.get(a.id), k?.due_on ?? null),
+        campaignLabel: k ? k.cohorts.name : null,
+        dueOn: k?.due_on ?? null,
+      };
+    }),
+    login,
+    coaches,
+  };
+}

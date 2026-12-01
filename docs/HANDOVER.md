@@ -1,6 +1,6 @@
 # Handover: Pinnacle Assessment Platform
 
-Status as of 30 Nov 2026 (end of the logins-and-access-rules session, build step 3). Read `CLAUDE.md` first (rules and decisions), then this
+Status as of 1 Dec 2026 (end of the campaigns-and-client-hub session, build step 5). Read `CLAUDE.md` first (rules and decisions), then this
 file (history, current state, next steps). Update the "Current state" and "Next
 steps" sections at the end of every working session.
 
@@ -359,6 +359,64 @@ Supabase project to another region (recreate project, rerun migrations).
     so Inner Leadership runs to three pages (the original fits two) and the
     PDF has 18 pages, not 17. 82 tests pass; build passes.
 
+- Step 5 (1 Dec 2026, branch `claude/project-thread-qnymu5`): cohorts,
+  campaigns, the client hub, progress tracking, autosave and resume.
+  - `supabase/migrations/20261203010000_campaigns_and_autosave.sql`:
+    `cohorts` (named, dated Summit groups), `cohort_members` (a client can
+    belong to more than one), `campaigns` (one pre- and one post-program per
+    cohort, with an optional due date) and `assignments.campaign_id`.
+    Database rules: starting a campaign locks its question set for good; a
+    cohort's post-program campaign must use the pre-program one's question
+    set; an assessment from a campaign must match its kind and question set
+    and go only to a cohort member, once; a campaign keeps its cohort, kind
+    and question set (only the due date changes) and is never deleted.
+    `send_campaign` sends to every member who has not had it (Admins only).
+    `save_answers` is autosave: only the client who answers it, only while
+    open. `assessment_progress()` gives answered / total / last saved for
+    each assessment the caller may see: counts only, so a coach sees
+    progress without seeing answers. Seeds the fake cohort "Summit January
+    2027 (fake)" with the three fake clients and no campaign (starting one
+    locks question set version 1, so it is done from the app on purpose).
+  - Who sees what: Admins everything; coaches the cohorts and campaigns of
+    their assigned clients, only those clients' memberships and progress;
+    clients the campaigns they received (for the due date) and their own
+    answers while the assessment is open, not cohorts or other members.
+  - Server code `src/lib/server/campaigns.ts`; status wording and dates in
+    `src/lib/campaigns/status.ts` (pure, tested).
+  - Pages: `/team` (clients with cohort and latest status; Admins add a
+    client), `/team/clients/[id]` (the client hub: assessments with status,
+    due and last saved dates and report link, cohorts, and for Admins the
+    login, two-factor state and coaches with their open sections),
+    `/team/cohorts` (cohorts with each campaign's tally; Admins add a
+    cohort), `/team/cohorts/[id]` (per campaign: tally, each client's status,
+    "past due date", report links; Admins start the pre- then post-program
+    campaign, send to clients added later, change the due date, add and
+    remove members). The ad-hoc "Start a new pre-program assessment" button
+    is gone: assessments are sent through campaigns. The three assessments
+    seeded in step 2 show as "sent before campaigns".
+  - Portal: each assessment shows how many statements are answered and the
+    due date; "Begin" becomes "Continue". The survey saves each answer about
+    half a second after it is chosen (quick changes go together), shows
+    "All answers saved" (or "Not saved yet: trying again" and retries every
+    5 seconds), warns before leaving with an unsaved answer, and on return
+    ticks the saved answers and opens at the first unanswered statement.
+    Submitting still sends every answer, so it never depends on the last
+    autosave.
+  - Idle sign-out: Mike chose (1 Dec 2026) to keep 2 hours for clients.
+  - Tests: 136 with a test database (`campaigns.test.ts`: 12 database tests
+    of the rules above; `status.test.ts`: 5). Build and lint pass.
+  - Checked end to end on 1 Dec 2026 against a full local Supabase (all six
+    migrations applied by Supabase itself), in a real browser: Admin starts
+    the pre-program campaign (sent to 3, set locked); a client answers 10,
+    leaves, returns to "Continue", sees the 10 ticked and lands on statement
+    11, changes an earlier answer, finishes and submits (the changed answer
+    is the one saved); a second client stops at 3; the cohort page shows
+    1 of 3 submitted, 1 in progress, 1 not started and "past due date"; the
+    hub shows login, cohort, coach and report; the report PDF still builds;
+    the post-program form uses the same set; the coach sees only their
+    client and no controls, and "not found" for another client; signed-out
+    visitors are sent to sign in (21 of 21 checks).
+
 ## Settings (environment variables)
 
 Names are in `.env.example`. Values never go in git or chat; Mike enters them
@@ -381,15 +439,15 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 
 ## Next steps
 
-1. Logins pull request merged 30 Nov 2026. Supabase did not pick up that
-   merge (no run in its Branching logs), so a small follow-up merge
-   re-triggered the database update. If a migration ever goes missing again,
-   check Branching, View Logs in Supabase first. Mike's Admin login is
-   created and two-factor set up (done 30 Nov 2026).
-2. Step 4 done. Mike approved the report matched to the 18 Nov 2026
-   original, and PR #10 (live-site PDF fix) and PR #11 (every page matched)
-   were merged on 1 Dec 2026. Sharon reviews the report wording (Open items).
-3. Next: step 5: campaigns and client hub, autosave and resume.
+1. Step 5 (campaigns and client hub) is on branch
+   `claude/project-thread-qnymu5` with a free Deploy Preview. When Mike
+   approves, merge to `main`: Supabase then applies the new migration (check
+   Branching, View Logs in Supabase if the new pages show a database error).
+   On the live site, starting the first campaign locks question set
+   version 1 for good; the question rewrite becomes version 2.
+2. Next: step 6, release and notifications (choose the email service;
+   reminders for clients who have not finished, and the coach "send
+   reminder" from the blueprint, belong there).
 
 ## Open items
 
@@ -414,6 +472,11 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   sign-out is enforced by the app (Supabase's own session limits are a paid
   feature).
 - Email-sending service (choose at build step 6)
+- A client added to a cohort after a campaign started gets it only when an
+  Admin presses "Send" on the cohort page (deliberate, so nothing is sent
+  by surprise).
+- The three assessments seeded in step 2 have no campaign; they can stay
+  as test data.
 - Lawyer: which privacy laws apply; data region
 - Before real data: specialist security review, penetration test, a review gate
   on automatic database deploys

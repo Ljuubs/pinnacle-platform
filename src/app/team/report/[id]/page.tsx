@@ -8,6 +8,7 @@ import { getReport, NotFoundError } from "@/lib/server/assessments.ts";
 import { requireTeam } from "@/lib/server/session.ts";
 
 import { Frame, Loading } from "../../../frame.tsx";
+import { teamLinks } from "../../nav.ts";
 
 export const metadata = { title: "Report · Pinnacle" };
 
@@ -67,7 +68,7 @@ async function Report({ id }: { id: string }) {
 async function ReportFrame({ params }: { params: Promise<{ id: string }> }) {
   const [session, { id }] = await Promise.all([requireTeam(), params]);
   return (
-    <Frame name={session.displayName ?? session.email} role={session.role} wide>
+    <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(session.role === "admin")} wide>
       <main>
         <p className="mb-6 text-sm">
           <Link href="/team" className="text-pinnacle-gray-blue underline underline-offset-4">
