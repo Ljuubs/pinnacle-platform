@@ -16,6 +16,7 @@ import { buildReport, buildSubmission, visibleContent, type Content } from "../a
 import { slug } from "../content/migration.ts";
 import { narrativeFor, rangeForFraction, type Answer, type Domain, type NarrativeLibrary, type Question } from "../scoring/index.ts";
 import { APPENDIX, layoutAppendix, rowHeight, tableHeight } from "./appendix.ts";
+import { wrap } from "./wrap.ts";
 import { barPosition, radarGeometry, ringArc, scoreLabel } from "./charts.ts";
 import { designReport, type ReportInput } from "./designed.ts";
 import { checkTemplate, PRE_PROGRAM_TEMPLATE, TemplateError, type ReportTemplate } from "./template.ts";
@@ -163,25 +164,25 @@ describe("designed report", () => {
     );
     assert.deepEqual(
       r.sections[0].radar!.map((a) => a.name),
-      ["Self-Mastery", "Creative Problem Solving", "Purposeful Impact", "Execution Excellence", "Bold Entrepreneurialism", "Enduring Resilience"],
+      ["Purposeful Impact", "Enduring Resilience", "Creative Problem Solving", "Execution Excellence", "Self-Mastery", "Bold Entrepreneurialism"],
     );
     assert.equal(r.appendix.length, fileQuestions.length);
   });
 
-  test("follows the design's page, description and radar orders, and marks the reversed domains", () => {
+  test("follows the 18 Nov 2026 report's page, description and radar orders, and keeps the reversed domains marked", () => {
     const r = designReport(reportFor(mikeFixture.answers as Answer[]), PRE_PROGRAM_TEMPLATE);
     const psych = r.sections[3];
     assert.deepEqual(
       r.sections[0].domains.map((d) => d.id),
-      ["self-mastery", "creative-problem-solving", "purposeful-impact", "bold-entrepreneurialism", "execution-excellence", "enduring-resilience"],
+      ["purposeful-impact", "enduring-resilience", "creative-problem-solving", "execution-excellence", "self-mastery", "bold-entrepreneurialism"],
     );
     assert.deepEqual(
       psych.domains.map((d) => d.id),
-      ["self-esteem", "well-being", "depression-burnout", "anxiety-stress", "coping-support"],
+      ["depression-burnout", "anxiety-stress", "well-being", "coping-support", "self-esteem"],
     );
     assert.deepEqual(
       psych.descriptions.map((d) => d.id),
-      ["self-esteem", "coping-support", "well-being", "anxiety-stress", "depression-burnout"],
+      ["depression-burnout", "anxiety-stress", "well-being", "coping-support", "self-esteem"],
     );
     assert.deepEqual(
       psych.domains.filter((d) => d.reversed).map((d) => d.id),
@@ -293,5 +294,22 @@ describe("appendix layout", () => {
     assert.equal(pages.flat().reduce((n, t) => n + t.rows.length, 0), 90);
     for (const t of pages.flat()) assert.ok(t.top + tableHeight(t.rows, t.pad) <= APPENDIX.bottom);
     assert.equal(rowHeight(pages[0][0].rows[0], true, APPENDIX.pad), 2 * APPENDIX.pad + APPENDIX.line);
+  });
+});
+
+describe("line wrapping", () => {
+  // Each character is 1 pt wide, so widths are easy to reason about.
+  const metrics = { width: (t: string) => t.length };
+  const text = "struggle with consistency or follow-through";
+
+  test("breaks between words only by default (the appendix)", () => {
+    assert.deepEqual(wrap(text, 36, metrics), ["struggle with consistency or", "follow-through"]);
+  });
+
+  test("can also break after a hyphen or dash, as the browser that made the 18 Nov 2026 report did", () => {
+    assert.deepEqual(wrap(text, 36, metrics, false, { breakAfterDashes: true }), ["struggle with consistency or follow-", "through"]);
+    assert.deepEqual(wrap("calm—but distant", 6, metrics, false, { breakAfterDashes: true }), ["calm—", "but", "distant"]);
+    // The pieces of a word go back together without a space.
+    assert.deepEqual(wrap(text, 100, metrics, false, { breakAfterDashes: true }), [text]);
   });
 });

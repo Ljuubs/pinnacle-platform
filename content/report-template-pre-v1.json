@@ -1,13 +1,11 @@
 {
   "id": "pre-program",
-  "version": 2,
+  "version": 3,
   "sources": [
-    "Introduction, How to Read and summary: 'Pinnacle diagnostic – introduction and summary pages. V1.0 26.01.26' (Dropbox, Pinnacle/Reports).",
-    "How to Read This Report: Mike's Evolve report of 18 Nov 2026 ('Pinnacle Report - Mike Ljubsa 19-11-2026'), copied word for word except the typo 'opporutnity'.",
-    "Section introductions, domain descriptions and Inner Leadership pole descriptions: designer mock-up 'Pinnacle Report - v5.5' (Dropbox, Pinnacle/Reports).",
-    "Edits made when copying: British spelling; current domain names (Creative Problem Solving for Breakthrough Thinking, Self-Mastery for Self Mastery and Ego Mastery); 'program' for 'programme'; small typos ('a your'). To be reviewed by Sharon."
+    "Layout and wording now follow Mike's Evolve report of 18 Nov 2026 ('Pinnacle Report - Mike Ljubsa 19-11-2026'), which replaces the designer mock-up 'Pinnacle Report - v5.5' as the reference.",
+    "Introduction, How to Read, summary, section introductions, domain descriptions and Inner Leadership pole descriptions: copied from that report, with these edits: British spelling (organisations, fulfilment, energising, judgement, well-being); current domain names; the typo 'opporutnity' fixed; the Attachment line of the introduction given the same dash as its neighbours and its stray apostrophe ('others'') removed; a full stop added to pole descriptions that lacked one. To be reviewed by Sharon."
   ],
-  "title": "Pre-program report",
+  "title": "Summit Pre-Program Profile",
   "programme": "Summit",
   "confidentiality": "Information private and confidential.",
   "introduction": {
@@ -17,21 +15,22 @@
       "The Summit program works from the principle that sustainable leadership performance emerges from the inside out. As such, this report brings together insights across three interdependent levels of change:",
       {
         "list": [
-          "Psychological Health: the emotional and mental foundations that sustain clarity, energy, and resilience",
-          "Inner Leadership: personality patterns that shape how you think, relate, and respond under pressure",
-          "Outer Leadership: how your internal world expresses itself through visible leadership impact and results"
+          "Outer Leadership — how your internal world expresses itself through visible leadership impact and results",
+          "Inner Leadership — personality patterns that shape how you think, relate, and respond under pressure",
+          "Attachment — your ability to build trust, communicate openly, and sustain healthy connection with others",
+          "Psychological Health — the emotional and mental foundations that sustain clarity, energy, and resilience"
         ]
       },
-      "Your results reflect how you responded to a series of robustly designed assessments. Together, these perspectives offer a holistic view of how you currently operate as a leader: not as a static profile, but as a dynamic system of tendencies, strengths, and growth edges. They are intended to be read as information for reflection, not as labels or judgements. Leadership capability is dynamic and context-dependent; this report highlights tendencies and patterns rather than fixed traits.",
+      "Your results reflect how you responded to a series of robustly designed assessments. Together, these perspectives offer a holistic view of how you currently operate as a leader — not as a static profile, but as a dynamic system of tendencies, strengths, and growth edges. They are intended to be read as information for reflection, not as labels or judgements. Leadership capability is dynamic and context-dependent; this report highlights tendencies and patterns rather than fixed traits.",
       "Within the Summit program, this pre-program report serves as:",
       {
         "list": [
-          "a starting reference point for development",
-          "a mirror for increasing self-awareness",
-          "a foundation for intention-setting ahead of immersive and coaching work"
+          "A starting reference point for development",
+          "A mirror for increasing self-awareness",
+          "A foundation for intention-setting ahead of immersive and coaching work"
         ]
       },
-      "The most important question at this stage is “What patterns am I bringing into this program and which of them am I ready to evolve?”"
+      "The most important question at this stage is “What patterns am I bringing into this program and which of them am I wanting to evolve?”"
     ]
   },
   "howToRead": {
@@ -75,23 +74,23 @@
   "sections": {
     "outer-leadership": {
       "intro": [
-        "These six domains represent essential dimensions of exceptional leadership. Together, they form the structure for Outer Leadership: how internal clarity expresses itself through external performance. In combination they support and enable accelerated performance of leaders and their organisations."
+        "These six domains represent essential dimensions of exceptional leadership. Together, they form the structure for Outer Leadership—how internal clarity expresses itself through external performance. In combination they support and enable accelerated performance of leaders and their organisations."
       ],
       "radarOrder": [
-        "self-mastery",
-        "creative-problem-solving",
         "purposeful-impact",
+        "enduring-resilience",
+        "creative-problem-solving",
         "execution-excellence",
-        "bold-entrepreneurialism",
-        "enduring-resilience"
+        "self-mastery",
+        "bold-entrepreneurialism"
       ],
       "pageOrder": [
-        "self-mastery",
-        "creative-problem-solving",
         "purposeful-impact",
-        "bold-entrepreneurialism",
+        "enduring-resilience",
+        "creative-problem-solving",
         "execution-excellence",
-        "enduring-resilience"
+        "self-mastery",
+        "bold-entrepreneurialism"
       ]
     },
     "inner-leadership": {
@@ -110,28 +109,28 @@
     "psychological-health": {
       "intro": [
         "Your capacity to sustain high performance is inseparable from the state of your psychological health.",
-        "Our five domains (Self-Esteem, Coping & Support, Well-being, Anxiety & Stress, and Depression & Burnout) together capture the core foundations of your inner stability and vitality. They measure how you perceive yourself, regulate stress, maintain energy, and balance your personal fulfilment with professional demands. By assessing these dimensions, we gain a holistic understanding of how your psychological patterns influence presence, resilience, and leadership effectiveness."
+        "Our five domains—Self-Esteem, Coping & Support, Well-being, Anxiety & Stress, and Depression & Burnout—together capture the core foundations of your inner stability and vitality. They measure how you perceive yourself, regulate stress, maintain energy, and balance your personal fulfilment with professional demands. By assessing these dimensions, we gain a holistic understanding of how your psychological patterns influence presence, resilience, and leadership effectiveness."
       ],
       "radarOrder": [
-        "self-esteem",
-        "well-being",
         "depression-burnout",
         "anxiety-stress",
-        "coping-support"
+        "well-being",
+        "coping-support",
+        "self-esteem"
       ],
       "descriptionOrder": [
-        "self-esteem",
-        "coping-support",
-        "well-being",
-        "anxiety-stress",
-        "depression-burnout"
-      ],
-      "pageOrder": [
-        "self-esteem",
-        "well-being",
         "depression-burnout",
         "anxiety-stress",
-        "coping-support"
+        "well-being",
+        "coping-support",
+        "self-esteem"
+      ],
+      "pageOrder": [
+        "depression-burnout",
+        "anxiety-stress",
+        "well-being",
+        "coping-support",
+        "self-esteem"
       ]
     }
   },
@@ -155,24 +154,24 @@
       "description": "The courage to pursue opportunity and innovation despite ambiguity. Boldly entrepreneurial leaders embrace intelligent risk, experiment rapidly, and act decisively when no clear precedent exists."
     },
     "openness": {
-      "low": "Grounded and practical, with strong respect for proven methods, but may resist innovation or abstract thinking.",
-      "high": "Imaginative and visionary, quick to embrace new ideas, but may become unfocused or detached from practical realities."
+      "low": "Grounded and practical, with strong respect for proven methods—but may resist innovation or abstract thinking.",
+      "high": "Imaginative and visionary, quick to embrace new ideas—but may become unfocused or detached from practical realities."
     },
     "conscientiousness": {
-      "low": "Flexible, spontaneous, and adaptable, but may struggle with consistency or follow-through.",
-      "high": "Disciplined, reliable, and achievement-oriented, but can become rigid or overly self-critical."
+      "low": "Flexible, spontaneous, and adaptable—but may struggle with consistency or follow-through.",
+      "high": "Disciplined, reliable, and achievement-oriented — but can become rigid or overly self-critical."
     },
     "extraversion": {
-      "low": "Thoughtful and introspective, capable of deep focus, but may appear withdrawn or hesitant to assert influence.",
-      "high": "Charismatic and socially engaged, energising others, but may dominate space or overlook quieter perspectives."
+      "low": "Thoughtful and introspective, capable of deep focus—but may appear withdrawn or hesitant to assert influence.",
+      "high": "Charismatic and socially engaged, energising others—but may dominate space or overlook quieter perspectives."
     },
     "agreeableness": {
-      "low": "Independent-minded and assertive, willing to challenge others, but may come across as combative or dismissive.",
-      "high": "Cooperative and compassionate, skilled at building relationships, but may avoid necessary conflict or difficult decisions."
+      "low": "Independent-minded and assertive, willing to challenge others—but may come across as combative or dismissive.",
+      "high": "Cooperative and compassionate, skilled at building relationships—but may avoid necessary conflict or difficult decisions."
     },
     "neuroticism": {
-      "low": "Calm, composed, and steady under pressure, but may seem emotionally distant or detached.",
-      "high": "Sensitive, self-aware, and emotionally expressive, but may be prone to anxiety or over-reactivity."
+      "low": "Calm, composed, and steady under pressure—but may seem emotionally distant or detached.",
+      "high": "Sensitive, self-aware, and emotionally expressive—but may be prone to anxiety or overreactivity."
     },
     "attachment": {},
     "self-esteem": {
@@ -194,20 +193,20 @@
     }
   },
   "summary": {
-    "heading": "Bringing It All Together",
+    "heading": "Summary",
     "paragraphs": [
       "This report offers a snapshot of your leadership at this moment in time across psychological foundations, inner patterns, and outward impact. Taken together, these dimensions highlight how you currently create results, navigate challenge, and influence others.",
-      "Rather than pointing to a single “right” way to lead, your profile reveals trade-offs: areas where strengths may be supporting performance, and areas where those same strengths, when over-relied upon, could become limiting. Development, therefore, is less about fixing weaknesses and more about increasing range, choice, and adaptability.",
+      "Rather than pointing to a single “right” way to lead, your profile reveals areas where strengths may be supporting performance along with areas that could be limiting. What is important to you to focus on will be context dependent. Development is about increasing range, choice, and adaptability.",
       "As you reflect on your results, consider the following questions:",
       {
         "list": [
           "Which insights feel immediately recognisable or affirming?",
-          "Where do you see patterns that have helped you succeed, and where might they now be constraining you?",
+          "Where do you see patterns that have helped you succeed — and where might they now be constraining you?",
           "In which situations do your Inner Leadership tendencies most strongly shape your Outer Leadership impact?",
           "What shifts, if any, would most meaningfully enhance your effectiveness, presence, or sustainability as a leader?"
         ]
       },
-      "You may find it useful to focus your reflection on a small number of themes rather than trying to address everything at once:",
+      "You may find it useful to focus your reflection on a small number of themes:",
       {
         "list": [
           "Leverage: Which strengths, if used more consciously, could amplify your leadership impact?",
@@ -216,8 +215,8 @@
           "Sustainability: What would support not just performance, but endurance, clarity, and well-being over time?"
         ]
       },
-      "Leadership development is not a one-off event but an ongoing process of awareness, experimentation, and integration. This report is intended as a starting point: a mirror to support honest reflection and intentional growth.",
-      "Rather than attempting to address everything in this report, focus on a small number of high-leverage themes that will most meaningfully accelerate your leadership impact during the Summit program, which you can explore with your coach and the Pinnacle team there to support your development."
+      "Leadership development is not a one-off event but an ongoing process of awareness, experimentation, and integration. This report is intended as a starting point — a mirror to support honest reflection and intentional growth.",
+      "Rather than attempting to address everything in this report, focus on a small number of high-leverage themes that will most meaningfully accelerate your leadership impact during the Summit program that you can explore with your coach."
     ]
   }
 }

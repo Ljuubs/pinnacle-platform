@@ -326,10 +326,38 @@ Supabase project to another region (recreate project, rerun migrations).
     parts in the same place within 1 pt (text measured with pdfplumber, pages
     overlaid as images). 80 tests pass; build passes.
   - Differences kept on purpose: our domain name "Well-being" (the original
-    says "Mental Health & Wellbeing"), per the locked naming decision. The
-    rest of the report (cover title "Summit Pre-Program Profile", violet
-    charts and markers, single-column introduction, domain orders) still
-    follows v5.5, not this newer report; see Next steps.
+    says "Mental Health & Wellbeing"), per the locked naming decision.
+
+- Whole report matched to the 18 Nov 2026 report (1 Dec 2026, same branch
+  and pull request #11). Mike chose "match every page", so that report
+  replaces v5.5 as the reference for every page. The reference PDF is in the
+  project files (uploads, `e7d0d5b9-...`); it is not in the repo.
+  - Cover "Summit Pre-Program Profile"; introduction and summary as single
+    black reading pages like How to Read (no side logo); violet charts and
+    markers: dot (Outer), bar (Inner), ring (Psychological Health), pill
+    (Attachment); "pre-program" legends; Attachment's "Understanding your
+    score" heading; Psychological Health narratives in Geist Medium; footer
+    on the back cover.
+  - Domain orders, intros, descriptions and pole texts follow that report
+    (template version 3, with the edits listed in its `sources`). The
+    "(reversed score)" labels are gone, as in that report; the reversed flag
+    is still stored.
+  - Page backgrounds (cover, Attachment, Psychological Health, summary) are
+    that PDF's own images with its logos painted out; the supplied logo
+    files are drawn on top. The radar spokes and label positions are copied
+    from it; the Psychological Health radar is stretched sideways there, and
+    ours is too.
+  - Line breaks: the original was made by a web browser, whose text widths
+    differ slightly from the font's. `pdf.tsx` breaks every body line itself
+    (`WRAP` widths, fitted against every line of the original) and, like a
+    browser, also after hyphens and dashes. Fixed text now breaks as the
+    original does except three lines (a dash measuring differently).
+  - Checked with Mike's answers: every text line's position within 0.2 pt of
+    the original on every page, charts overlaid as images. Scores differ
+    from Evolve's on purpose (our formula; one decimal place), so markers
+    sit in different places, and our narrative library is longer in places,
+    so Inner Leadership runs to three pages (the original fits two) and the
+    PDF has 18 pages, not 17. 82 tests pass; build passes.
 
 ## Settings (environment variables)
 
@@ -360,9 +388,8 @@ logins (switched off by Mike and checked, 30 Nov 2026).
    created and two-factor set up (done 30 Nov 2026).
 2. Step 4: merged. Check the PDF fix in its deploy preview, merge it, then
    confirm the report shows on the live site. Sharon reviews the wording.
-3. Appendix and How to Read pull request: Mike checks the preview, then
-   merge (after PR #10). Mike to decide whether the rest of the report
-   should also follow his 18 Nov 2026 report instead of v5.5.
+3. Pull request #11 (appendix, How to Read, and every page matched to the
+   18 Nov 2026 report): Mike checks the preview, then merge after PR #10.
 4. Then step 5: campaigns and client hub, autosave and resume.
 
 ## Open items
@@ -371,8 +398,8 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   Nohemi's licence forbids modifying the font files.
 - The appendix scale says "Neither Agree or Disagree" (copied as in the
   original; "nor" would be correct). For Sharon with the other wording.
-- Report wording for Sharon: the edits to the copied text, the cover title
-  "Pre-program report", and some narratives in the library that mix US and
+- Report wording for Sharon: the edits to the copied text (template
+  `sources`), and some narratives in the library that mix US and
   British spelling. The old Psychological Health part 2 docx says
   "Psilocybin-assisted", against the house terms.
 - Inner Leadership question stem (see Content)

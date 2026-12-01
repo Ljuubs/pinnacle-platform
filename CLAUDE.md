@@ -69,9 +69,10 @@ Colours: black #000 (dominant), #eef5fd light, #616b84 gray-blue,
 #4f19ff violet (accent, used sparingly). Fonts: Nohemi Regular for headlines
 (the weight the v5.5 report design uses; files supplied by Pinnacle), Geist
 Regular for body and Geist Bold for small subheadings. Never recreate the
-Pinnacle logo; use the supplied asset file. The report PDF replicates the
-designer's "Pinnacle Report v5.5" exactly: measure against it before changing
-any size, position or colour.
+Pinnacle logo; use the supplied asset file. The report PDF replicates Mike's
+Evolve report of 18 Nov 2026 exactly (it replaced the designer's v5.5
+mock-up on 1 Dec 2026): measure against it before changing any size,
+position or colour.
 
 All on-screen and report text: British spelling; elevated, assured,
 understated voice. Summit has "immersions" (never "retreats"); never

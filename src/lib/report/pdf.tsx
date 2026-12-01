@@ -1,8 +1,9 @@
 // The report as an A4 PDF, built on the server with @react-pdf/renderer, as a
-// replica of Pinnacle's "Pinnacle Report v5.5" design. Every size, weight,
-// colour and position below was measured from the designer's PDF, in points
-// (A4 is 595.28 x 841.89). "top" always means the top of the letters, as it
-// was measured there. Chart maths comes from charts.ts.
+// replica of Mike's Evolve report of 18 Nov 2026 ("Pinnacle Report - Mike
+// Ljubsa 19-11-2026"), which replaced the designer's v5.5 mock-up as the
+// reference. Every size, weight, colour and position below was measured from
+// that PDF, in points (A4 is 595.28 x 841.89). "top" always means the top of
+// the letters, as it was measured there. Chart maths comes from charts.ts.
 
 import "server-only";
 
@@ -12,7 +13,7 @@ import { Circle, Document, Font, Image as PdfImage, Line, Page, Path, Polygon, R
 
 import { radarGeometry, ringArc, scoreLabel } from "./charts.ts";
 import { APPENDIX, layoutAppendix, rowHeight, type PlacedTable } from "./appendix.ts";
-import { fontMetrics, itemsFrom, splitColumns, type ColumnItem } from "./columns.ts";
+import { fontMetrics, itemsFrom, wrap, type ColumnItem } from "./columns.ts";
 import type { DesignedDomain, DesignedReport, DesignedSection } from "./designed.ts";
 
 // ---- Files -----------------------------------------------------------------
@@ -33,33 +34,36 @@ Font.register({
     { src: GEIST_BOLD, fontWeight: 700 },
   ],
 });
-// The design breaks lines between words only.
+// The report breaks lines between words only.
 Font.registerHyphenationCallback((word) => [word]);
 
 const LOGO = { black: brand("pinnacle-logo-black.png"), white: brand("pinnacle-logo-white.png") };
 // The supplied symbol, cut where the page edge cuts it on the back cover (it bleeds off the page there).
 const SYMBOL_BACK_COVER = brand("pinnacle-symbol-black-back-cover.png");
-// Background photos from the design, already blended into the page colour.
+// Page backgrounds taken from Mike's report of 18 Nov 2026 with its text and
+// logos removed (the supplied logo files are drawn on top instead).
 const PHOTO = {
   cover: photo("cover.jpg"),
-  introduction: photo("introduction.jpg"),
+  // The dandelion behind the introduction and "How to Read This Report".
+  dandelion: photo("how-to-read.jpg"),
   attachment: photo("attachment.jpg"),
+  // The second and later Psychological Health pages (with their own strip colour).
   psychologicalHealth: photo("psychological-health.jpg"),
   summary: photo("summary.jpg"),
-  // The dandelion behind "How to Read This Report", taken from Mike's report
-  // of 18 Nov 2026 (the page with its text removed).
-  howToRead: photo("how-to-read.jpg"),
 };
 
-// ---- Measurements from the design ------------------------------------------
+// ---- Measurements from the report ------------------------------------------
 const W = 595.28;
 const H = 841.89;
-const LEFT = 70.87;
-const RIGHT = 524.41;
+/** The text column: every page's text starts at 69.73 and ends by 525.27. */
+const LEFT = 69.73;
+const RIGHT = 525.27;
 const CONTENT = RIGHT - LEFT;
-const COLUMN = 212.6;
-const COLUMN_2 = 310.4;
-const MID = 297.64;
+/** Two-column text (section openings): columns start at LEFT and COLUMN_2. */
+const COLUMN_2 = 304.47;
+const COLUMN = RIGHT - COLUMN_2;
+/** Content stops here; the page number sits below. */
+const BOTTOM = 36;
 
 const C = {
   black: "#000000",
@@ -68,29 +72,29 @@ const C = {
   light: "#eef5fd",
   violet: "#4f19ff",
   spoke: "#b0b6c2",
-  trackOuter: "#848ba0",
+  trackOuter: "#848b9f",
   trackInner: "#717b91",
-  ringTrack: "#80899c",
+  divider: "#6c758c",
+  ringTrack: "#81899d",
 };
 
-/** Body text: Geist Regular 8 pt on 11 pt lines, 6 pt between paragraphs. */
-const BODY = { size: 8, line: 11, gap: 6 };
-
-// How far the top of the letters (as measured in the design) sits below the
-// top of a text box, as a share of the font size. Nohemi's sits slightly
-// above. Calibrated by measuring the rendered PDF the same way as the design.
+// How far the top of the letters (as measured in the report) sits below the
+// top of a text box, as a share of the font size, for one-line text. Nohemi's
+// sits slightly above. Calibrated by measuring the rendered PDF.
 const CAP = { Geist: 0.3, Nohemi: -0.07 };
-/** The same for body text (react-pdf adds no space above the first line). */
-const BODY_OFFSET = BODY.size * CAP.Geist;
-const HEAD12 = 12 * CAP.Nohemi;
-/** The same for the How to Read page's text (8.37 pt on 11.6 pt lines); calibrated like CAP. */
-const READ_OFFSET = 8.37 * CAP.Geist + (11.6 - 8.37 * 11 / 8) / 2;
 
-const metrics = fontMetrics(GEIST, GEIST_BOLD, BODY.size);
-
-type Tone = "gray" | "black" | "white";
-const BG: Record<Tone, string> = { gray: C.gray, black: C.black, white: C.white };
-const FG: Record<Tone, string> = { gray: C.white, black: C.white, white: C.black };
+/**
+ * Body text: Geist 8.37 pt, set without kerning, as the report is. Running
+ * text sits on 11.6 pt lines; the score narratives on 12.55 pt lines.
+ */
+const TEXT = { size: 8.37, line: 11.6, narrative: 12.55, };
+/** Where the top of the letters sits below the top of a text box with `line` pt lines (calibrated like CAP). */
+const offset = (line: number) => TEXT.size * CAP.Geist + (line - (TEXT.size * 11) / 8) / 2;
+const READ_OFFSET = offset(TEXT.line);
+// Measured: the narratives sit 0.5 pt lower than the formula gives.
+const NARRATIVE_OFFSET = offset(TEXT.narrative) - 0.5;
+/** Spacing of running text: between paragraphs, around and within bullet lists. */
+const FLOW = { gap: 9.3, beforeList: 9.8, afterList: 10.3, itemGap: 1.42, indent: 8.36 };
 
 type TextStyle = Record<string, string | number>;
 
@@ -109,7 +113,7 @@ interface AtProps {
   size: number;
   family?: "Geist" | "Nohemi";
   bold?: boolean;
-  /** Geist Medium (500), used by the appendix table. */
+  /** Geist Medium (500), used by the appendix table and the cover. */
   medium?: boolean;
   /** Set without kerning, as Mike's report of 18 Nov 2026 is. */
   unkerned?: boolean;
@@ -122,7 +126,7 @@ interface AtProps {
 }
 
 /** One line of text placed so the top of its letters lands at `top` (relative to its parent box). */
-function At({ left, top, size, family = "Geist", bold = false, medium = false, unkerned = false, spacing, color, width, align = "left", children }: AtProps) {
+function At({ left, top, size, family = "Geist", bold = false, medium = false, unkerned = true, spacing, color, width, align = "left", children }: AtProps) {
   return (
     <Text
       style={{
@@ -150,72 +154,124 @@ function Centred({ x, width = 200, ...rest }: Omit<AtProps, "left" | "width" | "
   return <At {...rest} left={x - width / 2} width={width} align="center" />;
 }
 
-function Body({ children, color, style }: { children: React.ReactNode; color: string; style?: TextStyle }) {
-  const base = { fontFamily: "Geist", fontSize: BODY.size, lineHeight: BODY.line / BODY.size, color };
-  return <Text style={{ ...base, ...style }}>{children}</Text>;
+/**
+ * Body text is broken into lines here rather than by the PDF library, which
+ * measures with kerning even when it draws without it. The report was made
+ * by a web browser, whose text measures very slightly differently from the
+ * font's own widths, so each kind of text wraps at the width that, measured
+ * with the font, reproduces the report's line breaks (fitted against every
+ * line of Mike's report of 18 Nov 2026). Like a browser, a line may also
+ * break after a hyphen or dash. A line that comes out wider than its box is
+ * drawn very slightly tighter, as the report does.
+ */
+const bodyMetrics = fontMetrics(GEIST, GEIST_MEDIUM, TEXT.size, { kerning: false });
+const SLACK = 20;
+const WRAP = {
+  /** Running text across the page (introduction, How to Read, summary, section introductions). */
+  running: 460,
+  narrative: 455.35,
+  /** The Psychological Health narratives, set in Geist Medium. */
+  narrativeMedium: 456.4,
+  /** The left and right columns of a section's opening page. */
+  columnLeft: 223.5,
+  columnRight: 225.2,
+  pole: 184.5,
+};
+
+/** Body text, Geist 8.37 pt, on `line` pt lines, in a box `width` wide, wrapped at `wrapAt`. */
+function Body({
+  children,
+  color,
+  width,
+  wrapAt = width,
+  line = TEXT.line,
+  medium = false,
+  right = false,
+  style,
+}: {
+  children?: string;
+  color: string;
+  width: number;
+  wrapAt?: number;
+  line?: number;
+  medium?: boolean;
+  /** Right-aligned (the high end of an Inner Leadership trait). */
+  right?: boolean;
+  style?: TextStyle;
+}) {
+  // The box is a little wider than the text so the PDF library, measuring
+  // with kerning, never breaks a line again; it reaches into the margin only.
+  const box = { width: width + SLACK, ...(right ? { marginLeft: -SLACK, textAlign: "right" as const } : { marginRight: -SLACK }) };
+  const lines = wrap(children ?? "", wrapAt, bodyMetrics, medium, { breakAfterDashes: true });
+  return (
+    <Text
+      style={{
+        fontFamily: "Geist",
+        fontWeight: medium ? 500 : 400,
+        fontSize: TEXT.size,
+        lineHeight: line / TEXT.size,
+        color,
+        ...NO_KERNING,
+        ...style,
+        ...box,
+      }}
+    >
+      {lines.map((l, i) => {
+        const over = bodyMetrics.width(l, medium) - width;
+        const text = i < lines.length - 1 ? `${l}\n` : l;
+        return over > 0 ? (
+          <Text key={i} style={{ letterSpacing: -over / Math.max(l.length - 1, 1) }}>
+            {text}
+          </Text>
+        ) : (
+          text
+        );
+      })}
+    </Text>
+  );
 }
 
-/** Paragraphs, bold subheadings and bullet points in body text. */
-function Blocks({ items, color, gap = BODY.gap }: { items: ColumnItem[]; color: string; gap?: number }) {
+/** Running text: paragraphs and bullet lists, spaced as the report spaces them. */
+function Flow({
+  items,
+  color,
+  width = CONTENT,
+  wrapAt = WRAP.running,
+  gap = FLOW.gap,
+}: {
+  items: ColumnItem[];
+  color: string;
+  width?: number;
+  wrapAt?: number;
+  gap?: number;
+}) {
   return (
     <View>
       {items.map((it, i) => {
-        const last = i === items.length - 1;
-        if (it.kind === "heading") {
-          return (
-            <Body key={i} color={color} style={{ fontWeight: 700 }}>
-              {it.text}
-            </Body>
-          );
-        }
+        const next = items[i + 1];
         if (it.kind === "bullet") {
-          const after = last || items[i + 1]?.kind === "bullet" ? 0 : gap;
+          const after = !next ? 0 : next.kind === "bullet" ? FLOW.itemGap : FLOW.afterList;
           return (
             <View key={i} style={{ flexDirection: "row", marginBottom: after }}>
-              <Body color={color} style={{ width: 10 }}>
-                •
-              </Body>
-              <Body color={color} style={{ flex: 1 }}>
+              {/* The dot is centred 0.7 pt right of the text edge, so its box starts 2 pt to the left. */}
+              <Svg style={{ marginLeft: -2, width: FLOW.indent + 2, height: TEXT.line }} viewBox={`0 0 ${FLOW.indent + 2} ${TEXT.line}`}>
+                <Circle cx={2.695} cy={READ_OFFSET + 2.88} r={1.625} fill={color} />
+              </Svg>
+              <Body color={color} width={width - FLOW.indent} wrapAt={wrapAt - FLOW.indent}>
                 {it.text}
               </Body>
             </View>
           );
         }
+        const after = !next ? 0 : next.kind === "bullet" ? FLOW.beforeList : gap;
         return (
-          <Body key={i} color={color} style={{ marginBottom: last || it.continues ? 0 : gap }}>
+          <Body key={i} color={color} width={width} wrapAt={wrapAt} style={{ marginBottom: after }}>
             {it.text}
           </Body>
         );
       })}
     </View>
   );
-}
-
-/**
- * Text in two columns. Running text (the introduction and summary) carries on
- * from the first column into the second; a section introduction of two
- * paragraphs puts one in each column, as the design does.
- */
-function TwoColumns({ items, color }: { items: ColumnItem[]; color: string }) {
-  const onePerColumn = items.length === 2 && items.every((it) => it.kind === "paragraph");
-  const [first, second] = onePerColumn
-    ? [[items[0]], [items[1]]]
-    : splitColumns(items, { lineHeight: BODY.line, paragraphGap: BODY.gap, bulletGap: 0, bulletIndent: 10, width: COLUMN }, metrics);
-  return (
-    <View style={{ flexDirection: "row" }}>
-      <View style={{ width: COLUMN }}>
-        <Blocks items={first} color={color} />
-      </View>
-      <View style={{ width: COLUMN, marginLeft: COLUMN_2 - LEFT - COLUMN }}>
-        <Blocks items={second} color={color} />
-      </View>
-    </View>
-  );
-}
-
-/** Body text whose first line's letters start at page y `top`, placed absolutely. */
-function Placed({ top, width = CONTENT, left = LEFT, children }: { top: number; width?: number; left?: number; children: React.ReactNode }) {
-  return <View style={{ position: "absolute", left, top: top - BODY_OFFSET, width }}>{children}</View>;
 }
 
 // ---- Page furniture ------------------------------------------------------------
@@ -225,9 +281,9 @@ const Strip = ({ color }: { color: string }) => (
   <View fixed style={{ position: "absolute", left: 0, top: 0, width: 16.51, height: H, backgroundColor: color }} />
 );
 
-/** The Pinnacle logo running up the left side of each inside page. */
-function Sidebar({ tone }: { tone: Tone }) {
-  // In the design it fills x 30.64 to 43.22 and y 76.71 to 146.83, reading upwards.
+/** The Pinnacle logo running up the left side of each section page. */
+function Sidebar({ white = false }: { white?: boolean }) {
+  // It fills x 30.64 to 43.22 and y 76.71 to 146.83, reading upwards.
   const w = 70.12;
   const h = 12.58;
   const cx = 36.93;
@@ -235,7 +291,7 @@ function Sidebar({ tone }: { tone: Tone }) {
   return (
     <PdfImage
       fixed
-      src={tone === "black" ? LOGO.white : LOGO.black}
+      src={white ? LOGO.white : LOGO.black}
       style={{ position: "absolute", left: cx - w / 2, top: cy - h / 2, width: w, height: h, transform: "rotate(-90deg)" }}
     />
   );
@@ -245,51 +301,56 @@ const PagePhoto = ({ src }: { src: string }) => (
   <PdfImage fixed src={src} style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} />
 );
 
-/**
- * The page number, centred at the foot of every page except the covers, as
- * in Mike's report of 18 Nov 2026 (Geist 8.37 pt, letters' top at 823.8).
- */
+/** The page number, centred at the foot of every page except the covers (Geist 8.37 pt, letters' top at 823.8). */
 const PageNumber = ({ color }: { color: string }) => (
   <View fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
     <Text
-      style={{ position: "absolute", left: 0, width: W, textAlign: "center", top: 823.8 - 8.37 * CAP.Geist, fontFamily: "Geist", fontSize: 8.37, lineHeight: 1, color }}
+      style={{ position: "absolute", left: 0, width: W, textAlign: "center", top: 823.8 - TEXT.size * CAP.Geist, fontFamily: "Geist", fontSize: TEXT.size, lineHeight: 1, color }}
       render={({ pageNumber }) => `${pageNumber}`}
     />
   </View>
 );
 
-/** The section title, Nohemi 30 pt, on every page of the section. */
+/** The page title, Nohemi 29.75 pt, on every page of a part. */
 const Title = ({ children, color }: { children: string; color: string }) => (
-  <View fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: 120 }}>
-    <At left={LEFT} top={71} size={30} family="Nohemi" color={color}>
+  <View fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: 110 }}>
+    <At left={LEFT} top={68.8} size={29.75} family="Nohemi" color={color}>
       {children}
     </At>
   </View>
 );
 
-function InsidePage({
+type Tone = "gray" | "black" | "white";
+const BG: Record<Tone, string> = { gray: C.gray, black: C.black, white: C.white };
+const FG: Record<Tone, string> = { gray: C.white, black: C.white, white: C.black };
+
+/**
+ * A page of the report: background, strip, side logo, title and page number.
+ * `top` is where the first content box starts; content runs on to further
+ * pages, which repeat everything marked `fixed`.
+ */
+function ReportPage({
   tone,
-  strip,
   title,
-  contentTop = 122,
+  strip,
+  sidebar = true,
   background,
+  top = 0,
   children,
 }: {
   tone: Tone;
-  strip?: string;
   title: string;
-  contentTop?: number;
+  strip?: string;
+  sidebar?: boolean;
   background?: string;
+  top?: number;
   children: React.ReactNode;
 }) {
   return (
-    <Page
-      size="A4"
-      style={{ backgroundColor: BG[tone], fontFamily: "Geist", paddingTop: contentTop, paddingBottom: 56, paddingLeft: LEFT, paddingRight: W - RIGHT }}
-    >
+    <Page size="A4" style={{ backgroundColor: BG[tone], fontFamily: "Geist", paddingTop: top, paddingBottom: BOTTOM, paddingLeft: LEFT, paddingRight: W - RIGHT }}>
       {background && <PagePhoto src={background} />}
       {strip && <Strip color={strip} />}
-      <Sidebar tone={tone} />
+      {sidebar && <Sidebar white={tone === "black"} />}
       <Title color={FG[tone]}>{title}</Title>
       {children}
       <PageNumber color={FG[tone]} />
@@ -297,254 +358,241 @@ function InsidePage({
   );
 }
 
-// ---- Legends -----------------------------------------------------------------
+// ---- Legends -------------------------------------------------------------------
+// "pre-program" with the marker its section's charts use.
 
-type Marker = "line" | "circle" | "tick";
+type Marker = "dot" | "ring" | "bar" | "pill";
 
-/** Space above the legend text, so the marker is never clipped. */
-const LEGEND_PAD = 6;
+/** The violet ring used as the Psychological Health and appendix marker. */
+const Ring = ({ cx, cy, outer, inner }: { cx: number; cy: number; outer: number; inner: number }) => (
+  <Circle cx={cx} cy={cy} r={(outer + inner) / 2} fill={C.white} stroke={C.violet} strokeWidth={outer - inner} />
+);
 
-/**
- * "Submission 1" with its marker, for a box that starts at the content edge.
- * The top of the text is LEGEND_PAD below the top of the box; `x` is where
- * the marker starts on the page.
- */
-function Legend({ marker, color, x = LEFT }: { marker: Marker; color: string; x?: number }) {
-  const textX = marker === "line" ? x + 22.43 : marker === "circle" ? x + 14.53 : x + 10.53;
-  return (
-    <View style={{ position: "relative", height: LEGEND_PAD + 12 }}>
-      <Svg style={{ position: "absolute", left: -LEFT, top: 0, width: W, height: LEGEND_PAD + 12 }} viewBox={`0 0 ${W} ${LEGEND_PAD + 12}`}>
-        {marker === "line" && <Line x1={x + 5.26} y1={LEGEND_PAD + 3.65} x2={x + 13.04} y2={LEGEND_PAD + 3.65} stroke={C.black} strokeWidth={4} strokeLinecap="round" />}
-        {marker === "circle" && <Circle cx={x + 3.25} cy={LEGEND_PAD + 3.3} r={3.715} fill={C.white} stroke={C.black} strokeWidth={2} />}
-        {marker === "tick" && <Line x1={x + 2.78} y1={LEGEND_PAD - 1.95} x2={x + 2.78} y2={LEGEND_PAD + 9.75} stroke={C.black} strokeWidth={3} />}
+/** The legend with the top of its text at page y `top` (fixed: on every page it is drawn on). */
+function Legend({ marker, top, color, x = LEFT, fixed = false, laterPagesOnly = false }: { marker: Marker; top: number; color: string; x?: number; fixed?: boolean; laterPagesOnly?: boolean }) {
+  const textX = { dot: 92.97, ring: 92.97, bar: 79.02, pill: 376.06 }[marker];
+  const content = (
+    <>
+      <Svg style={{ position: "absolute", left: 0, top: 0, width: W, height: 30 }} viewBox={`0 ${top - 10} ${W} 30`}>
+        {marker === "dot" && <Circle cx={x + 6.97} cy={top + 3.09} r={6.97} fill={C.violet} />}
+        {marker === "ring" && <Ring cx={x + 8.365} cy={top + 2.23} outer={8.365} inner={4.645} />}
+        {marker === "bar" && <Rect x={x} y={top - 3.84} width={4.65} height={13.95} fill={C.violet} />}
+        {marker === "pill" && <Rect x={x} y={top + 2.67} width={13.94} height={4.65} rx={2.325} ry={2.325} fill={C.violet} />}
       </Svg>
-      <At left={textX - LEFT} top={LEGEND_PAD} size={BODY.size} color={color}>
-        Submission 1
+      <At left={textX} top={10} size={TEXT.size} spacing={0.052} color={color}>
+        pre-program
       </At>
+    </>
+  );
+  // A small box around the legend, so it never pushes content onto another page.
+  const box = { position: "absolute" as const, left: 0, top: top - 10, width: W, height: 30 };
+  if (laterPagesOnly) return <View fixed style={box} render={({ subPageNumber }) => (subPageNumber > 1 ? content : null)} />;
+  return (
+    <View fixed={fixed} style={box}>
+      {content}
     </View>
   );
 }
 
-/** A legend placed with the top of its text at page y `top`. */
-const LegendAt = ({ top, ...props }: { top: number; marker: Marker; color: string; x?: number }) => (
-  <View style={{ position: "absolute", left: LEFT, top: top - LEGEND_PAD, width: CONTENT }}>
-    <Legend {...props} />
-  </View>
-);
+// ---- Score bars ------------------------------------------------------------------
+// A track the full text width, split into quarters, with the score's marker
+// and its label above. Measured relative to the top of the domain's name.
 
-/** The legend at the top of domain pages: on every page, or only after the first. */
-function RepeatedLegend({ top, marker, color, fromFirstPage }: { top: number; marker: Marker; color: string; fromFirstPage: boolean }) {
-  return (
-    <View
-      fixed
-      style={{ position: "absolute", left: LEFT, top: top - LEGEND_PAD, width: CONTENT, height: LEGEND_PAD + 12 }}
-      render={({ subPageNumber }) => (fromFirstPage || subPageNumber > 1 ? <Legend marker={marker} color={color} /> : null)}
-    />
-  );
-}
-
-// ---- Bars ----------------------------------------------------------------------
-
-type BarStyle = "outer" | "psych" | "inner";
-// labelAbove and endsAbove: how far above the track the score and the 0% / 100% labels sit.
-const BAR: Record<BarStyle, { from: number; to: number; track: string; score: string; labelAbove: number; endsAbove: number }> = {
-  outer: { from: 74.29, to: 522.65, track: C.trackOuter, score: C.white, labelAbove: 11.5, endsAbove: 0.5 },
-  psych: { from: 72.55, to: 520.91, track: C.gray, score: C.black, labelAbove: 13.4, endsAbove: 1.9 },
-  inner: { from: 72.55, to: 520.91, track: C.trackInner, score: C.white, labelAbove: 15.5, endsAbove: 1.5 },
+type BarStyle = "outer" | "inner" | "psych";
+const BAR: Record<
+  BarStyle,
+  { label: number; track: number; height: number; color: string; divider: string; dividerTop: number; dividerHeight: number; ends: number; shift: number; labelColor: string }
+> = {
+  outer: { label: 17.6, track: 28.39, height: 7.44, color: C.trackOuter, divider: C.divider, dividerTop: 0, dividerHeight: 7.44, ends: 30.3, shift: 0, labelColor: C.white },
+  inner: { label: 23.6, track: 35.35, height: 7.44, color: C.trackInner, divider: C.divider, dividerTop: 0, dividerHeight: 7.44, ends: 37.3, shift: 0, labelColor: C.white },
+  // The Psychological Health markers sit 2.33 pt right of the others (as measured).
+  psych: { label: 18.5, track: 33.01, height: 7.43, color: C.gray, divider: C.gray, dividerTop: -1.86, dividerHeight: 9.29, ends: 34.9, shift: 2.33, labelColor: C.black },
 };
+const DIVIDERS = [183.61, 297.5, 411.39];
+/** Where a score sits along the track. */
+const scoreX = (score: number) => LEFT + (score / 100) * CONTENT;
 
-/** A score bar whose track is centred at y (in its parent box). */
-function Bar({ score, y, style }: { score: number; y: number; style: BarStyle }) {
+/** A score bar, for a block whose name's letters start at the top of the parent box. */
+function Bar({ score, style }: { score: number; style: BarStyle }) {
   const b = BAR[style];
-  const x = b.from + (score / 100) * (b.to - b.from);
+  const y = b.track;
+  const mid = y + b.height / 2;
+  const x = scoreX(score) + b.shift;
+  const bottom = y + 15;
   return (
     <>
-      <Svg style={{ position: "absolute", left: -LEFT, top: 0, width: W, height: y + 12 }} viewBox={`0 0 ${W} ${y + 12}`}>
-        <Line x1={b.from} y1={y} x2={b.to} y2={y} stroke={b.track} strokeWidth={7} strokeLinecap="round" />
-        {[191.8, MID, 403.47].map((tx) => (
-          <Line key={tx} x1={tx} y1={y - 4.71} x2={tx} y2={y + 4.71} stroke={C.gray} strokeWidth={1} />
+      <Svg style={{ position: "absolute", left: -LEFT, top: 0, width: W, height: bottom }} viewBox={`0 0 ${W} ${bottom}`}>
+        <Rect x={LEFT} y={y} width={CONTENT} height={b.height} rx={b.height / 2} ry={b.height / 2} fill={b.color} />
+        {DIVIDERS.map((dx) => (
+          <Rect key={dx} x={dx} y={y + b.dividerTop} width={0.93} height={b.dividerHeight} fill={b.divider} />
         ))}
-        {style === "inner" ? (
-          <Line x1={x} y1={y - 5.855} x2={x} y2={y + 5.855} stroke={C.black} strokeWidth={3} />
-        ) : (
-          <Circle cx={x} cy={y} r={3.715} fill={C.white} stroke={C.black} strokeWidth={2} />
-        )}
+        {style === "outer" && <Circle cx={x} cy={mid} r={6.97} fill={C.violet} />}
+        {style === "inner" && <Rect x={x - 2.325} y={mid - 6.975} width={4.65} height={13.95} fill={C.violet} />}
+        {style === "psych" && <Ring cx={x} cy={mid} outer={9.295} inner={5.575} />}
       </Svg>
-      <At left={72.9 - LEFT} top={y - b.endsAbove} size={6} color={C.white}>
+      <At left={0} top={b.ends} size={6.51} color={C.white}>
         0%
       </At>
-      <At left={RIGHT - 60 - LEFT} width={60} align="right" top={y - b.endsAbove} size={6} color={C.white}>
+      <At left={CONTENT - 60} width={60} align="right" top={b.ends} size={6.51} color={C.white}>
         100%
       </At>
-      <Centred x={x - LEFT} width={40} top={y - b.labelAbove} size={6} color={b.score}>
+      <Centred x={scoreX(score) + 0.7 - LEFT} width={50} top={b.label} size={7.44} bold color={b.labelColor}>
         {scoreLabel(score)}
       </Centred>
     </>
   );
 }
 
-const nameOf = (d: DesignedDomain) => (d.reversed ? `${d.name} (reversed score)` : d.name);
-
-/** A domain on the Outer Leadership or Psychological Health pages: name, bar, narrative. */
-function DomainBars({ d, style, color }: { d: DesignedDomain; style: "outer" | "psych"; color: string }) {
-  // Distances from the top of the name, measured in the design (averaged
-  // where the designer's spacing varies from block to block).
-  const o = style === "outer" ? { left: 70.8, track: 29.5, text: 44, next: 47 } : { left: 69, track: 31.4, text: 56, next: 50 };
+/**
+ * A domain on the Outer Leadership or Psychological Health pages: name, bar,
+ * narrative. `next` is the gap from the narrative's last line to the next name.
+ */
+function DomainBlock({ d, style, color }: { d: DesignedDomain; style: "outer" | "psych"; color: string }) {
+  const text = style === "outer" ? 44.3 : 62.9;
   return (
-    <View wrap={false} style={{ marginBottom: o.next - BODY.line + BODY_OFFSET - HEAD12 }}>
-      <View style={{ position: "relative", height: HEAD12 + o.text - BODY_OFFSET }}>
-        <At left={o.left - LEFT} top={HEAD12} size={12} family="Nohemi" color={color}>
-          {nameOf(d)}
+    <View wrap={false} style={{ marginBottom: 34.2 - TEXT.narrative + NARRATIVE_OFFSET }}>
+      <View style={{ position: "relative", height: text - NARRATIVE_OFFSET }}>
+        <At left={0} top={0} size={12.09} family="Nohemi" color={color}>
+          {d.name}
         </At>
-        <Bar score={d.displayScore} y={HEAD12 + o.track} style={style} />
+        <Bar score={d.displayScore} style={style} />
       </View>
-      <Body color={color}>{d.narrative}</Body>
+      <Body color={color} width={CONTENT} wrapAt={style === "psych" ? WRAP.narrativeMedium : WRAP.narrative} line={TEXT.narrative} medium={style === "psych"}>
+        {d.narrative}
+      </Body>
     </View>
   );
 }
 
+/** The width of an Inner Leadership trait's two end descriptions. */
+const POLE = WRAP.pole;
+
 /** An Inner Leadership trait: centred name, bar, its two ends, narrative. */
-function DomainTwoEnded({ d }: { d: DesignedDomain }) {
+function TraitBlock({ d }: { d: DesignedDomain }) {
   return (
-    <View wrap={false} style={{ marginBottom: 46 - BODY.line + BODY_OFFSET - HEAD12 }}>
-      <View style={{ position: "relative", height: HEAD12 + 61 - BODY_OFFSET }}>
-        <Centred x={MID - LEFT} width={CONTENT} top={HEAD12} size={12} family="Nohemi" color={C.white}>
+    <View wrap={false} style={{ marginBottom: 29.6 - TEXT.narrative + NARRATIVE_OFFSET }}>
+      <View style={{ position: "relative", height: 56.4 - READ_OFFSET }}>
+        <Centred x={297.73 - LEFT} width={CONTENT} top={0} size={12.09} family="Nohemi" color={C.white}>
           {d.name}
         </Centred>
-        <Bar score={d.displayScore} y={HEAD12 + 38.5} style="inner" />
+        <Bar score={d.displayScore} style="inner" />
       </View>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 24 - BODY.line }}>
-        <Body color={C.white} style={{ width: 183 }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 30.6 - TEXT.line + READ_OFFSET - NARRATIVE_OFFSET }}>
+        <Body color={C.white} width={POLE}>
           {d.low}
         </Body>
-        <Body color={C.white} style={{ width: 183, textAlign: "right" }}>
+        <Body color={C.white} width={POLE} right style={{ marginRight: RIGHT - 524.81 }}>
           {d.high}
         </Body>
       </View>
-      <Body color={C.white}>{d.narrative}</Body>
+      <Body color={C.white} width={CONTENT} wrapAt={WRAP.narrative} line={TEXT.narrative}>
+        {d.narrative}
+      </Body>
     </View>
   );
 }
 
 // ---- Radar charts ----------------------------------------------------------------
 
-/** Where each label sits in the design: its centre x and the top of its letters, from the chart centre. */
-const OUTER_LABELS = [
-  [0, -187.7],
-  [149.4, -101.7],
-  [149.4, 98.3],
-  [-2.4, 195.3],
-  [-172, 98.3],
-  [-172, -101.7],
-];
-const PSYCH_LABELS = [
-  [0.7, -105.7],
-  [97, -38.7],
-  [66.1, 101.3],
-  [-61.8, 101.3],
-  [-124.2, -38.7],
-];
-const MINI_LABELS = [
-  [0.3, -48.9],
-  [44.9, -17.9],
-  [30.8, 47.1],
-  [-28.6, 47.1],
-  [-57.5, -17.9],
-];
+/**
+ * Outer Leadership's six-axis radar. The spokes are drawn where the report
+ * draws them; the shape uses the report's own scale (its points sit on a
+ * circle of radius 154.7 about 297.57, 592.2).
+ */
+const OUTER_RADAR = {
+  centre: { x: 297.57, y: 592.2 },
+  radius: 154.7,
+  spokes: [
+    [297.5, 431.14, 297.5, 756.53],
+    [159.11, 674.25, 431.25, 517.14],
+    [159.11, 513.88, 431.25, 671.0],
+  ],
+  // Each label's left edge and the top of its letters, clockwise from the top.
+  labels: [
+    [255.66, 399.83],
+    [436.95, 492.34],
+    [436.95, 681.07],
+    [255.66, 769.39],
+    [86.46, 681.07],
+    [60.43, 492.34],
+  ],
+};
 
-/** Long names break after the "&" as in the design: "Depression &" / "Burnout". */
-function nameLines(name: string): string[] {
-  const amp = name.indexOf("& ");
-  return name.length > 16 && amp > 0 ? [name.slice(0, amp + 1), name.slice(amp + 2)] : [name];
-}
-
-function RadarShape(props: {
-  scores: number[];
-  cx: number;
-  cy: number;
-  radius: number;
-  line: number;
-  dot: number;
-  dotLine: number;
-  spoke: number;
-}) {
-  const g = radarGeometry(props.scores, { x: props.cx, y: props.cy }, props.radius);
-  return (
-    <>
-      {g.axes.map((a, i) => (
-        <Line key={`s${i}`} x1={props.cx} y1={props.cy} x2={a.end.x} y2={a.end.y} stroke={C.spoke} strokeWidth={props.spoke} />
-      ))}
-      <Polygon points={g.polygon} fill="none" stroke={C.black} strokeWidth={props.line} strokeLinejoin="round" />
-      {g.points.map((p, i) => (
-        <Circle key={`p${i}`} cx={p.x} cy={p.y} r={props.dot} fill={C.white} stroke={C.black} strokeWidth={props.dotLine} />
-      ))}
-    </>
-  );
-}
-
-/** Outer Leadership's six-axis radar, centred at page (300.29, legendTop + 225.7). */
-function OuterRadar({ section, legendTop }: { section: DesignedSection; legendTop: number }) {
-  const cx = 300.29;
-  const cy = legendTop + 225.7;
+function OuterRadar({ section }: { section: DesignedSection }) {
+  const r = OUTER_RADAR;
   const radar = section.radar!;
+  const g = radarGeometry(
+    radar.map((a) => a.score),
+    r.centre,
+    r.radius,
+  );
   return (
     <>
       <Svg fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} viewBox={`0 0 ${W} ${H}`}>
-        <RadarShape scores={radar.map((a) => a.score)} cx={cx} cy={cy} radius={169.5} line={3} dot={5.82} dotLine={2.62} spoke={0.65} />
-      </Svg>
-      <View fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
-        {radar.map((a, i) => (
-          <Centred key={a.name} x={cx + OUTER_LABELS[i][0]} width={180} top={cy + OUTER_LABELS[i][1]} size={10.46} color={C.white}>
-            {a.name}
-          </Centred>
+        {r.spokes.map(([x1, y1, x2, y2], i) => (
+          <Line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={C.white} strokeWidth={0.465} />
         ))}
-      </View>
+        <Polygon points={g.polygon} fill="none" stroke={C.violet} strokeWidth={6.5} strokeLinejoin="round" />
+        {g.points.map((p, i) => (
+          <Circle key={i} cx={p.x} cy={p.y} r={6.74} fill={C.white} stroke={C.violet} strokeWidth={4.18} />
+        ))}
+      </Svg>
+      {radar.map((a, i) => (
+        <At key={a.name} left={r.labels[i][0]} top={r.labels[i][1]} size={10.23} family="Nohemi" color={C.white}>
+          {a.name}
+        </At>
+      ))}
     </>
   );
 }
 
-/** Psychological Health's large radar and the small "Submission 1" radar beside it. */
-function PsychRadar({ section, legendTop }: { section: DesignedSection; legendTop: number }) {
-  const big = { x: 238.54, y: legendTop + 160.71 };
-  const mini = { x: 474.98, y: legendTop + 68.87 };
+/**
+ * Psychological Health's five-axis radar. The report stretches it sideways,
+ * so each score is placed along its spoke as drawn there (0 at the centre,
+ * 100 at the spoke's end).
+ */
+const PSYCH_RADAR = {
+  centre: { x: 297.9, y: 590.1 },
+  ends: [
+    [297.96, 466.47],
+    [425.21, 551.09],
+    [376.6, 690.69],
+    [219.62, 689.86],
+    [170.71, 551.15],
+  ],
+  labels: [
+    [250.55, 451.9],
+    [435.56, 544.4],
+    [378.85, 697.8],
+    [140.38, 697.8],
+    [100.41, 544.4],
+  ],
+};
+
+function PsychRadar({ section }: { section: DesignedSection }) {
+  const r = PSYCH_RADAR;
   const radar = section.radar!;
-  const scores = radar.map((a) => a.score);
+  const points = radar.map((a, i) => {
+    const [ex, ey] = r.ends[i];
+    const t = a.score / 100;
+    return { x: r.centre.x + t * (ex - r.centre.x), y: r.centre.y + t * (ey - r.centre.y) };
+  });
   return (
     <>
       <Svg fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} viewBox={`0 0 ${W} ${H}`}>
-        <Line x1={379.97} y1={legendTop - 15.35} x2={379.97} y2={legendTop + 360} stroke={C.black} strokeWidth={0.25} />
-        <RadarShape scores={scores} cx={big.x} cy={big.y} radius={92} line={2} dot={4.035} dotLine={1.55} spoke={0.45} />
-        <RadarShape scores={scores} cx={mini.x} cy={mini.y} radius={42} line={0.7} dot={1.41} dotLine={0.54} spoke={0.2} />
+        {r.ends.map(([x, y], i) => (
+          <Line key={i} x1={r.centre.x} y1={r.centre.y} x2={x} y2={y} stroke={C.spoke} strokeWidth={0.465} />
+        ))}
+        <Polygon points={points.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={C.violet} strokeWidth={3.25} strokeLinejoin="round" />
+        {points.map((p, i) => (
+          <Circle key={i} cx={p.x} cy={p.y} r={4.13} fill={C.white} stroke={C.violet} strokeWidth={2.9} />
+        ))}
       </Svg>
-      <View fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
-        {radar.map((a, i) => {
-          const [dx, dy] = PSYCH_LABELS[i];
-          const lines = nameLines(a.name);
-          return [
-            ...lines.map((l, j) => (
-              <Centred key={`${a.name}${j}`} x={big.x + dx} width={140} top={big.y + dy + j * 13} size={10.88} family="Nohemi" color={C.black}>
-                {l}
-              </Centred>
-            )),
-            a.reversed ? (
-              <Centred key={`${a.name}r`} x={big.x + dx} width={140} top={big.y + dy + (lines.length - 1) * 13 + 15} size={9} family="Nohemi" color={C.black}>
-                (reverse scored)
-              </Centred>
-            ) : null,
-          ];
-        })}
-        <Centred x={471.8} width={120} top={legendTop} size={8.83} family="Nohemi" color={C.black}>
-          Submission 1
-        </Centred>
-        {radar.map((a, i) => {
-          const [dx, dy] = MINI_LABELS[i];
-          return nameLines(a.name).map((l, j) => (
-            <Centred key={`${a.name}m${j}`} x={mini.x + dx} width={70} top={mini.y + dy + j * 6} size={5.04} family="Nohemi" color={C.black}>
-              {l}
-            </Centred>
-          ));
-        })}
-      </View>
+      {radar.map((a, i) => (
+        <At key={a.name} left={r.labels[i][0]} top={r.labels[i][1]} size={10.23} family="Nohemi" color={C.black}>
+          {a.name}
+        </At>
+      ))}
     </>
   );
 }
@@ -556,23 +604,26 @@ function Cover({ report, footer, date }: { report: DesignedReport; footer: strin
     <Page size="A4" style={{ backgroundColor: C.gray }}>
       <PagePhoto src={PHOTO.cover} />
       <PdfImage src={LOGO.black} style={{ position: "absolute", left: 46.62, top: 81.78, width: 182.28, height: 32.69 }} />
-      <At left={42.5} top={278} size={50} family="Nohemi" color={C.white}>
-        {report.title}
-      </At>
+      {/* "Summit Pre-Program Profile", one word to a line. */}
+      {report.title.split(" ").map((word, i) => (
+        <At key={i} left={41.84} top={275.5 + i * 71.6} size={51.13} family="Nohemi" color={C.white}>
+          {word}
+        </At>
+      ))}
       {[
-        ["Name", report.clientName, 359],
-        ["Date", date, 383],
+        ["Name", report.clientName, 503.7],
+        ["Date", date, 528.8],
       ].map(([label, value, top]) => (
         <View key={label as string}>
-          <At left={42.5} top={top as number} size={16} family="Nohemi" color={C.white}>
+          <At left={41.84} top={top as number} size={16.73} medium color={C.white}>
             {label}
           </At>
-          <At left={114.5} top={top as number} size={16} family="Nohemi" color={C.white}>
+          <At left={111.1} top={top as number} size={16.73} medium color={C.white}>
             {value}
           </At>
         </View>
       ))}
-      <At left={42.5} top={793} size={BODY.size} color={C.black}>
+      <At left={42.77} top={794.6} size={TEXT.size} color={C.black}>
         {footer}
       </At>
     </Page>
@@ -584,130 +635,148 @@ function BackCover({ footer }: { footer: string }) {
     <Page size="A4" style={{ backgroundColor: C.gray }}>
       <PdfImage fixed src={SYMBOL_BACK_COVER} style={{ position: "absolute", left: 316.39, top: 563.58, width: W - 316.39, height: H - 563.58 }} />
       <PdfImage src={LOGO.black} style={{ position: "absolute", left: 46.62, top: 740, width: 182.28, height: 32.69 }} />
-      <At left={42.5} top={793} size={BODY.size} color={C.black}>
+      <At left={42.77} top={794.6} size={TEXT.size} color={C.black}>
         {footer}
       </At>
     </Page>
   );
 }
 
-/** A black page of running text in two columns: the introduction and the summary. */
-function TextPage({ title, items, background }: { title: string; items: ColumnItem[]; background: string }) {
+/**
+ * A black page of running text over a photograph, one full-width column:
+ * the introduction, How to Read This Report and the summary.
+ */
+function ReadingPage({ title, items, background }: { title: string; items: ColumnItem[]; background: string }) {
   return (
-    <InsidePage tone="black" title={title} contentTop={122 - BODY_OFFSET} background={background}>
-      <TwoColumns items={items} color={C.white} />
-    </InsidePage>
+    <ReportPage tone="black" title={title} sidebar={false} background={background} top={125.2 - READ_OFFSET}>
+      <Flow items={items} color={C.white} />
+    </ReportPage>
   );
 }
 
-/** The two columns of domain definitions on a section's opening page. */
-function Descriptions({ domains, color, pitch }: { domains: DesignedDomain[]; color: string; pitch: number }) {
-  const half = Math.ceil(domains.length / 2);
-  const column = (list: DesignedDomain[]) =>
-    list.map((d, i) => (
-      <View key={d.id} style={{ marginBottom: i === list.length - 1 ? 0 : pitch - BODY.line }}>
-        <Body color={color} style={{ fontWeight: 700 }}>
-          {d.name}
-        </Body>
-        <Body color={color}>{d.description}</Body>
-      </View>
-    ));
+/** Two columns of text side by side, both starting at the top of the box. */
+function Columns({ left, right }: { left: React.ReactNode; right: React.ReactNode }) {
   return (
     <View style={{ flexDirection: "row" }}>
-      <View style={{ width: COLUMN }}>{column(domains.slice(0, half))}</View>
-      <View style={{ width: COLUMN, marginLeft: COLUMN_2 - LEFT - COLUMN }}>{column(domains.slice(half))}</View>
+      <View style={{ width: COLUMN }}>{left}</View>
+      <View style={{ width: COLUMN, marginLeft: COLUMN_2 - LEFT - COLUMN }}>{right}</View>
     </View>
   );
 }
 
+/** The two columns of domain definitions on a section's opening page. */
+function Descriptions({ domains, color }: { domains: DesignedDomain[]; color: string }) {
+  const half = Math.ceil(domains.length / 2);
+  const column = (list: DesignedDomain[], wrapAt: number) =>
+    list.map((d, i) => (
+      <View key={d.id} style={{ marginBottom: i === list.length - 1 ? 0 : 19.1 - TEXT.line + READ_OFFSET }}>
+        <View style={{ position: "relative", height: 13.4 - READ_OFFSET }}>
+          <At left={0} top={0} size={TEXT.size} family="Nohemi" color={color}>
+            {d.name}
+          </At>
+        </View>
+        <Body color={color} width={COLUMN} wrapAt={wrapAt}>
+          {d.description}
+        </Body>
+      </View>
+    ));
+  return <Columns left={column(domains.slice(0, half), WRAP.columnLeft)} right={column(domains.slice(half), WRAP.columnRight)} />;
+}
+
+/** The space between the end of a text block and a heading whose letters start `gap` below its last line. */
+const headingGap = (gap: number) => gap - TEXT.line + READ_OFFSET;
+
 function OuterPages({ s }: { s: DesignedSection }) {
-  const legendTop = 360;
   return (
     <>
-      <InsidePage tone="gray" strip={C.light} title={s.name}>
-        <Placed top={114}>
-          <Blocks items={itemsFrom(null, s.intro)} color={C.white} />
-        </Placed>
-        <Placed top={159}>
-          <Descriptions domains={s.descriptions} color={C.white} pitch={22} />
-        </Placed>
-        <LegendAt top={legendTop} marker="line" color={C.white} />
-        <OuterRadar section={s} legendTop={legendTop} />
-      </InsidePage>
-      <InsidePage tone="gray" strip={C.light} title={s.name} contentTop={146 - HEAD12}>
-        <RepeatedLegend top={129} marker="circle" color={C.white} fromFirstPage />
+      <ReportPage tone="gray" strip={C.light} title={s.name} top={116.8 - READ_OFFSET}>
+        <Flow items={itemsFrom(null, s.intro)} color={C.white} />
+        <View style={{ marginTop: headingGap(19.1) }}>
+          <Descriptions domains={s.descriptions} color={C.white} />
+        </View>
+        <OuterRadar section={s} />
+      </ReportPage>
+      <ReportPage tone="gray" strip={C.light} title={s.name} top={151.5}>
+        <Legend marker="dot" top={117.3} color={C.white} fixed />
         {s.domains.map((d) => (
-          <DomainBars key={d.id} d={d} style="outer" color={C.white} />
+          <DomainBlock key={d.id} d={d} style="outer" color={C.white} />
         ))}
-      </InsidePage>
+      </ReportPage>
     </>
   );
 }
 
 function InnerPages({ s }: { s: DesignedSection }) {
-  // Pages after the first start with the legend at 118 and the first trait at
-  // 155. The first page pulls its introduction up to 122, with the legend at
-  // 216 and the first trait at 252.
-  const contentTop = 155 - HEAD12;
-  const introTop = 122 - BODY_OFFSET;
+  // Pages after the first start with the legend at 117.3 and the first trait
+  // at 156.1. The first page starts with the introduction at 116.8, the
+  // legend at 207.9 and the first trait at 246.8.
+  const top = 156.1;
+  const introTop = 116.8 - READ_OFFSET;
+  const [first, second] = s.intro;
   return (
-    <InsidePage tone="gray" strip={C.black} title={s.name} contentTop={contentTop}>
-      <RepeatedLegend top={118} marker="tick" color={C.white} fromFirstPage={false} />
-      <View style={{ marginTop: introTop - contentTop, height: 216 - LEGEND_PAD - introTop }}>
-        <TwoColumns items={itemsFrom(null, s.intro)} color={C.white} />
+    <ReportPage tone="gray" strip={C.black} title={s.name} top={top}>
+      <Legend marker="bar" top={117.3} color={C.white} laterPagesOnly />
+      <View style={{ marginTop: introTop - top, height: 246.8 - introTop }}>
+        <Columns
+          left={<Flow items={itemsFrom(null, [first])} color={C.white} width={COLUMN} wrapAt={WRAP.columnLeft} />}
+          right={<Flow items={itemsFrom(null, second ? [second] : [])} color={C.white} width={COLUMN} wrapAt={WRAP.columnRight} />}
+        />
       </View>
-      <View style={{ height: 252 - HEAD12 - 216 + LEGEND_PAD }}>
-        <Legend marker="tick" color={C.white} />
-      </View>
+      <Legend marker="bar" top={207.9} color={C.white} />
       {s.domains.map((d) => (
-        <DomainTwoEnded key={d.id} d={d} />
+        <TraitBlock key={d.id} d={d} />
       ))}
-    </InsidePage>
+    </ReportPage>
   );
 }
 
+/** The width of the Attachment introduction, beside the ring. */
+const ATTACHMENT_INTRO = 220.8;
+
 function AttachmentPage({ s }: { s: DesignedSection }) {
   const d = s.domains[0];
-  const centre = { x: 441.3, y: 200.2 };
+  const centre = { x: 436.49, y: 214.755 };
   return (
-    <InsidePage tone="gray" strip={C.white} title={s.name} contentTop={122 - BODY_OFFSET} background={PHOTO.attachment}>
+    <ReportPage tone="gray" sidebar title={s.name} background={PHOTO.attachment} top={125.2 - READ_OFFSET}>
       <Svg fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} viewBox={`0 0 ${W} ${H}`}>
-        <Circle cx={centre.x} cy={centre.y} r={80.1} fill="none" stroke={C.ringTrack} strokeWidth={6} />
-        {d.displayScore > 0 && <Path d={ringArc(d.displayScore, centre, 72.9)} fill="none" stroke={C.black} strokeWidth={4} strokeLinecap="round" />}
+        <Circle cx={centre.x} cy={centre.y} r={83.67} fill="none" stroke={C.ringTrack} strokeWidth={5.578} />
+        {d.displayScore > 0 && <Path d={ringArc(d.displayScore, centre, 83.67)} fill="none" stroke={C.violet} strokeWidth={5.578} />}
       </Svg>
-      <View fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
-        <Centred x={centre.x} width={160} top={189} size={30} family="Nohemi" color={C.white}>
-          {scoreLabel(d.displayScore)}
-        </Centred>
+      <Centred x={434.63} width={160} top={206.7} size={32.54} color={C.violet}>
+        {scoreLabel(d.displayScore)}
+      </Centred>
+      <Legend marker="pill" x={357.47} top={334.8} color={C.white} />
+      <View style={{ width: ATTACHMENT_INTRO }}>
+        <Flow items={itemsFrom(null, s.intro)} color={C.white} width={ATTACHMENT_INTRO} wrapAt={WRAP.columnLeft} />
       </View>
-      <LegendAt top={339} marker="line" color={C.white} x={356.9} />
-      <View style={{ width: 228 }}>
-        <Blocks items={[...itemsFrom(null, s.intro), { kind: "paragraph", text: d.narrative }]} color={C.white} />
+      <View style={{ position: "relative", marginTop: headingGap(29.3), height: 17.1 - NARRATIVE_OFFSET }}>
+        <At left={0} top={0} size={11.16} family="Nohemi" color={C.white}>
+          Understanding your score
+        </At>
       </View>
-    </InsidePage>
+      <Body color={C.white} width={CONTENT} wrapAt={WRAP.narrative} line={TEXT.narrative}>
+        {d.narrative}
+      </Body>
+    </ReportPage>
   );
 }
 
 function PsychPages({ s }: { s: DesignedSection }) {
-  const legendTop = 449;
   return (
     <>
-      <InsidePage tone="white" strip={C.violet} title={s.name}>
-        <Placed top={115}>
-          <Blocks items={itemsFrom(null, s.intro)} color={C.black} gap={5} />
-        </Placed>
-        <Placed top={200}>
-          <Descriptions domains={s.descriptions} color={C.black} pitch={20} />
-        </Placed>
-        <LegendAt top={legendTop} marker="circle" color={C.black} />
-        <PsychRadar section={s} legendTop={legendTop} />
-      </InsidePage>
-      <InsidePage tone="white" strip={C.violet} title={s.name} contentTop={144 - HEAD12} background={PHOTO.psychologicalHealth}>
-        <RepeatedLegend top={118} marker="circle" color={C.black} fromFirstPage />
+      <ReportPage tone="white" strip={C.violet} title={s.name} top={116.8 - READ_OFFSET}>
+        <Flow items={itemsFrom(null, s.intro)} color={C.black} />
+        <View style={{ marginTop: headingGap(19.1) }}>
+          <Descriptions domains={s.descriptions} color={C.black} />
+        </View>
+        <PsychRadar section={s} />
+      </ReportPage>
+      <ReportPage tone="white" title={s.name} background={PHOTO.psychologicalHealth} top={159.9}>
+        <Legend marker="ring" top={125.6} color={C.black} fixed />
         {s.domains.map((d) => (
-          <DomainBars key={d.id} d={d} style="psych" color={C.black} />
+          <DomainBlock key={d.id} d={d} style="psych" color={C.black} />
         ))}
-      </InsidePage>
+      </ReportPage>
     </>
   );
 }
@@ -716,51 +785,6 @@ function SectionPages({ s }: { s: DesignedSection }) {
   if (s.style === "ring") return <AttachmentPage s={s} />;
   if (s.style === "two-ended-bars") return <InnerPages s={s} />;
   return s.id === "psychological-health" ? <PsychPages s={s} /> : <OuterPages s={s} />;
-}
-
-// ---- How to Read This Report ----------------------------------------------------
-// Measured from Mike's report of 18 Nov 2026 (page 3): one full-width column
-// of Geist 8.37 pt on 11.6 pt lines, Nohemi 29.75 pt title, no side logo.
-
-const READ = { letterSpacing: -0.024, size: 8.37, line: 11.6, left: 69.73, width: 455.54, gap: 9.3, beforeList: 9.8, afterList: 10.3, itemGap: 1.42, indent: 8.36 };
-
-function ReadText({ children, style }: { children: React.ReactNode; style?: TextStyle }) {
-  return <Text style={{ fontFamily: "Geist", fontSize: READ.size, lineHeight: READ.line / READ.size, color: C.white, ...NO_KERNING, letterSpacing: READ.letterSpacing, ...style }}>{children}</Text>;
-}
-
-function HowToReadPage({ part }: { part: DesignedReport["howToRead"] }) {
-  const items = itemsFrom(null, part.paragraphs);
-  return (
-    <Page size="A4" style={{ backgroundColor: C.black, paddingTop: 125.2 - READ_OFFSET, paddingLeft: READ.left, paddingRight: W - READ.left - READ.width }}>
-      <PagePhoto src={PHOTO.howToRead} />
-      <At unkerned left={READ.left} top={68.8} size={29.75} family="Nohemi" color={C.white}>
-        {part.heading}
-      </At>
-      {items.map((it, i) => {
-        const next = items[i + 1];
-        const last = !next;
-        if (it.kind === "bullet") {
-          const after = last ? 0 : next.kind === "bullet" ? READ.itemGap : READ.afterList;
-          return (
-            <View key={i} style={{ flexDirection: "row", marginBottom: after }}>
-              {/* The dot is centred 0.7 pt right of the text edge, so its box starts 2 pt to the left. */}
-              <Svg style={{ marginLeft: -2, width: READ.indent + 2, height: READ.line }} viewBox={`0 0 ${READ.indent + 2} ${READ.line}`}>
-                <Circle cx={2.695} cy={READ_OFFSET + 2.88} r={1.625} fill={C.white} />
-              </Svg>
-              <ReadText style={{ flex: 1 }}>{it.text}</ReadText>
-            </View>
-          );
-        }
-        const after = last ? 0 : next.kind === "bullet" ? READ.beforeList : READ.gap;
-        return (
-          <ReadText key={i} style={{ marginBottom: after }}>
-            {it.text}
-          </ReadText>
-        );
-      })}
-      <PageNumber color={C.white} />
-    </Page>
-  );
 }
 
 // ---- Appendix --------------------------------------------------------------------
@@ -778,11 +802,6 @@ const APPENDIX_SPACING = 0.052;
 const APPENDIX_LEGEND = "pre-program";
 
 const tableMetrics = fontMetrics(GEIST_MEDIUM, GEIST_MEDIUM, APPENDIX.size, { kerning: false });
-
-/** The violet ring used as the appendix's marker. */
-const Ring = ({ cx, cy, outer, inner }: { cx: number; cy: number; outer: number; inner: number }) => (
-  <Circle cx={cx} cy={cy} r={(outer + inner) / 2} fill={C.white} stroke={C.violet} strokeWidth={outer - inner} />
-);
 
 function AppendixTable({ table }: { table: PlacedTable }) {
   const a = APPENDIX;
@@ -837,14 +856,14 @@ function AppendixPage({ tables }: { tables: PlacedTable[] }) {
   return (
     <Page size="A4" style={{ backgroundColor: C.white }}>
       <Strip color={C.violet} />
-      <Sidebar tone="white" />
+      <Sidebar />
       <At unkerned left={APPENDIX.left} top={68.8} size={29.75} family="Nohemi" color={C.black}>
         Appendix
       </At>
       <Svg fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} viewBox={`0 0 ${W} ${H}`}>
         <Ring cx={78.095} cy={127.83} outer={8.365} inner={4.645} />
       </Svg>
-      <At unkerned spacing={APPENDIX_SPACING} left={92.97} top={125.7} size={READ.size} color={C.black}>
+      <At unkerned spacing={APPENDIX_SPACING} left={92.97} top={125.7} size={TEXT.size} color={C.black}>
         {APPENDIX_LEGEND}
       </At>
       {[
@@ -852,7 +871,7 @@ function AppendixPage({ tables }: { tables: PlacedTable[] }) {
         ["3 - Neither Agree or Disagree,", 138.2, APPENDIX.right],
         ["4 - Agree, 5 - Strongly Agree", 150.8, APPENDIX.right],
       ].map(([text, top, right]) => (
-        <At unkerned spacing={APPENDIX_SPACING} key={text as string} left={(right as number) - 200} width={200} align="right" top={top as number} size={READ.size} color={C.black}>
+        <At unkerned spacing={APPENDIX_SPACING} key={text as string} left={(right as number) - 200} width={200} align="right" top={top as number} size={TEXT.size} color={C.black}>
           {text}
         </At>
       ))}
@@ -871,12 +890,12 @@ function ReportDocument({ report }: { report: DesignedReport }) {
   return (
     <Document title={`${report.title}: ${report.clientName}`} author="Pinnacle" creator="Pinnacle" producer="Pinnacle">
       <Cover report={report} footer={footer} date={date} />
-      <TextPage title={report.introduction.heading} items={itemsFrom(null, report.introduction.paragraphs)} background={PHOTO.introduction} />
-      <HowToReadPage part={report.howToRead} />
+      <ReadingPage title={report.introduction.heading} items={itemsFrom(null, report.introduction.paragraphs)} background={PHOTO.dandelion} />
+      <ReadingPage title={report.howToRead.heading} items={itemsFrom(null, report.howToRead.paragraphs)} background={PHOTO.dandelion} />
       {report.sections.map((s) => (
         <SectionPages key={s.id} s={s} />
       ))}
-      <TextPage title="Summary" items={itemsFrom(report.summary.heading, report.summary.paragraphs)} background={PHOTO.summary} />
+      <ReadingPage title={report.summary.heading} items={itemsFrom(null, report.summary.paragraphs)} background={PHOTO.summary} />
       {layoutAppendix(report.appendix, tableMetrics).map((tables, i) => (
         <AppendixPage key={i} tables={tables} />
       ))}
