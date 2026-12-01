@@ -39,6 +39,8 @@ export function firstName(name: string): string {
 }
 
 const programme = (kind: "pre" | "post") => (kind === "pre" ? "pre-program" : "post-program");
+// Subjects are in title case (Mike, 1 Dec 2026).
+const Programme = (kind: "pre" | "post") => (kind === "pre" ? "Pre-Program" : "Post-Program");
 
 /** One email: paragraphs of plain text, then a link. */
 interface Draft {
@@ -51,11 +53,12 @@ interface Draft {
 function draft(facts: EmailFacts): Draft {
   const name = firstName(facts.toName);
   const which = programme(facts.assessmentKind);
+  const Which = Programme(facts.assessmentKind);
   const due = facts.dueOn ? ` We would be grateful if you could complete it by ${longDate(facts.dueOn)}.` : "";
   switch (facts.kind) {
     case "invitation":
       return {
-        subject: `Your Summit ${which} assessment`,
+        subject: `Your Summit ${Which} Assessment`,
         paragraphs: [
           `Dear ${name},`,
           `Your Summit ${which} assessment is now ready for you.${due}`,
@@ -65,7 +68,7 @@ function draft(facts: EmailFacts): Draft {
       };
     case "reminder":
       return {
-        subject: `A gentle reminder: your Summit ${which} assessment`,
+        subject: `A Gentle Reminder: Your Summit ${Which} Assessment`,
         paragraphs: [
           `Dear ${name},`,
           `A gentle reminder that your Summit ${which} assessment is still awaiting completion.${due}`,
@@ -75,7 +78,7 @@ function draft(facts: EmailFacts): Draft {
       };
     case "submitted":
       return {
-        subject: `${facts.clientName} has submitted their ${which} assessment`,
+        subject: `${facts.clientName} Has Submitted Their ${Which} Assessment`,
         paragraphs: [
           `Dear ${name},`,
           `${facts.clientName} has submitted their Summit ${which} assessment. The report is ready for review in the team dashboard.`,
@@ -85,7 +88,7 @@ function draft(facts: EmailFacts): Draft {
       };
     case "report_ready":
       return {
-        subject: `Your Summit ${which} report`,
+        subject: `Your Summit ${Which} Report`,
         paragraphs: [
           `Dear ${name},`,
           `Your Summit ${which} report has been reviewed by the Pinnacle team and is now ready for you.`,

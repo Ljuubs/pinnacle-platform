@@ -40,8 +40,18 @@ describe("notification emails", () => {
 
   test("British spelling and the right programme", () => {
     const post = renderEmail(facts("report_ready", { assessmentKind: "post" }), "https://example.org");
-    assert.match(post.subject, /post-program report/);
+    assert.equal(post.subject, "Your Summit Post-Program Report");
     assert.doesNotMatch(renderEmail(facts("invitation"), "https://example.org").text, /\bprogramme\b/i);
+  });
+
+  test("subjects are in title case", () => {
+    const subjects = EMAIL_KINDS.map((kind) => renderEmail(facts(kind, { clientName: "Avery Fairbrook" }), "https://example.org").subject);
+    assert.deepEqual(subjects, [
+      "Your Summit Pre-Program Assessment",
+      "A Gentle Reminder: Your Summit Pre-Program Assessment",
+      "Avery Fairbrook Has Submitted Their Pre-Program Assessment",
+      "Your Summit Pre-Program Report",
+    ]);
   });
 
   test("the due date is shown in full when there is one, and left out otherwise", () => {

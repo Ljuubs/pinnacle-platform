@@ -1,6 +1,6 @@
 # Handover: Pinnacle Assessment Platform
 
-Status as of 1 Dec 2026 (build step 6, release and notification emails, on a branch). Read `CLAUDE.md` first (rules and decisions), then this
+Status as of 1 Dec 2026 (build steps 1 to 6 merged; step 7, the post-program report, is next). Read `CLAUDE.md` first (rules and decisions), then this
 file (history, current state, next steps). Update the "Current state" and "Next
 steps" sections at the end of every working session.
 
@@ -417,7 +417,7 @@ Supabase project to another region (recreate project, rerun migrations).
     client and no controls, and "not found" for another client; signed-out
     visitors are sent to sign in (21 of 21 checks).
 
-- Step 6 (1 Dec 2026, branch `claude/project-thread-hlh9z7`): report release
+- Step 6 (1 Dec 2026, PR #13): report release
   and notification emails.
   - `supabase/migrations/20261204010000_release_and_notifications.sql`:
     `report_releases` (a frozen copy of a released report: the exact PDF,
@@ -434,8 +434,7 @@ Supabase project to another region (recreate project, rerun migrations).
     the copy (it holds every section). The PDF is read only through
     `released_report_pdf` (column rights keep the `pdf` and `snapshot`
     columns unreadable directly).
-  - Who receives what (proposed to Mike 1 Dec 2026, awaiting his answer;
-    built on the proposal): invitation to the client when a campaign sends
+  - Who receives what (approved by Mike 1 Dec 2026): invitation to the client when a campaign sends
     them an assessment; reminder to the client when an Admin or their coach
     presses "Send reminder" (at most once in 24 hours); "submitted" to every
     Admin and the client's coaches; "report ready" to the client on release.
@@ -498,9 +497,14 @@ Email settings (step 6), also in Netlify for all deploy contexts:
 | `SITE_URL` | `https://pinnacle-assessment-hub.netlify.app` (the default if unset) | No |
 
 Email domain: pinnaclepsychedelicleaders.com's DNS is at Namecheap and its
-mail is Google Workspace (checked 1 Dec 2026; no SPF or DMARC record then).
-Resend's verification records go at Namecheap and do not touch the Google
-mail records.
+mail is Google Workspace. Resend set up with Mike, 1 Dec 2026: Resend free
+plan, domain pinnaclepsychedelicleaders.com verified (records at Namecheap:
+TXT `resend._domainkey`, CNAME `rsend`, CNAME `send`; they do not touch the
+Google mail records; Resend's "receiving" stays OFF, since it would change
+where mail arrives). In Netlify: `EMAIL_ALLOWED_RECIPIENTS` =
+`@pinnaclepsychedelicleaders.com` (all contexts) and `RESEND_API_KEY`
+(secret; Production, Deploy Previews, Branch deploys). `EMAIL_FROM` and
+`SITE_URL` are left unset, so the defaults above apply.
 
 `DEMO_PASSWORD` is no longer used and can be deleted from Netlify.
 
@@ -512,14 +516,10 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 
 ## Next steps
 
-1. Step 6 is on branch `claude/project-thread-hlh9z7` (pull request with a
-   free Deploy Preview). Waiting on Mike: the email service (Resend free
-   plan recommended: $0, 3,000 a month, 100 a day, checked 1 Dec 2026), who
-   receives which email, and the wording (shown on the Emails page). Then
-   set up Resend with Mike from his screen: account, domain records at
-   Namecheap, the four settings above in Netlify. Merge when he approves;
-   Supabase then applies the new migration. The preview cannot show the new
-   pages until then (it uses the live database).
+1. Step 6 (release and notification emails) merged 1 Dec 2026 with Mike's
+   approval of the recipients and wording. First check on the live site:
+   send a test invitation to a Pinnacle address and confirm it arrives and
+   shows as "Sent" on the Emails page.
 2. Next: step 7, the post-program report.
 
 ## Open items
@@ -544,9 +544,11 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   (150 password attempts per 5 minutes); no per-account lockout yet. Idle
   sign-out is enforced by the app (Supabase's own session limits are a paid
   feature).
-- Email service, recipients and wording: proposed 1 Dec 2026, awaiting Mike
-- Team emails name the client ("Avery Fairbrook has submitted..."); no
-  results. Confirm with Mike that names in emails are acceptable.
+- Emails (approved by Mike, 1 Dec 2026): invitation and reminder to the
+  client; "assessment submitted" to every Admin and the client's coaches
+  (names the client, never results); "report ready" to the client on
+  release. Subjects in title case (Mike). Before real clients, replace
+  `EMAIL_ALLOWED_RECIPIENTS` with `*`.
 - A client added to a cohort after a campaign started gets it only when an
   Admin presses "Send" on the cohort page (deliberate, so nothing is sent
   by surprise).
