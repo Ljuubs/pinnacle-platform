@@ -19,6 +19,7 @@ import {
   type ScoringContent,
 } from "../assessments/build.ts";
 import { NARRATIVE_LIBRARY } from "../content/migration.ts";
+import { deliverPendingEmails } from "./email.ts";
 import { requireClient, requireTeam } from "./session.ts";
 import { userDatabase } from "./supabase.ts";
 
@@ -242,6 +243,8 @@ export async function submitSurvey(id: string, form: FormData): Promise<void> {
     p_scores: submission.scores,
   });
   if (result.error) throw new Error(`Could not save the answers: ${result.error.message}`);
+  // The team now has "submitted" emails waiting; this client's session delivers them.
+  await deliverPendingEmails();
 }
 
 export interface ReportView extends PlainReport {

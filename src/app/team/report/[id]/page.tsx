@@ -5,14 +5,64 @@ import { Suspense } from "react";
 import { designReport } from "@/lib/report/designed.ts";
 import { PRE_PROGRAM_TEMPLATE } from "@/lib/report/template.ts";
 import { getReport, NotFoundError } from "@/lib/server/assessments.ts";
+import { releasesOf } from "@/lib/server/releases.ts";
 import { requireTeam } from "@/lib/server/session.ts";
 
+import { longDate } from "../../../format.ts";
 import { Frame, Loading } from "../../../frame.tsx";
+import { withdrawRelease } from "../../actions.ts";
 import { teamLinks } from "../../nav.ts";
+import { ReleaseButton } from "../../notify.tsx";
 
 export const metadata = { title: "Report · Pinnacle" };
 
-async function Report({ id }: { id: string }) {
+async function ReleasePanel({ id, clientName, isAdmin }: { id: string; clientName: string; isAdmin: boolean }) {
+  const releases = await releasesOf(id);
+  const current = releases.find((r) => !r.withdrawnAt);
+  const withdrawn = releases.filter((r) => r.withdrawnAt);
+  return (
+    <section className="mb-6 border-l-2 border-pinnacle-violet pl-3 text-sm">
+      {current ? (
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+          <span>
+            Released to {clientName} on {longDate(current.releasedAt)}. They see the frozen copy made at release.
+          </span>
+          {isAdmin && (
+            <>
+              <a href={`/released/${current.id}`} className="underline underline-offset-4">
+                View the released copy
+              </a>
+              <form action={withdrawRelease}>
+                <input type="hidden" name="releaseId" value={current.id} />
+                <input type="hidden" name="back" value={`/team/report/${id}`} />
+                <button type="submit" className="text-pinnacle-gray-blue underline underline-offset-4">
+                  Withdraw from the client
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+      ) : isAdmin ? (
+        <div className="flex flex-col gap-2">
+          <span>
+            Not yet released. {clientName} sees this report only once it is released, as a frozen copy of it as it
+            stands now, and is told by email.
+          </span>
+          <ReleaseButton assessmentId={id} back={`/team/report/${id}`} />
+        </div>
+      ) : (
+        <span>Not yet released to {clientName}.</span>
+      )}
+      {withdrawn.map((r) => (
+        <p key={r.id} className="mt-2 text-pinnacle-gray-blue">
+          A copy released {longDate(r.releasedAt)} was withdrawn {longDate(r.withdrawnAt!)}.
+        </p>
+      ))}
+    </section>
+  );
+}
+
+async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
   const report = await getReport(id).catch((error) => {
     if (error instanceof NotFoundError) notFound();
     throw error;
@@ -22,10 +72,13 @@ async function Report({ id }: { id: string }) {
   }
   if ("nothingOpen" in report) {
     return (
+      <>
+      <ReleasePanel id={id} clientName={report.clientName} isAdmin={isAdmin} />
       <p className="text-pinnacle-gray-blue">
         No report sections have been opened to you for {report.clientName}. An Admin chooses which sections each coach
         or therapist can see.
       </p>
+      </>
     );
   }
   if (report.kind !== "pre") {
@@ -45,6 +98,7 @@ async function Report({ id }: { id: string }) {
           Download PDF
         </a>
       </div>
+      <ReleasePanel id={id} clientName={report.clientName} isAdmin={isAdmin} />
       {!report.complete && (
         <p className="mb-6 border-l-2 border-pinnacle-violet pl-3 text-sm text-pinnacle-gray-blue">
           Showing only the sections an Admin has opened to you for this client.
@@ -75,7 +129,7 @@ async function ReportFrame({ params }: { params: Promise<{ id: string }> }) {
             All clients
           </Link>
         </p>
-        <Report id={id} />
+        <Report id={id} isAdmin={session.role === "admin"} />
       </main>
     </Frame>
   );

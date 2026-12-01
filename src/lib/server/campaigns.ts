@@ -8,6 +8,7 @@
 import "server-only";
 
 import { parseDate, stageOf, tally, type Progress, type Stage, type Tally } from "../campaigns/status.ts";
+import { deliverPendingEmails } from "./email.ts";
 import { requireAdmin, requireTeam, type Role } from "./session.ts";
 import { loginAdmin, userDatabase } from "./supabase.ts";
 
@@ -52,10 +53,43 @@ interface ProgressRow {
   last_saved_at: string | null;
 }
 
-/** How far each visible assessment has got, by assessment id. */
-async function progressById(db: SupabaseClient): Promise<Map<string, ProgressRow>> {
-  const rows = check(await db.rpc("assessment_progress"), "load progress") as ProgressRow[];
-  return new Map(rows.map((r) => [r.assignment_id, r]));
+interface Extras {
+  releasedAt: string | null;
+  lastInvitedAt: string | null;
+  lastRemindedAt: string | null;
+}
+
+/**
+ * How far each visible assessment has got, by assessment id, with when its
+ * report was released and when the client was last emailed (build step 6).
+ */
+async function progressById(db: SupabaseClient): Promise<Map<string, ProgressRow & Extras>> {
+  const [progress, releases, emails] = await Promise.all([
+    db.rpc("assessment_progress"),
+    db.from("report_releases").select("assignment_id, released_at").is("withdrawn_at", null),
+    db.rpc("last_reminders"),
+  ]);
+  const released = new Map(
+    (check(releases, "load the released reports") as { assignment_id: string; released_at: string }[]).map((r) => [r.assignment_id, r.released_at]),
+  );
+  const emailed = new Map(
+    (check(emails, "load the reminder dates") as { assignment_id: string; last_invited_at: string | null; last_reminded_at: string | null }[]).map((r) => [
+      r.assignment_id,
+      r,
+    ]),
+  );
+  const rows = check(progress, "load progress") as ProgressRow[];
+  return new Map(
+    rows.map((r) => [
+      r.assignment_id,
+      {
+        ...r,
+        releasedAt: released.get(r.assignment_id) ?? null,
+        lastInvitedAt: emailed.get(r.assignment_id)?.last_invited_at ?? null,
+        lastRemindedAt: emailed.get(r.assignment_id)?.last_reminded_at ?? null,
+      },
+    ]),
+  );
 }
 
 interface AssignmentRow {
@@ -77,9 +111,14 @@ export interface AssessmentStatus extends Stage {
   total: number;
   lastSavedAt: string | null;
   submitted: boolean;
+  /** When the report was released to the client (null if not, or withdrawn). */
+  releasedAt: string | null;
+  /** When the client was last emailed an invitation or a reminder (team only; null if never). */
+  lastInvitedAt: string | null;
+  lastRemindedAt: string | null;
 }
 
-function status(a: AssignmentRow, p: ProgressRow | undefined, dueOn: string | null): AssessmentStatus {
+function status(a: AssignmentRow, p: (ProgressRow & Extras) | undefined, dueOn: string | null): AssessmentStatus {
   const progress: Progress = {
     completedAt: a.completed_at,
     answered: p?.answered ?? 0,
@@ -97,6 +136,9 @@ function status(a: AssignmentRow, p: ProgressRow | undefined, dueOn: string | nu
     total: progress.total,
     lastSavedAt: progress.lastSavedAt,
     submitted: a.completed_at !== null,
+    releasedAt: p?.releasedAt ?? null,
+    lastInvitedAt: p?.lastInvitedAt ?? null,
+    lastRemindedAt: p?.lastRemindedAt ?? null,
   };
 }
 
@@ -326,6 +368,8 @@ export async function sendCampaign(campaignId: string): Promise<number> {
   const db = await userDatabase();
   const sent = await db.rpc("send_campaign", { p_campaign_id: id(campaignId, "campaign") });
   if (sent.error) throw new Error(`Could not send the campaign: ${sent.error.message}`);
+  // Each client with a login now has an invitation waiting.
+  await deliverPendingEmails();
   return sent.data as number;
 }
 

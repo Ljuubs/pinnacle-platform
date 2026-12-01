@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { myAssessments } from "@/lib/server/assessments.ts";
+import { myReports } from "@/lib/server/releases.ts";
 import { requireClient } from "@/lib/server/session.ts";
 
 import { Frame, Loading } from "../frame.tsx";
@@ -11,7 +12,8 @@ export const metadata = { title: "Your assessments · Pinnacle" };
 
 async function Portal({ searchParams }: { searchParams: Promise<{ submitted?: string }> }) {
   const session = await requireClient();
-  const [assessments, { submitted }] = await Promise.all([myAssessments(), searchParams]);
+  const [assessments, reports, { submitted }] = await Promise.all([myAssessments(), myReports(), searchParams]);
+  const reportFor = new Map(reports.map((r) => [r.assignmentId, r]));
   return (
     <Frame name={session.displayName ?? session.email} role="client">
       <h1 className="mb-8 text-3xl font-light">Your assessments</h1>
@@ -25,7 +27,21 @@ async function Portal({ searchParams }: { searchParams: Promise<{ submitted?: st
         {assessments.map((a) => (
           <li key={a.id} className="border-t border-pinnacle-gray-blue/40 pt-5">
             <h2 className="mb-2 text-xl font-light">{kindLabel(a.kind)} assessment</h2>
-            {a.completedAt ? (
+            {a.completedAt && reportFor.has(a.id) ? (
+              <>
+                <p className="mb-3 text-pinnacle-gray-blue">
+                  Submitted {longDate(a.completedAt)}. Your report is ready.
+                </p>
+                <p className="flex flex-wrap gap-x-6 gap-y-2">
+                  <a href={`/released/${reportFor.get(a.id)!.id}`} className="underline underline-offset-4">
+                    Read your report
+                  </a>
+                  <a href={`/released/${reportFor.get(a.id)!.id}?download=1`} className="text-pinnacle-gray-blue underline underline-offset-4">
+                    Download it as a PDF
+                  </a>
+                </p>
+              </>
+            ) : a.completedAt ? (
               <p className="text-pinnacle-gray-blue">
                 Submitted {longDate(a.completedAt)}. Your report will be shared with you here once the Pinnacle team has
                 reviewed it.

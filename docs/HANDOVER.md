@@ -1,6 +1,6 @@
 # Handover: Pinnacle Assessment Platform
 
-Status as of 1 Dec 2026 (end of the campaigns-and-client-hub session, build step 5). Read `CLAUDE.md` first (rules and decisions), then this
+Status as of 1 Dec 2026 (build step 6, release and notification emails, on a branch). Read `CLAUDE.md` first (rules and decisions), then this
 file (history, current state, next steps). Update the "Current state" and "Next
 steps" sections at the end of every working session.
 
@@ -417,6 +417,65 @@ Supabase project to another region (recreate project, rerun migrations).
     client and no controls, and "not found" for another client; signed-out
     visitors are sent to sign in (21 of 21 checks).
 
+- Step 6 (1 Dec 2026, branch `claude/project-thread-hlh9z7`): report release
+  and notification emails.
+  - `supabase/migrations/20261204010000_release_and_notifications.sql`:
+    `report_releases` (a frozen copy of a released report: the exact PDF,
+    its SHA-256 fingerprint, and the report data it was drawn from, with
+    formula, library and template versions) and `email_outbox` (every
+    notification email, recorded before it is sent; it holds names, the kind
+    of assessment and the due date, never results).
+  - Release rules: only an Admin releases, only a submitted, complete
+    report, and `release_report` checks every score and score range in the
+    report data against the stored scores. A released copy is never changed
+    or deleted; an Admin can withdraw it (the client loses access, the copy
+    is kept) and release again as a new copy. The client sees only their own
+    current releases; the client's coaches see that it was released, never
+    the copy (it holds every section). The PDF is read only through
+    `released_report_pdf` (column rights keep the `pdf` and `snapshot`
+    columns unreadable directly).
+  - Who receives what (proposed to Mike 1 Dec 2026, awaiting his answer;
+    built on the proposal): invitation to the client when a campaign sends
+    them an assessment; reminder to the client when an Admin or their coach
+    presses "Send reminder" (at most once in 24 hours); "submitted" to every
+    Admin and the client's coaches; "report ready" to the client on release.
+    A client with no login gets no email. Triggers queue them in the
+    database.
+  - Delivery (`src/lib/server/email.ts`): straight after each action, as the
+    signed-in person, through `claim_emails` / `finish_email`. A person may
+    deliver only the emails their own action caused; an Admin may deliver
+    any (the "Send waiting emails now" button). So the secret key still has
+    no table rights. Failures are retried up to 5 times; emails unsent after
+    a day expire instead of going out late. Resend's API (plain `fetch`, no
+    package), with an idempotency key per email.
+  - Safety during the build: without `RESEND_API_KEY` nothing is sent (the
+    emails are only recorded). With it, only addresses on
+    `EMAIL_ALLOWED_RECIPIENTS` receive anything; others are "held".
+  - Wording: `src/lib/email/templates.ts` (draft, for Mike's approval;
+    tests refuse scores, numbers other than the due date, and the forbidden
+    words).
+  - Pages: report page shows release status, "Release to client" and
+    "Withdraw from the client" (Admins); cohort page and client hub show
+    "Send reminder" (Admins and the client's coach) with the last reminder
+    date, and the release date; `/team/emails` (Admins): sending status,
+    every recorded email and what happened, and the wording of all four
+    emails; portal: "Read your report" and "Download it as a PDF" once
+    released; `/released/[id]` serves the frozen PDF.
+  - Tests: 154 with a test database (`release.test.ts`: 10 database tests;
+    `email.test.ts`: 8). Build and lint pass.
+  - Checked end to end on 1 Dec 2026 against a full local Supabase (all
+    seven migrations applied by Supabase itself), in a real browser, with a
+    stand-in for Resend (`RESEND_API_URL`, for tests only): campaign
+    invitations (allowed address sent, other held, no-login client none);
+    coach reminder and the 24-hour refusal; submit emails to Admin and
+    coach; no report before release; release, the "report ready" email, the
+    client's PDF identical to the stored copy; another client, the coach
+    and signed-out visitors refused; withdrawal removes the client's access
+    and keeps the copy; no email mentions results (28 of 28 checks).
+  - Not built: automatic reminders (need a timed job), password-reset
+    emails (step 10; Supabase Auth would send them through the same Resend
+    account by SMTP), the post-program report's release (step 7).
+
 ## Settings (environment variables)
 
 Names are in `.env.example`. Values never go in git or chat; Mike enters them
@@ -429,6 +488,20 @@ contexts, and a new deploy is needed before changes take effect.
 | `SUPABASE_PUBLISHABLE_KEY` | The project's publishable key (starts `sb_publishable_`), from Supabase under Settings, API Keys | No (the database rules protect everything it can reach) |
 | `SUPABASE_SECRET_KEY` | A Supabase secret key (starts `sb_secret_`), today `netlify_server_2`. Used only to create logins | Yes: mark as secret |
 
+Email settings (step 6), also in Netlify for all deploy contexts:
+
+| Name | Value | Secret? |
+| --- | --- | --- |
+| `RESEND_API_KEY` | A Resend API key (starts `re_`), sending access only | Yes: mark as secret |
+| `EMAIL_FROM` | `Pinnacle <mike@pinnaclepsychedelicleaders.com>` (the default if unset) | No |
+| `EMAIL_ALLOWED_RECIPIENTS` | During the build: `@pinnaclepsychedelicleaders.com` (whole addresses or `@domains`, comma-separated; `*` = everyone, only once real clients are approved) | No |
+| `SITE_URL` | `https://pinnacle-assessment-hub.netlify.app` (the default if unset) | No |
+
+Email domain: pinnaclepsychedelicleaders.com's DNS is at Namecheap and its
+mail is Google Workspace (checked 1 Dec 2026; no SPF or DMARC record then).
+Resend's verification records go at Namecheap and do not touch the Google
+mail records.
+
 `DEMO_PASSWORD` is no longer used and can be deleted from Netlify.
 
 Supabase settings this step relies on (Authentication section of the
@@ -439,15 +512,15 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 
 ## Next steps
 
-1. Step 5 (campaigns and client hub) is on branch
-   `claude/project-thread-qnymu5` with a free Deploy Preview. When Mike
-   approves, merge to `main`: Supabase then applies the new migration (check
-   Branching, View Logs in Supabase if the new pages show a database error).
-   On the live site, starting the first campaign locks question set
-   version 1 for good; the question rewrite becomes version 2.
-2. Next: step 6, release and notifications (choose the email service;
-   reminders for clients who have not finished, and the coach "send
-   reminder" from the blueprint, belong there).
+1. Step 6 is on branch `claude/project-thread-hlh9z7` (pull request with a
+   free Deploy Preview). Waiting on Mike: the email service (Resend free
+   plan recommended: $0, 3,000 a month, 100 a day, checked 1 Dec 2026), who
+   receives which email, and the wording (shown on the Emails page). Then
+   set up Resend with Mike from his screen: account, domain records at
+   Namecheap, the four settings above in Netlify. Merge when he approves;
+   Supabase then applies the new migration. The preview cannot show the new
+   pages until then (it uses the live database).
+2. Next: step 7, the post-program report.
 
 ## Open items
 
@@ -471,7 +544,9 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   (150 password attempts per 5 minutes); no per-account lockout yet. Idle
   sign-out is enforced by the app (Supabase's own session limits are a paid
   feature).
-- Email-sending service (choose at build step 6)
+- Email service, recipients and wording: proposed 1 Dec 2026, awaiting Mike
+- Team emails name the client ("Avery Fairbrook has submitted..."); no
+  results. Confirm with Mike that names in emails are acceptable.
 - A client added to a cohort after a campaign started gets it only when an
   Admin presses "Send" on the cohort page (deliberate, so nothing is sent
   by surprise).

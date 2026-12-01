@@ -13,6 +13,7 @@ import { Frame, Loading } from "../../../frame.tsx";
 import { addCohortMember, changeDueDate, newCampaign, removeCohortMember, sendToNewMembers } from "../../actions.ts";
 import { field, ResultForm } from "../../forms.tsx";
 import { teamLinks } from "../../nav.ts";
+import { ReminderButton } from "../../notify.tsx";
 import { StatusText } from "../../status.tsx";
 
 export const metadata = { title: "Cohort · Pinnacle" };
@@ -58,10 +59,17 @@ function Campaigns({ cohort, isAdmin }: { cohort: CohortView; isAdmin: boolean }
                     <StatusText stage={a} />
                   </td>
                   <td className="py-2">
-                    {a.submitted && (
-                      <Link href={`/team/report/${a.id}`} className="underline underline-offset-4">
-                        Report
-                      </Link>
+                    {a.submitted ? (
+                      <span className="flex flex-col gap-1">
+                        <Link href={`/team/report/${a.id}`} className="underline underline-offset-4">
+                          Report
+                        </Link>
+                        <span className="text-xs text-pinnacle-gray-blue">
+                          {a.releasedAt ? `Released ${longDate(a.releasedAt)}` : "Not yet released"}
+                        </span>
+                      </span>
+                    ) : (
+                      <ReminderButton assessmentId={a.id} lastInvitedAt={a.lastInvitedAt} lastRemindedAt={a.lastRemindedAt} back={`/team/cohorts/${cohort.id}`} />
                     )}
                   </td>
                 </tr>
@@ -108,8 +116,8 @@ function StartCampaign({ cohort }: { cohort: CohortView }) {
       <h2 className={heading}>Start the {kindLabel(kind).toLowerCase()} campaign</h2>
       <p className="mb-6 text-sm text-pinnacle-gray-blue">
         {kind === "pre"
-          ? "Every client in the cohort receives the assessment in their portal at once (emails arrive with notifications in a later step). Starting locks the chosen question set for good: its questions can never be edited again, so the post-program assessment uses exactly the same ones. A rewrite becomes a new version for later cohorts."
-          : "Uses the same question set as the pre-program assessment, as agreed. Every client in the cohort receives it in their portal at once."}
+          ? "Every client in the cohort receives the assessment in their portal at once, and each client with a login is invited by email. Starting locks the chosen question set for good: its questions can never be edited again, so the post-program assessment uses exactly the same ones. A rewrite becomes a new version for later cohorts."
+          : "Uses the same question set as the pre-program assessment, as agreed. Every client in the cohort receives it in their portal at once, and each client with a login is invited by email."}
       </p>
       {cohort.members.length === 0 ? (
         <p className="text-pinnacle-gray-blue">Add clients to the cohort first.</p>
