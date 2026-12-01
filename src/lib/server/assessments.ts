@@ -11,10 +11,12 @@ import {
   answersFromForm,
   buildReport,
   buildSubmission,
+  pairReports,
   visibleContent,
   type AnswerRow,
   type Content,
   type DomainScoreRow,
+  type PairedReport,
   type PlainReport,
   type ScoringContent,
 } from "../assessments/build.ts";
@@ -45,6 +47,7 @@ interface AssignmentRow {
   subject_client_id: string;
   created_at: string;
   completed_at: string | null;
+  campaign_id: string | null;
   subject: { display_name: string };
 }
 
@@ -52,7 +55,7 @@ async function assignment(db: SupabaseClient, id: string): Promise<AssignmentRow
   if (!UUID.test(id)) throw new NotFoundError("No such assessment.");
   const result = await db
     .from("assignments")
-    .select("id, kind, question_set_id, subject_client_id, created_at, completed_at, subject:clients!assignments_subject_client_id_fkey(display_name)")
+    .select("id, kind, question_set_id, subject_client_id, created_at, completed_at, campaign_id, subject:clients!assignments_subject_client_id_fkey(display_name)")
     .eq("id", id)
     .maybeSingle();
   if (result.error) throw new Error(`Could not load the assessment: ${result.error.message}`);
@@ -254,20 +257,19 @@ export interface ReportView extends PlainReport {
   libraryVersion: string;
   /** False when this viewer may see only some of the four sections. */
   complete: boolean;
+  /**
+   * Post-program only: this report beside the client's pre-program one from
+   * the same cohort (narratives still chosen by the post score only).
+   */
+  paired?: PairedReport;
+  /** Post-program only: when the paired pre-program assessment was submitted. */
+  preCompletedAt?: string | null;
 }
 
 export type ReportResult = ReportView | { notSubmitted: true } | { nothingOpen: true; clientName: string };
 
-/**
- * The plain report for the team: an Admin sees all of it, a coach only the
- * sections opened to them. Rebuilt and checked against the raw answers every
- * time it is shown.
- */
-export async function getReport(id: string): Promise<ReportResult> {
-  await requireTeam();
-  const db = await userDatabase();
-  const a = await assignment(db, id);
-  if (!a.completed_at) return { notSubmitted: true };
+/** One submitted assessment's report, limited to what this viewer may see, or null if nothing is open. */
+async function checkedReport(db: SupabaseClient, a: AssignmentRow): Promise<{ report: PlainReport; complete: boolean } | null> {
   const [content, answers, scores] = await Promise.all([
     reportContent(db, a.question_set_id),
     db.from("answers").select("question_id, answer").eq("assignment_id", a.id),
@@ -278,14 +280,74 @@ export async function getReport(id: string): Promise<ReportResult> {
   ]);
   const scoreRows = check(scores, "load the scores") as DomainScoreRow[];
   const visible = visibleContent(content, scoreRows);
-  if (!visible) return { nothingOpen: true, clientName: a.subject.display_name };
+  if (!visible) return null;
   const report = buildReport(visible, check(answers, "load the answers") as AnswerRow[], scoreRows);
-  return {
-    ...report,
+  return { report, complete: visible.sections.length === content.sections.length };
+}
+
+/**
+ * The pre-program assessment a post-program one is compared with: the same
+ * client's assessment from the same cohort's pre-program campaign (which the
+ * database keeps on the same question set). Null when there is none, or it
+ * was never submitted.
+ */
+async function pairedPre(db: SupabaseClient, post: AssignmentRow): Promise<AssignmentRow | null> {
+  if (!post.campaign_id) return null;
+  const campaign = check(
+    await db.from("campaigns").select("cohort_id").eq("id", post.campaign_id).single(),
+    "load the post-program campaign",
+  ) as { cohort_id: string };
+  const preCampaign = await db
+    .from("campaigns")
+    .select("id")
+    .eq("cohort_id", campaign.cohort_id)
+    .eq("kind", "pre")
+    .maybeSingle();
+  if (preCampaign.error) throw new Error(`Could not load the pre-program campaign: ${preCampaign.error.message}`);
+  if (!preCampaign.data) return null;
+  const pre = await db
+    .from("assignments")
+    .select("id")
+    .eq("campaign_id", preCampaign.data.id)
+    .eq("subject_client_id", post.subject_client_id)
+    .eq("respondent_client_id", post.subject_client_id)
+    .eq("kind", "pre")
+    .not("completed_at", "is", null)
+    .maybeSingle();
+  if (pre.error) throw new Error(`Could not load the pre-program assessment: ${pre.error.message}`);
+  if (!pre.data) return null;
+  const row = await assignment(db, pre.data.id);
+  if (row.question_set_id !== post.question_set_id) {
+    throw new Error("The pre- and post-program assessments use different question sets.");
+  }
+  return row;
+}
+
+/**
+ * The report for the team: an Admin sees all of it, a coach only the
+ * sections opened to them. Rebuilt and checked against the raw answers every
+ * time it is shown. A post-program report also carries the client's
+ * pre-program scores beside its own.
+ */
+export async function getReport(id: string): Promise<ReportResult> {
+  await requireTeam();
+  const db = await userDatabase();
+  const a = await assignment(db, id);
+  if (!a.completed_at) return { notSubmitted: true };
+  const [own, preRow] = await Promise.all([checkedReport(db, a), a.kind === "post" ? pairedPre(db, a) : null]);
+  if (!own) return { nothingOpen: true, clientName: a.subject.display_name };
+  const view: ReportView = {
+    ...own.report,
     clientName: a.subject.display_name,
     kind: a.kind,
     completedAt: a.completed_at,
     libraryVersion: `${NARRATIVE_LIBRARY.name} v${NARRATIVE_LIBRARY.version}`,
-    complete: visible.sections.length === content.sections.length,
+    complete: own.complete,
   };
+  if (a.kind === "post") {
+    const pre = preRow ? await checkedReport(db, preRow) : null;
+    view.paired = pairReports(own.report, pre?.report ?? null);
+    view.preCompletedAt = pre ? preRow!.completed_at : null;
+  }
+  return view;
 }

@@ -23,6 +23,7 @@ import {
   buildReport,
   buildSubmission,
   describeRange,
+  pairReports,
   ReportCheckError,
   toEngineContent,
   visibleContent,
@@ -248,5 +249,82 @@ describe("reports limited to the sections a viewer may see", () => {
     const rows = rowsFor(content, ["outer-leadership"]);
     rows.scores.pop();
     assert.throws(() => visibleContent(content, rows.scores), ReportCheckError);
+  });
+});
+
+describe("the post-program report (pre and post together)", () => {
+  const content = contentRows();
+  const report = (answers: Answer[]) => {
+    const rows = storedRows(content, answers);
+    return buildReport(content, rows.answers, rows.scores);
+  };
+
+  test("every narrative matches the POST score range, never the pre one, across 300 random pairs", () => {
+    let differing = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const pre = report(randomAnswers(seed));
+      const post = report(randomAnswers(seed + 10_000));
+      const paired = pairReports(post, pre);
+      for (const s of paired.sections) {
+        for (const d of s.domains) {
+          assert.equal(d.narrative, narrativeFor(library, d.id, d.range));
+          assert.ok(d.pre);
+          if (d.pre.range !== d.range) {
+            differing++;
+            assert.notEqual(d.narrative, narrativeFor(library, d.id, d.pre.range));
+          }
+        }
+      }
+    }
+    assert.ok(differing > 100, "the sweep should include many domains whose range changed");
+  });
+
+  test("Neuroticism (high = watch): the narrative follows the post score after a change of range", () => {
+    // Evolve's own post-program example showed this domain's pre narrative by mistake.
+    const pre = mikeAnswers.map((a) => ({ ...a }));
+    const post = mikeAnswers.map((a) => ({ ...a }));
+    const nq = fileQuestions.filter((q) => q.domain === "neuroticism").map((q) => q.id);
+    assert.ok(nq.length > 0);
+    for (const a of pre) if (nq.includes(a.question)) a.answer = 5;
+    for (const a of post) if (nq.includes(a.question)) a.answer = 1;
+    const paired = pairReports(report(post), report(pre));
+    const n = paired.sections.flatMap((s) => s.domains).find((d) => d.id === "neuroticism")!;
+    assert.equal(n.pre?.range, 5);
+    assert.equal(n.range, 1);
+    assert.equal(n.narrative, narrativeFor(library, "neuroticism", 1));
+  });
+
+  test("pre scores and answers sit beside the post ones, domain by domain and question by question", () => {
+    const pre = report(randomAnswers(7));
+    const post = report(randomAnswers(8));
+    const paired = pairReports(post, pre);
+    assert.equal(paired.hasPre, true);
+    const preById = new Map(pre.sections.flatMap((s) => s.domains).map((d) => [d.id, d]));
+    for (const d of paired.sections.flatMap((s) => s.domains)) {
+      assert.equal(d.pre?.displayScore, preById.get(d.id)!.displayScore);
+      assert.equal(d.pre?.range, preById.get(d.id)!.range);
+    }
+    const preAnswer = new Map(pre.appendix.map((q) => [q.code, q.answer]));
+    for (const q of paired.appendix) assert.equal(q.preAnswer, preAnswer.get(q.code));
+  });
+
+  test("with no pre-program assessment, the post report stands alone", () => {
+    const paired = pairReports(report(randomAnswers(3)), null);
+    assert.equal(paired.hasPre, false);
+    assert.ok(paired.sections.every((s) => s.domains.every((d) => d.pre === null)));
+    assert.ok(paired.appendix.every((q) => q.preAnswer === null));
+  });
+
+  test("reports covering different domains are refused", () => {
+    const pre = report(randomAnswers(1));
+    const post = report(randomAnswers(2));
+    const fewer = { ...pre, sections: pre.sections.slice(1) };
+    assert.throws(() => pairReports(post, fewer), ReportCheckError);
+  });
+
+  test("reports scored with different formulas are refused", () => {
+    const pre = report(randomAnswers(1));
+    const post = report(randomAnswers(2));
+    assert.throws(() => pairReports(post, { ...pre, formulaVersion: "evolve-legacy" }), ReportCheckError);
   });
 });
