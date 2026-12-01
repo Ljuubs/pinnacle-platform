@@ -386,11 +386,10 @@ logins (switched off by Mike and checked, 30 Nov 2026).
    re-triggered the database update. If a migration ever goes missing again,
    check Branching, View Logs in Supabase first. Mike's Admin login is
    created and two-factor set up (done 30 Nov 2026).
-2. Step 4: merged. Check the PDF fix in its deploy preview, merge it, then
-   confirm the report shows on the live site. Sharon reviews the wording.
-3. Pull request #11 (appendix, How to Read, and every page matched to the
-   18 Nov 2026 report): Mike checks the preview, then merge after PR #10.
-4. Then step 5: campaigns and client hub, autosave and resume.
+2. Step 4 done. Mike approved the report matched to the 18 Nov 2026
+   original, and PR #10 (live-site PDF fix) and PR #11 (every page matched)
+   were merged on 1 Dec 2026. Sharon reviews the report wording (Open items).
+3. Next: step 5: campaigns and client hub, autosave and resume.
 
 ## Open items
 
