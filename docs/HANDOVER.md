@@ -295,6 +295,14 @@ Supabase project to another region (recreate project, rerun migrations).
   - Checked end to end against a local Supabase: client submits, Admin page
     and PDF (18 pages), coach PDF holds only Attachment, signed-out and
     client requests refused (15 of 15 checks). 77 unit tests pass.
+  - Merged to `main` 30 Nov 2026 (pull request #9). On the live site the
+    PDF then failed (500 error, so the report box showed a Firefox error):
+    the build had copied fontkit's Unicode data file into its own bundle,
+    and Netlify did not ship that copy. Fix: `next.config.ts` lists
+    `@react-pdf/renderer` and `fontkit` in `serverExternalPackages`, so they
+    load from `node_modules` with their own data files. The live site's
+    server errors can be read in Netlify under Logs, Functions,
+    `___netlify-server-handler` (Mike's built-in browser is signed in).
 
 ## Settings (environment variables)
 
@@ -323,8 +331,8 @@ logins (switched off by Mike and checked, 30 Nov 2026).
    re-triggered the database update. If a migration ever goes missing again,
    check Branching, View Logs in Supabase first. Mike's Admin login is
    created and two-factor set up (done 30 Nov 2026).
-2. Step 4 pull request: Mike reviews the report in the deploy preview, then
-   merges. Sharon reviews the report wording.
+2. Step 4: merged. Check the PDF fix in its deploy preview, merge it, then
+   confirm the report shows on the live site. Sharon reviews the wording.
 3. Then step 5: campaigns and client hub, autosave and resume.
 
 ## Open items
