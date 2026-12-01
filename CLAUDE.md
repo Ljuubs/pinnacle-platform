@@ -50,7 +50,10 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
 - Delivered reports are frozen copies; clients see a report only after a team
   member releases it.
 - A cohort's pre and post surveys use the same locked question-set version.
-- One survey, one sitting, with autosave and resume.
+  Starting a campaign locks its set (database rule); one pre and one post
+  campaign per cohort.
+- One survey, one sitting, with autosave and resume. Idle sign-out: 30
+  minutes for the team, 2 hours for clients (Mike, 1 Dec 2026).
 - Assignments store subject and respondent separately (ready for 360°).
 - Roles: Admin (Mike, Justin, Sharon) sees everything; Coach/therapist sees
   only assigned clients and only the report sections an Admin opens to them

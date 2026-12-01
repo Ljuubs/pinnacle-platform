@@ -31,9 +31,17 @@ async function Portal({ searchParams }: { searchParams: Promise<{ submitted?: st
                 reviewed it.
               </p>
             ) : (
-              <Link href={`/portal/survey/${a.id}`} className="underline underline-offset-4">
-                Begin
-              </Link>
+              <>
+                <p className="mb-3 text-pinnacle-gray-blue">
+                  {a.answered > 0
+                    ? `${a.answered} of ${a.total} statements answered. Your answers are saved as you go.`
+                    : `${a.total} statements. Your answers are saved as you go, so you can stop and return at any time.`}
+                  {a.dueOn && ` Please complete it by ${longDate(a.dueOn)}.`}
+                </p>
+                <Link href={`/portal/survey/${a.id}`} className="underline underline-offset-4">
+                  {a.answered > 0 ? "Continue" : "Begin"}
+                </Link>
+              </>
             )}
           </li>
         ))}

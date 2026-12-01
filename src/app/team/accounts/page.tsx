@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/server/session.ts";
 
 import { Frame, Loading } from "../../frame.tsx";
 import { addCoachClient, removeCoachClient, saveSections } from "../actions.ts";
+import { teamLinks } from "../nav.ts";
 import { NewLoginForm } from "./new-login-form.tsx";
 
 export const metadata = { title: "Logins and coach access · Pinnacle" };
@@ -121,7 +122,7 @@ async function Accounts() {
 async function AccountsFrame() {
   const session = await requireAdmin();
   return (
-    <Frame name={session.displayName ?? session.email} role={session.role} links={[{ href: "/team", label: "Clients" }]}>
+    <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
       <h1 className="mb-8 text-3xl font-light">Logins and coach access</h1>
       <Accounts />
     </Frame>
