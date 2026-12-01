@@ -4,6 +4,13 @@
 // reference. Every size, weight, colour and position below was measured from
 // that PDF, in points (A4 is 595.28 x 841.89). "top" always means the top of
 // the letters, as it was measured there. Chart maths comes from charts.ts.
+//
+// The post-program report replicates Pinnacle's Evolve post-program report
+// ("Pinnacle Report - Post Program - Final-1", supplied 1 Dec 2026) the same
+// way: the same pages, with the pre-program scores drawn in black beside the
+// violet post-program ones, a two-entry legend, a combined introduction and
+// How to Read page, its own summary, and a pre-program answer column in the
+// appendix. Its measurements are marked "post-program" below.
 
 import "server-only";
 
@@ -363,15 +370,112 @@ function ReportPage({
 
 type Marker = "dot" | "ring" | "bar" | "pill";
 
-/** The violet ring used as the Psychological Health and appendix marker. */
-const Ring = ({ cx, cy, outer, inner }: { cx: number; cy: number; outer: number; inner: number }) => (
-  <Circle cx={cx} cy={cy} r={(outer + inner) / 2} fill={C.white} stroke={C.violet} strokeWidth={outer - inner} />
+/** A ring marker (violet unless given): a band from `inner` to `outer`, white inside. */
+const Ring = ({ cx, cy, outer, inner, color = C.violet }: { cx: number; cy: number; outer: number; inner: number; color?: string }) => (
+  <Circle cx={cx} cy={cy} r={(outer + inner) / 2} fill={C.white} stroke={color} strokeWidth={outer - inner} />
 );
 
+/**
+ * Post-program legends: "pre-program" with its black marker, then
+ * "post-program" with its violet one. Each place draws them slightly
+ * differently; all measured from the post-program report. `top` is the top
+ * of the text's letters; `post` is where "post-program" starts.
+ */
+type PairLegendKind = "outerOpening" | "outer" | "inner" | "psychOpening" | "psych" | "appendix";
+const PRE_TEXT_X = 83.67;
+const PAIR_LEGEND: Record<PairLegendKind, { post: number; markers: (top: number) => React.ReactNode }> = {
+  outerOpening: {
+    post: 178.04,
+    markers: (t) => (
+      <>
+        <Ring cx={74.375} cy={t + 3.105} outer={4.645} inner={2.325} color={C.black} />
+        <Ring cx={165.025} cy={t + 3.105} outer={6.975} inner={3.255} />
+      </>
+    ),
+  },
+  outer: {
+    post: 176.18,
+    markers: (t) => (
+      <>
+        <Ring cx={74.375} cy={t + 3.105} outer={4.645} inner={2.325} color={C.black} />
+        <Circle cx={165.02} cy={t + 3.105} r={6.97} fill={C.violet} />
+      </>
+    ),
+  },
+  inner: {
+    post: 166.41,
+    markers: (t) => (
+      <>
+        <Rect x={69.73} y={t - 1.07} width={2.32} height={9.3} fill={C.black} />
+        <Rect x={158.05} y={t - 3.86} width={4.65} height={13.95} fill={C.violet} />
+      </>
+    ),
+  },
+  psychOpening: {
+    post: 171.06,
+    markers: (t) => (
+      <>
+        <Ring cx={74.375} cy={t + 1.72} outer={4.645} inner={3.255} color={C.black} />
+        <Ring cx={162.7} cy={t + 1.25} outer={4.65} inner={2.79} />
+      </>
+    ),
+  },
+  psych: {
+    post: 177.57,
+    markers: (t) => (
+      <>
+        <Ring cx={74.375} cy={t + 2.18} outer={4.645} inner={3.255} color={C.black} />
+        <Ring cx={166.415} cy={t + 2.18} outer={8.365} inner={4.645} />
+      </>
+    ),
+  },
+  appendix: {
+    post: 177.57,
+    markers: (t) => (
+      <>
+        <Ring cx={74.375} cy={t + 3.575} outer={4.645} inner={3.255} color={C.black} />
+        <Ring cx={166.415} cy={t + 2.18} outer={8.365} inner={4.645} />
+      </>
+    ),
+  },
+};
+
 /** The legend with the top of its text at page y `top` (fixed: on every page it is drawn on). */
-function Legend({ marker, top, color, x = LEFT, fixed = false, laterPagesOnly = false }: { marker: Marker; top: number; color: string; x?: number; fixed?: boolean; laterPagesOnly?: boolean }) {
+function Legend({
+  marker,
+  top,
+  color,
+  x = LEFT,
+  fixed = false,
+  laterPagesOnly = false,
+  pair,
+  label = "pre-program",
+}: {
+  marker: Marker;
+  top: number;
+  color: string;
+  x?: number;
+  fixed?: boolean;
+  laterPagesOnly?: boolean;
+  /** Post-program reports: draw the two-entry legend of this kind instead. */
+  pair?: PairLegendKind;
+  /** The one-entry legend's wording: "pre-program", or "post-program" for a post-program report with no pre-program scores. */
+  label?: string;
+}) {
   const textX = { dot: 92.97, ring: 92.97, bar: 79.02, pill: 376.06 }[marker];
-  const content = (
+  const content = pair ? (
+    <>
+      <Svg style={{ position: "absolute", left: 0, top: 0, width: W, height: 30 }} viewBox={`0 ${top - 10} ${W} 30`}>
+        {PAIR_LEGEND[pair].markers(top)}
+      </Svg>
+      <At left={PRE_TEXT_X} top={10} size={TEXT.size} spacing={0.052} color={color}>
+        pre-program
+      </At>
+      <At left={PAIR_LEGEND[pair].post} top={10} size={TEXT.size} spacing={0.052} color={color}>
+        post-program
+      </At>
+    </>
+  ) : (
     <>
       <Svg style={{ position: "absolute", left: 0, top: 0, width: W, height: 30 }} viewBox={`0 ${top - 10} ${W} 30`}>
         {marker === "dot" && <Circle cx={x + 6.97} cy={top + 3.09} r={6.97} fill={C.violet} />}
@@ -380,13 +484,55 @@ function Legend({ marker, top, color, x = LEFT, fixed = false, laterPagesOnly = 
         {marker === "pill" && <Rect x={x} y={top + 2.67} width={13.94} height={4.65} rx={2.325} ry={2.325} fill={C.violet} />}
       </Svg>
       <At left={textX} top={10} size={TEXT.size} spacing={0.052} color={color}>
-        pre-program
+        {label}
       </At>
     </>
   );
   // A small box around the legend, so it never pushes content onto another page.
   const box = { position: "absolute" as const, left: 0, top: top - 10, width: W, height: 30 };
-  if (laterPagesOnly) return <View fixed style={box} render={({ subPageNumber }) => (subPageNumber > 1 ? content : null)} />;
+  if (laterPagesOnly) {
+    // react-pdf draws nothing from an Svg returned by `render`, so the bar
+    // markers here are plain boxes (only the Inner Leadership legend repeats).
+    const block = (x: number, y: number, width: number, height: number, color: string) => (
+      <View style={{ position: "absolute", left: x, top: y - (top - 10), width, height, backgroundColor: color }} />
+    );
+    const bars = pair ? (
+      <>
+        {block(69.73, top - 1.07, 2.32, 9.3, C.black)}
+        {block(158.05, top - 3.86, 4.65, 13.95, C.violet)}
+      </>
+    ) : (
+      block(x, top - 3.84, 4.65, 13.95, C.violet)
+    );
+    const texts = pair ? (
+      <>
+        <At left={PRE_TEXT_X} top={10} size={TEXT.size} spacing={0.052} color={color}>
+          pre-program
+        </At>
+        <At left={PAIR_LEGEND[pair].post} top={10} size={TEXT.size} spacing={0.052} color={color}>
+          post-program
+        </At>
+      </>
+    ) : (
+      <At left={textX} top={10} size={TEXT.size} spacing={0.052} color={color}>
+        {label}
+      </At>
+    );
+    return (
+      <View
+        fixed
+        style={box}
+        render={({ subPageNumber }) =>
+          subPageNumber > 1 ? (
+            <>
+              {bars}
+              {texts}
+            </>
+          ) : null
+        }
+      />
+    );
+  }
   return (
     <View fixed={fixed} style={box}>
       {content}
@@ -412,9 +558,17 @@ const DIVIDERS = [183.61, 297.5, 411.39];
 /** Where a score sits along the track. */
 const scoreX = (score: number) => LEFT + (score / 100) * CONTENT;
 
+/**
+ * Post-program reports: the black pre-program marker and its label (Geist
+ * 6.51 pt, starting at the marker's left edge). Unlike the violet marker,
+ * the Psychological Health one is not shifted right.
+ */
+const PRE_BAR: Record<BarStyle, { label: number }> = { outer: { label: 20.6 }, inner: { label: 25.2 }, psych: { label: 22.88 } };
+
 /** A score bar, for a block whose name's letters start at the top of the parent box. */
-function Bar({ score, style }: { score: number; style: BarStyle }) {
+function Bar({ score, pre = null, style }: { score: number; pre?: number | null; style: BarStyle }) {
   const b = BAR[style];
+  const px = pre === null ? 0 : scoreX(pre);
   const y = b.track;
   const mid = y + b.height / 2;
   const x = scoreX(score) + b.shift;
@@ -426,6 +580,9 @@ function Bar({ score, style }: { score: number; style: BarStyle }) {
         {DIVIDERS.map((dx) => (
           <Rect key={dx} x={dx} y={y + b.dividerTop} width={0.93} height={b.dividerHeight} fill={b.divider} />
         ))}
+        {pre !== null && style === "outer" && <Ring cx={px} cy={mid} outer={4.645} inner={2.325} color={C.black} />}
+        {pre !== null && style === "inner" && <Rect x={px - 1.16} y={mid - 5.115} width={2.32} height={10.23} fill={C.black} />}
+        {pre !== null && style === "psych" && <Ring cx={px} cy={mid} outer={4.645} inner={3.255} color={C.black} />}
         {style === "outer" && <Circle cx={x} cy={mid} r={6.97} fill={C.violet} />}
         {style === "inner" && <Rect x={x - 2.325} y={mid - 6.975} width={4.65} height={13.95} fill={C.violet} />}
         {style === "psych" && <Ring cx={x} cy={mid} outer={9.295} inner={5.575} />}
@@ -436,6 +593,11 @@ function Bar({ score, style }: { score: number; style: BarStyle }) {
       <At left={CONTENT - 60} width={60} align="right" top={b.ends} size={6.51} color={C.white}>
         100%
       </At>
+      {pre !== null && (
+        <At left={px - 4.645 - LEFT} top={PRE_BAR[style].label} size={6.51} color={b.labelColor}>
+          {scoreLabel(pre)}
+        </At>
+      )}
       <Centred x={scoreX(score) + 0.7 - LEFT} width={50} top={b.label} size={7.44} bold color={b.labelColor}>
         {scoreLabel(score)}
       </Centred>
@@ -447,7 +609,7 @@ function Bar({ score, style }: { score: number; style: BarStyle }) {
  * A domain on the Outer Leadership or Psychological Health pages: name, bar,
  * narrative. `next` is the gap from the narrative's last line to the next name.
  */
-function DomainBlock({ d, style, color }: { d: DesignedDomain; style: "outer" | "psych"; color: string }) {
+function DomainBlock({ d, style, color, prefix }: { d: DesignedDomain; style: "outer" | "psych"; color: string; prefix: string }) {
   const text = style === "outer" ? 44.3 : 62.9;
   return (
     <View wrap={false} style={{ marginBottom: 34.2 - TEXT.narrative + NARRATIVE_OFFSET }}>
@@ -455,10 +617,10 @@ function DomainBlock({ d, style, color }: { d: DesignedDomain; style: "outer" | 
         <At left={0} top={0} size={12.09} family="Nohemi" color={color}>
           {d.name}
         </At>
-        <Bar score={d.displayScore} style={style} />
+        <Bar score={d.displayScore} pre={d.pre?.displayScore ?? null} style={style} />
       </View>
       <Body color={color} width={CONTENT} wrapAt={style === "psych" ? WRAP.narrativeMedium : WRAP.narrative} line={TEXT.narrative} medium={style === "psych"}>
-        {d.narrative}
+        {prefix + d.narrative}
       </Body>
     </View>
   );
@@ -468,14 +630,14 @@ function DomainBlock({ d, style, color }: { d: DesignedDomain; style: "outer" | 
 const POLE = WRAP.pole;
 
 /** An Inner Leadership trait: centred name, bar, its two ends, narrative. */
-function TraitBlock({ d }: { d: DesignedDomain }) {
+function TraitBlock({ d, prefix }: { d: DesignedDomain; prefix: string }) {
   return (
     <View wrap={false} style={{ marginBottom: 29.6 - TEXT.narrative + NARRATIVE_OFFSET }}>
       <View style={{ position: "relative", height: 56.4 - READ_OFFSET }}>
         <Centred x={297.73 - LEFT} width={CONTENT} top={0} size={12.09} family="Nohemi" color={C.white}>
           {d.name}
         </Centred>
-        <Bar score={d.displayScore} style="inner" />
+        <Bar score={d.displayScore} pre={d.pre?.displayScore ?? null} style="inner" />
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 30.6 - TEXT.line + READ_OFFSET - NARRATIVE_OFFSET }}>
         <Body color={C.white} width={POLE}>
@@ -486,7 +648,7 @@ function TraitBlock({ d }: { d: DesignedDomain }) {
         </Body>
       </View>
       <Body color={C.white} width={CONTENT} wrapAt={WRAP.narrative} line={TEXT.narrative}>
-        {d.narrative}
+        {prefix + d.narrative}
       </Body>
     </View>
   );
@@ -526,12 +688,22 @@ function OuterRadar({ section }: { section: DesignedSection }) {
     r.centre,
     r.radius,
   );
+  const pre = radar.every((a) => a.preScore !== null) ? radarGeometry(radar.map((a) => a.preScore!), r.centre, r.radius) : null;
   return (
     <>
       <Svg fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} viewBox={`0 0 ${W} ${H}`}>
         {r.spokes.map(([x1, y1, x2, y2], i) => (
           <Line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={C.white} strokeWidth={0.465} />
         ))}
+        {pre && (
+          <>
+            {/* Post-program reports: the pre-program shape in black, under the violet one. */}
+            <Polygon points={pre.polygon} fill="none" stroke={C.black} strokeWidth={3.25} strokeLinejoin="round" />
+            {pre.points.map((p, i) => (
+              <Circle key={i} cx={p.x} cy={p.y} r={5.73} fill={C.white} stroke={C.black} strokeWidth={2.46} />
+            ))}
+          </>
+        )}
         <Polygon points={g.polygon} fill="none" stroke={C.violet} strokeWidth={6.5} strokeLinejoin="round" />
         {g.points.map((p, i) => (
           <Circle key={i} cx={p.x} cy={p.y} r={6.74} fill={C.white} stroke={C.violet} strokeWidth={4.18} />
@@ -569,27 +741,42 @@ const PSYCH_RADAR = {
   ],
 };
 
-function PsychRadar({ section }: { section: DesignedSection }) {
+/** Post-program reports: the Psychological Health radar sits this much lower, below its legend. */
+const PSYCH_RADAR_PAIR_SHIFT = 12.55;
+
+function PsychRadar({ section, comparison }: { section: DesignedSection; comparison: boolean }) {
   const r = PSYCH_RADAR;
   const radar = section.radar!;
-  const points = radar.map((a, i) => {
+  const dy = comparison ? PSYCH_RADAR_PAIR_SHIFT : 0;
+  const centre = { x: r.centre.x, y: r.centre.y + dy };
+  const along = (score: number, i: number) => {
     const [ex, ey] = r.ends[i];
-    const t = a.score / 100;
-    return { x: r.centre.x + t * (ex - r.centre.x), y: r.centre.y + t * (ey - r.centre.y) };
-  });
+    const t = score / 100;
+    return { x: centre.x + t * (ex - r.centre.x), y: centre.y + t * (ey - r.centre.y) };
+  };
+  const points = radar.map((a, i) => along(a.score, i));
+  const pre = comparison && radar.every((a) => a.preScore !== null) ? radar.map((a, i) => along(a.preScore!, i)) : null;
   return (
     <>
       <Svg fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} viewBox={`0 0 ${W} ${H}`}>
         {r.ends.map(([x, y], i) => (
-          <Line key={i} x1={r.centre.x} y1={r.centre.y} x2={x} y2={y} stroke={C.spoke} strokeWidth={0.465} />
+          <Line key={i} x1={centre.x} y1={centre.y} x2={x} y2={y + dy} stroke={C.spoke} strokeWidth={0.465} />
         ))}
+        {pre && (
+          <>
+            <Polygon points={pre.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={C.black} strokeWidth={1.3} strokeLinejoin="round" />
+            {pre.map((p, i) => (
+              <Circle key={i} cx={p.x} cy={p.y} r={3.2} fill={C.white} stroke={C.black} strokeWidth={1.4} />
+            ))}
+          </>
+        )}
         <Polygon points={points.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={C.violet} strokeWidth={3.25} strokeLinejoin="round" />
         {points.map((p, i) => (
           <Circle key={i} cx={p.x} cy={p.y} r={4.13} fill={C.white} stroke={C.violet} strokeWidth={2.9} />
         ))}
       </Svg>
       {radar.map((a, i) => (
-        <At key={a.name} left={r.labels[i][0]} top={r.labels[i][1]} size={10.23} family="Nohemi" color={C.black}>
+        <At key={a.name} left={r.labels[i][0]} top={r.labels[i][1] + dy} size={10.23} family="Nohemi" color={C.black}>
           {a.name}
         </At>
       ))}
@@ -646,10 +833,32 @@ function BackCover({ footer }: { footer: string }) {
  * A black page of running text over a photograph, one full-width column:
  * the introduction, How to Read This Report and the summary.
  */
-function ReadingPage({ title, items, background }: { title: string; items: ColumnItem[]; background: string }) {
+function ReadingPage({
+  title,
+  items,
+  background,
+  then,
+}: {
+  title: string;
+  items: ColumnItem[];
+  background: string;
+  /** A second part on the same page under its own heading (the post-program report's How to Read This Report). */
+  then?: { heading: string; items: ColumnItem[] };
+}) {
   return (
     <ReportPage tone="black" title={title} sidebar={false} background={background} top={125.2 - READ_OFFSET}>
       <Flow items={items} color={C.white} />
+      {then && (
+        <>
+          {/* Measured: the heading's letters start 23.61 below the last line's, and the text 56.35 below the heading's. */}
+          <View style={{ position: "relative", marginTop: 23.61 - TEXT.line + READ_OFFSET, height: 56.35 - READ_OFFSET }}>
+            <At left={0} top={0} size={29.75} family="Nohemi" color={C.white}>
+              {then.heading}
+            </At>
+          </View>
+          <Flow items={then.items} color={C.white} />
+        </>
+      )}
     </ReportPage>
   );
 }
@@ -686,7 +895,17 @@ function Descriptions({ domains, color }: { domains: DesignedDomain[]; color: st
 /** The space between the end of a text block and a heading whose letters start `gap` below its last line. */
 const headingGap = (gap: number) => gap - TEXT.line + READ_OFFSET;
 
-function OuterPages({ s }: { s: DesignedSection }) {
+/** What every section's pages need to know about the report as a whole. */
+interface Look {
+  /** Post-program with pre-program scores: draw both, with two-entry legends. */
+  comparison: boolean;
+  /** Put before each score narrative ("Post-program score: "). */
+  prefix: string;
+  /** The one-entry legends' wording, when there is no comparison. */
+  label: string;
+}
+
+function OuterPages({ s, look }: { s: DesignedSection; look: Look }) {
   return (
     <>
       <ReportPage tone="gray" strip={C.light} title={s.name} top={116.8 - READ_OFFSET}>
@@ -694,19 +913,21 @@ function OuterPages({ s }: { s: DesignedSection }) {
         <View style={{ marginTop: headingGap(19.1) }}>
           <Descriptions domains={s.descriptions} color={C.white} />
         </View>
+        {look.comparison && <Legend marker="dot" pair="outerOpening" top={352.03} color={C.white} />}
         <OuterRadar section={s} />
       </ReportPage>
       <ReportPage tone="gray" strip={C.light} title={s.name} top={151.5}>
-        <Legend marker="dot" top={117.3} color={C.white} fixed />
+        <Legend label={look.label} marker="dot" pair={look.comparison ? "outer" : undefined} top={117.3} color={C.white} fixed />
         {s.domains.map((d) => (
-          <DomainBlock key={d.id} d={d} style="outer" color={C.white} />
+          <DomainBlock key={d.id} d={d} style="outer" color={C.white} prefix={look.prefix} />
         ))}
       </ReportPage>
     </>
   );
 }
 
-function InnerPages({ s }: { s: DesignedSection }) {
+function InnerPages({ s, look }: { s: DesignedSection; look: Look }) {
+  const pair = look.comparison ? ("inner" as const) : undefined;
   // Pages after the first start with the legend at 117.3 and the first trait
   // at 156.1. The first page starts with the introduction at 116.8, the
   // legend at 207.9 and the first trait at 246.8.
@@ -715,16 +936,16 @@ function InnerPages({ s }: { s: DesignedSection }) {
   const [first, second] = s.intro;
   return (
     <ReportPage tone="gray" strip={C.black} title={s.name} top={top}>
-      <Legend marker="bar" top={117.3} color={C.white} laterPagesOnly />
+      <Legend label={look.label} marker="bar" pair={pair} top={117.3} color={C.white} laterPagesOnly />
       <View style={{ marginTop: introTop - top, height: 246.8 - introTop }}>
         <Columns
           left={<Flow items={itemsFrom(null, [first])} color={C.white} width={COLUMN} wrapAt={WRAP.columnLeft} />}
           right={<Flow items={itemsFrom(null, second ? [second] : [])} color={C.white} width={COLUMN} wrapAt={WRAP.columnRight} />}
         />
       </View>
-      <Legend marker="bar" top={207.9} color={C.white} />
+      <Legend label={look.label} marker="bar" pair={pair} top={207.9} color={C.white} />
       {s.domains.map((d) => (
-        <TraitBlock key={d.id} d={d} />
+        <TraitBlock key={d.id} d={d} prefix={look.prefix} />
       ))}
     </ReportPage>
   );
@@ -733,19 +954,51 @@ function InnerPages({ s }: { s: DesignedSection }) {
 /** The width of the Attachment introduction, beside the ring. */
 const ATTACHMENT_INTRO = 220.8;
 
-function AttachmentPage({ s }: { s: DesignedSection }) {
+/**
+ * Post-program reports: the pre-program score as a black arc inside the
+ * violet one, its figure (Geist Medium 18.59 pt) below the post-program
+ * figure, which moves up, and a two-entry legend.
+ */
+const RING_PAIR = { centre: { x: 436.49, y: 213.825 }, radius: 74.375, width: 4.648, postTop: 196.0, preTop: 252.78 };
+
+function AttachmentPage({ s, look }: { s: DesignedSection; look: Look }) {
   const d = s.domains[0];
   const centre = { x: 436.49, y: 214.755 };
+  const pre = look.comparison ? (d.pre?.displayScore ?? null) : null;
   return (
     <ReportPage tone="gray" sidebar title={s.name} background={PHOTO.attachment} top={125.2 - READ_OFFSET}>
       <Svg fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} viewBox={`0 0 ${W} ${H}`}>
         <Circle cx={centre.x} cy={centre.y} r={83.67} fill="none" stroke={C.ringTrack} strokeWidth={5.578} />
         {d.displayScore > 0 && <Path d={ringArc(d.displayScore, centre, 83.67)} fill="none" stroke={C.violet} strokeWidth={5.578} />}
+        {pre !== null && pre > 0 && (
+          <Path d={ringArc(pre, RING_PAIR.centre, RING_PAIR.radius)} fill="none" stroke={C.black} strokeWidth={RING_PAIR.width} />
+        )}
       </Svg>
-      <Centred x={434.63} width={160} top={206.7} size={32.54} color={C.violet}>
+      <Centred x={434.63} width={160} top={pre === null ? 206.7 : RING_PAIR.postTop} size={32.54} color={C.violet}>
         {scoreLabel(d.displayScore)}
       </Centred>
-      <Legend marker="pill" x={357.47} top={334.8} color={C.white} />
+      {pre !== null && (
+        <Centred x={434.63} width={160} top={RING_PAIR.preTop} size={18.59} medium color={C.black}>
+          {scoreLabel(pre)}
+        </Centred>
+      )}
+      {look.comparison ? (
+        // A small box, like the other legends, so it never pushes content onto another page.
+        <View style={{ position: "absolute", left: 0, top: 325, width: W, height: 40 }}>
+          <Svg style={{ position: "absolute", left: 0, top: 0, width: W, height: 40 }} viewBox={`0 325 ${W} 40`}>
+            <Rect x={357.47} y={338.4} width={13.94} height={2.79} rx={1.395} ry={1.395} fill={C.black} />
+            <Rect x={357.47} y={350.02} width={13.94} height={4.65} rx={2.325} ry={2.325} fill={C.violet} />
+          </Svg>
+          <At left={376.06} top={334.83 - 325} size={TEXT.size} spacing={0.052} color={C.white}>
+            pre-program
+          </At>
+          <At left={376.06} top={347.38 - 325} size={TEXT.size} spacing={0.052} color={C.white}>
+            post-program
+          </At>
+        </View>
+      ) : (
+        <Legend label={look.label} marker="pill" x={357.47} top={334.8} color={C.white} />
+      )}
       <View style={{ width: ATTACHMENT_INTRO }}>
         <Flow items={itemsFrom(null, s.intro)} color={C.white} width={ATTACHMENT_INTRO} wrapAt={WRAP.columnLeft} />
       </View>
@@ -761,7 +1014,7 @@ function AttachmentPage({ s }: { s: DesignedSection }) {
   );
 }
 
-function PsychPages({ s }: { s: DesignedSection }) {
+function PsychPages({ s, look }: { s: DesignedSection; look: Look }) {
   return (
     <>
       <ReportPage tone="white" strip={C.violet} title={s.name} top={116.8 - READ_OFFSET}>
@@ -769,22 +1022,23 @@ function PsychPages({ s }: { s: DesignedSection }) {
         <View style={{ marginTop: headingGap(19.1) }}>
           <Descriptions domains={s.descriptions} color={C.black} />
         </View>
-        <PsychRadar section={s} />
+        {look.comparison && <Legend marker="ring" pair="psychOpening" top={442.67} color={C.black} />}
+        <PsychRadar section={s} comparison={look.comparison} />
       </ReportPage>
       <ReportPage tone="white" title={s.name} background={PHOTO.psychologicalHealth} top={159.9}>
-        <Legend marker="ring" top={125.6} color={C.black} fixed />
+        <Legend label={look.label} marker="ring" pair={look.comparison ? "psych" : undefined} top={125.6} color={C.black} fixed />
         {s.domains.map((d) => (
-          <DomainBlock key={d.id} d={d} style="psych" color={C.black} />
+          <DomainBlock key={d.id} d={d} style="psych" color={C.black} prefix={look.prefix} />
         ))}
       </ReportPage>
     </>
   );
 }
 
-function SectionPages({ s }: { s: DesignedSection }) {
-  if (s.style === "ring") return <AttachmentPage s={s} />;
-  if (s.style === "two-ended-bars") return <InnerPages s={s} />;
-  return s.id === "psychological-health" ? <PsychPages s={s} /> : <OuterPages s={s} />;
+function SectionPages({ s, look }: { s: DesignedSection; look: Look }) {
+  if (s.style === "ring") return <AttachmentPage s={s} look={look} />;
+  if (s.style === "two-ended-bars") return <InnerPages s={s} look={look} />;
+  return s.id === "psychological-health" ? <PsychPages s={s} look={look} /> : <OuterPages s={s} look={look} />;
 }
 
 // ---- Appendix --------------------------------------------------------------------
@@ -798,12 +1052,10 @@ function SectionPages({ s }: { s: DesignedSection }) {
 const APPENDIX_TEXT = 2.65;
 /** Letter spacing of the legend and answer scale (measured from the original's line widths). */
 const APPENDIX_SPACING = 0.052;
-/** The legend's wording for a pre-program report. */
-const APPENDIX_LEGEND = "pre-program";
 
 const tableMetrics = fontMetrics(GEIST_MEDIUM, GEIST_MEDIUM, APPENDIX.size, { kerning: false });
 
-function AppendixTable({ table }: { table: PlacedTable }) {
+function AppendixTable({ table, comparison }: { table: PlacedTable; comparison: boolean }) {
   const a = APPENDIX;
   const shapes: React.ReactNode[] = [];
   const texts: React.ReactNode[] = [];
@@ -814,6 +1066,7 @@ function AppendixTable({ table }: { table: PlacedTable }) {
     if (!first) shapes.push(<Rect key={`b${i}`} x={a.left} y={y} width={a.right - a.left} height={a.border} fill={a.rule} />);
     shapes.push(<Rect key={`c${i}`} x={a.col1} y={y} width={0.46} height={h} fill={a.rule} />);
     shapes.push(<Rect key={`d${i}`} x={a.col2} y={y} width={a.border} height={h} fill={a.rule} />);
+    if (comparison) shapes.push(<Rect key={`p${i}`} x={a.colPre} y={y} width={a.border} height={h} fill={a.rule} />);
     const textTop = y + (first ? 0 : a.border) + table.pad + APPENDIX_TEXT;
     row.question.forEach((line, j) =>
       texts.push(
@@ -835,12 +1088,20 @@ function AppendixTable({ table }: { table: PlacedTable }) {
         {String(row.answer)}
       </Centred>,
     );
+    if (comparison && row.preAnswer != null) {
+      texts.push(
+        <Centred unkerned key={`pa${i}`} x={a.preAnswerX} width={30} top={textTop + ((lines - 1) * a.line) / 2} size={a.size} medium color={C.black}>
+          {String(row.preAnswer)}
+        </Centred>,
+      );
+    }
     y += h;
   });
   return (
     <>
       <Svg fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} viewBox={`0 0 ${W} ${H}`}>
         <Rect x={a.left} y={table.top + 19.52} width={a.right - a.left} height={0.93} fill={C.violet} />
+        {comparison && <Ring cx={489.945} cy={table.top + 12.075} outer={4.645} inner={3.255} color={C.black} />}
         <Ring cx={513.655} cy={table.top + 12.085} outer={5.115} inner={3.255} />
         {shapes}
       </Svg>
@@ -852,7 +1113,7 @@ function AppendixTable({ table }: { table: PlacedTable }) {
   );
 }
 
-function AppendixPage({ tables }: { tables: PlacedTable[] }) {
+function AppendixPage({ tables, comparison, label }: { tables: PlacedTable[]; comparison: boolean; label: string }) {
   return (
     <Page size="A4" style={{ backgroundColor: C.white }}>
       <Strip color={C.violet} />
@@ -860,12 +1121,18 @@ function AppendixPage({ tables }: { tables: PlacedTable[] }) {
       <At unkerned left={APPENDIX.left} top={68.8} size={29.75} family="Nohemi" color={C.black}>
         Appendix
       </At>
-      <Svg fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} viewBox={`0 0 ${W} ${H}`}>
-        <Ring cx={78.095} cy={127.83} outer={8.365} inner={4.645} />
-      </Svg>
-      <At unkerned spacing={APPENDIX_SPACING} left={92.97} top={125.7} size={TEXT.size} color={C.black}>
-        {APPENDIX_LEGEND}
-      </At>
+      {comparison ? (
+        <Legend marker="ring" pair="appendix" top={125.65} color={C.black} />
+      ) : (
+        <>
+          <Svg fixed style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} viewBox={`0 0 ${W} ${H}`}>
+            <Ring cx={78.095} cy={127.83} outer={8.365} inner={4.645} />
+          </Svg>
+          <At unkerned spacing={APPENDIX_SPACING} left={92.97} top={125.7} size={TEXT.size} color={C.black}>
+            {label}
+          </At>
+        </>
+      )}
       {[
         ["1 - Strongly Disagree, 2 - Disagree,", 125.7, 523.13],
         ["3 - Neither Agree or Disagree,", 138.2, APPENDIX.right],
@@ -876,7 +1143,7 @@ function AppendixPage({ tables }: { tables: PlacedTable[] }) {
         </At>
       ))}
       {tables.map((t) => (
-        <AppendixTable key={`${t.section}${t.top}`} table={t} />
+        <AppendixTable key={`${t.section}${t.top}`} table={t} comparison={comparison} />
       ))}
       <PageNumber color={C.black} />
     </Page>
@@ -887,17 +1154,30 @@ function ReportDocument({ report }: { report: DesignedReport }) {
   const year = new Date(report.date).getUTCFullYear();
   const footer = `${report.confidentiality} Copyright ${year} Pinnacle.`;
   const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(report.date));
+  const look: Look = { comparison: report.comparison, prefix: report.narrativePrefix, label: `${report.kind}-program` };
   return (
     <Document title={`${report.title}: ${report.clientName}`} author="Pinnacle" creator="Pinnacle" producer="Pinnacle">
       <Cover report={report} footer={footer} date={date} />
-      <ReadingPage title={report.introduction.heading} items={itemsFrom(null, report.introduction.paragraphs)} background={PHOTO.dandelion} />
-      <ReadingPage title={report.howToRead.heading} items={itemsFrom(null, report.howToRead.paragraphs)} background={PHOTO.dandelion} />
+      {report.kind === "post" ? (
+        // The post-program report puts How to Read This Report on the introduction's page.
+        <ReadingPage
+          title={report.introduction.heading}
+          items={itemsFrom(null, report.introduction.paragraphs)}
+          background={PHOTO.dandelion}
+          then={{ heading: report.howToRead.heading, items: itemsFrom(null, report.howToRead.paragraphs) }}
+        />
+      ) : (
+        <>
+          <ReadingPage title={report.introduction.heading} items={itemsFrom(null, report.introduction.paragraphs)} background={PHOTO.dandelion} />
+          <ReadingPage title={report.howToRead.heading} items={itemsFrom(null, report.howToRead.paragraphs)} background={PHOTO.dandelion} />
+        </>
+      )}
       {report.sections.map((s) => (
-        <SectionPages key={s.id} s={s} />
+        <SectionPages key={s.id} s={s} look={look} />
       ))}
       <ReadingPage title={report.summary.heading} items={itemsFrom(null, report.summary.paragraphs)} background={PHOTO.summary} />
-      {layoutAppendix(report.appendix, tableMetrics).map((tables, i) => (
-        <AppendixPage key={i} tables={tables} />
+      {layoutAppendix(report.appendix, tableMetrics, report.comparison).map((tables, i) => (
+        <AppendixPage key={i} tables={tables} comparison={report.comparison} label={look.label} />
       ))}
       <BackCover footer={footer} />
     </Document>

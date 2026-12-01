@@ -14,9 +14,13 @@ export const APPENDIX = {
   /** Where the domain and answer columns start (their dividing lines). */
   col1: 390.47,
   col2: 502.03,
+  /** Post-program reports: where the pre-program answer column starts (the domain column ends there). */
+  colPre: 478.79,
   questionX: 71.12,
   domainX: 392.33,
   answerX: 514.17,
+  /** Post-program reports: the centre of the pre-program answers. */
+  preAnswerX: 490.41,
   /** Space above and below a row's text: normal, and close together. */
   pad: 2.32,
   tightPad: 1.39,
@@ -33,13 +37,15 @@ export const APPENDIX = {
  * current questions exactly where Mike's report does; this is the middle.
  */
 const APPENDIX_QUESTION_WIDTH = 319.8;
-const APPENDIX_DOMAIN_WIDTH = APPENDIX.col2 - APPENDIX.domainX - 1.4;
+const domainWidth = (comparison: boolean) => (comparison ? APPENDIX.colPre : APPENDIX.col2) - APPENDIX.domainX - 1.4;
 
 
 export interface AppendixRow {
   question: string[];
   domain: string[];
   answer: number;
+  /** Post-program reports: the same question's pre-program answer. */
+  preAnswer?: number | null;
 }
 export interface PlacedTable {
   section: string;
@@ -60,7 +66,11 @@ export const tableHeight = (rows: AppendixRow[], pad: number) =>
  * (as the original's first appendix page is); only one too long even then is
  * split, carrying on under the same heading on the next page.
  */
-export function layoutAppendix(items: PlainReport["appendix"], metrics: TextMetrics): PlacedTable[][] {
+export function layoutAppendix(
+  items: (PlainReport["appendix"][number] & { preAnswer?: number | null })[],
+  metrics: TextMetrics,
+  comparison = false,
+): PlacedTable[][] {
   const sections: { name: string; rows: AppendixRow[] }[] = [];
   for (const item of items) {
     let s = sections[sections.length - 1];
@@ -68,8 +78,9 @@ export function layoutAppendix(items: PlainReport["appendix"], metrics: TextMetr
     s.rows.push({
       question: wrap(item.text, APPENDIX_QUESTION_WIDTH, metrics),
       // A section with a single domain of the same name (Attachment) leaves the column empty, as the original does.
-      domain: item.domain === item.section ? [] : wrap(item.domain, APPENDIX_DOMAIN_WIDTH, metrics),
+      domain: item.domain === item.section ? [] : wrap(item.domain, domainWidth(comparison), metrics),
       answer: item.answer,
+      ...(comparison ? { preAnswer: item.preAnswer ?? null } : {}),
     });
   }
 

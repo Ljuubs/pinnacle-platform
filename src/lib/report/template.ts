@@ -3,6 +3,7 @@
 // changes never need code changes. The score-matched narratives come from
 // the narrative library, not from here.
 
+import postTemplateFile from "../../../content/report-template-post-v1.json" with { type: "json" };
 import preTemplateFile from "../../../content/report-template-pre-v1.json" with { type: "json" };
 
 /** A paragraph, or a bulleted list. */
@@ -44,9 +45,15 @@ export interface ReportTemplate {
   sections: Record<string, SectionText>;
   domains: Record<string, DomainText>;
   summary: TextPart;
+  /** Put before each score narrative (the post-program report's "Post-program score: "). */
+  narrativePrefix?: string;
 }
 
 export const PRE_PROGRAM_TEMPLATE = preTemplateFile as ReportTemplate;
+export const POST_PROGRAM_TEMPLATE = postTemplateFile as ReportTemplate;
+
+/** The template for a report of this kind. */
+export const templateFor = (kind: "pre" | "post"): ReportTemplate => (kind === "pre" ? PRE_PROGRAM_TEMPLATE : POST_PROGRAM_TEMPLATE);
 
 /** How a section's results are drawn. Fixed by the v5.5 report design. */
 export type SectionStyle = "radar-and-bars" | "two-ended-bars" | "ring";

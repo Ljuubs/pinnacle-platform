@@ -10,7 +10,7 @@ import "server-only";
 
 import { designReport } from "../report/designed.ts";
 import { renderReportPdf } from "../report/pdf.tsx";
-import { PRE_PROGRAM_TEMPLATE } from "../report/template.ts";
+import { templateFor } from "../report/template.ts";
 import { getReport, NotFoundError } from "./assessments.ts";
 import { deliverPendingEmails } from "./email.ts";
 import { requireAdmin, requireClient, requireTeam } from "./session.ts";
@@ -63,8 +63,7 @@ export async function releaseReport(assignmentId: string): Promise<void> {
   const report = await getReport(assignmentId);
   if ("notSubmitted" in report) throw new ReleaseError("This assessment has not been submitted yet.");
   if ("nothingOpen" in report || !report.complete) throw new ReleaseError("Only a complete report can be released.");
-  if (report.kind !== "pre") throw new ReleaseError("The post-program report is not built yet (build step 7).");
-  const designed = designReport(report, PRE_PROGRAM_TEMPLATE);
+  const designed = designReport(report, templateFor(report.kind));
   const pdf = await renderReportPdf(designed);
   const db = await userDatabase();
   const released = await db.rpc("release_report", {

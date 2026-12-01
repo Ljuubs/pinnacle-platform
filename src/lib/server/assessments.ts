@@ -293,10 +293,12 @@ async function checkedReport(db: SupabaseClient, a: AssignmentRow): Promise<{ re
  */
 async function pairedPre(db: SupabaseClient, post: AssignmentRow): Promise<AssignmentRow | null> {
   if (!post.campaign_id) return null;
-  const campaign = check(
-    await db.from("campaigns").select("cohort_id").eq("id", post.campaign_id).single(),
-    "load the post-program campaign",
-  ) as { cohort_id: string };
+  // A coach sees a cohort's campaigns only while one of their clients is in it;
+  // if not, the report shows the post-program scores alone.
+  const postCampaign = await db.from("campaigns").select("cohort_id").eq("id", post.campaign_id).maybeSingle();
+  if (postCampaign.error) throw new Error(`Could not load the post-program campaign: ${postCampaign.error.message}`);
+  if (!postCampaign.data) return null;
+  const campaign = postCampaign.data as { cohort_id: string };
   const preCampaign = await db
     .from("campaigns")
     .select("id")

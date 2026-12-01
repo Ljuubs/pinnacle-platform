@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { designReport } from "@/lib/report/designed.ts";
-import { PRE_PROGRAM_TEMPLATE } from "@/lib/report/template.ts";
+import { templateFor } from "@/lib/report/template.ts";
 import { getReport, NotFoundError } from "@/lib/server/assessments.ts";
 import { releasesOf } from "@/lib/server/releases.ts";
 import { requireTeam } from "@/lib/server/session.ts";
@@ -81,15 +81,13 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
       </>
     );
   }
-  if (report.kind !== "pre") {
-    return <p className="text-pinnacle-gray-blue">The post-program report design is not built yet (build step 7).</p>;
-  }
-  const designed = designReport(report, PRE_PROGRAM_TEMPLATE);
+  const designed = designReport(report, templateFor(report.kind));
+  const label = `${report.kind}-program report`;
   return (
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-pinnacle-gray-blue">
-          {report.clientName} · pre-program report
+          {report.clientName} · {label}
         </p>
         <a
           href={`/team/report/${id}/pdf`}
@@ -99,6 +97,12 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
         </a>
       </div>
       <ReleasePanel id={id} clientName={report.clientName} isAdmin={isAdmin} />
+      {report.kind === "post" && !designed.comparison && (
+        <p className="mb-6 border-l-2 border-pinnacle-violet pl-3 text-sm text-pinnacle-gray-blue">
+          {report.clientName} has no submitted pre-program assessment from this cohort, so this report shows the
+          post-program scores only.
+        </p>
+      )}
       {!report.complete && (
         <p className="mb-6 border-l-2 border-pinnacle-violet pl-3 text-sm text-pinnacle-gray-blue">
           Showing only the sections an Admin has opened to you for this client.
@@ -107,7 +111,7 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
       {/* The page shows the same PDF that downloads, so screen and file always match. */}
       <iframe
         src={`/team/report/${id}/pdf?inline=1#view=FitH`}
-        title={`${report.clientName} · pre-program report`}
+        title={`${report.clientName} · ${label}`}
         className="h-[85vh] w-full border border-pinnacle-gray-blue/40 bg-pinnacle-gray-blue"
       />
       <footer className="mt-4 text-xs text-pinnacle-gray-blue">

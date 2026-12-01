@@ -12,14 +12,14 @@ import questionFile from "../../../content/questions-current.json" with { type: 
 import narrativeFile from "../../../content/narratives-v17.json" with { type: "json" };
 import mikeFixture from "../../../content/fixtures/mike-evolve-pre-2026-11-18.json" with { type: "json" };
 
-import { buildReport, buildSubmission, visibleContent, type Content } from "../assessments/build.ts";
+import { buildReport, buildSubmission, pairReports, visibleContent, type Content } from "../assessments/build.ts";
 import { slug } from "../content/migration.ts";
 import { narrativeFor, rangeForFraction, type Answer, type Domain, type NarrativeLibrary, type Question } from "../scoring/index.ts";
 import { APPENDIX, layoutAppendix, rowHeight, tableHeight } from "./appendix.ts";
 import { wrap } from "./wrap.ts";
 import { barPosition, radarGeometry, ringArc, scoreLabel } from "./charts.ts";
 import { designReport, type ReportInput } from "./designed.ts";
-import { checkTemplate, PRE_PROGRAM_TEMPLATE, TemplateError, type ReportTemplate } from "./template.ts";
+import { checkTemplate, POST_PROGRAM_TEMPLATE, PRE_PROGRAM_TEMPLATE, TemplateError, templateFor, type ReportTemplate } from "./template.ts";
 
 const fileQuestions = questionFile.questions as Question[];
 const fileDomains = narrativeFile.domains as Domain[];
@@ -244,8 +244,84 @@ describe("designed report", () => {
     assert.equal(r.complete, false);
   });
 
-  test("post-program reports are refused until their template is built", () => {
-    assert.throws(() => designReport({ ...reportFor(randomAnswers(1)), kind: "post" }, PRE_PROGRAM_TEMPLATE));
+  test("each report kind needs its own template, and a post-program report needs its pairing", () => {
+    const post = reportFor(randomAnswers(1));
+    assert.throws(() => designReport({ ...post, kind: "post", paired: pairReports(post, null) }, PRE_PROGRAM_TEMPLATE));
+    assert.throws(() => designReport(post, POST_PROGRAM_TEMPLATE));
+    assert.throws(() => designReport({ ...post, kind: "post" }, POST_PROGRAM_TEMPLATE));
+    assert.equal(templateFor("pre"), PRE_PROGRAM_TEMPLATE);
+    assert.equal(templateFor("post"), POST_PROGRAM_TEMPLATE);
+  });
+});
+
+/** A post-program report from two answer sets, designed with the post-program template. */
+function postReport(preAnswers: Answer[] | null, postAnswers: Answer[]) {
+  const post = reportFor(postAnswers);
+  const pre = preAnswers ? reportFor(preAnswers) : null;
+  return designReport({ ...post, kind: "post", paired: pairReports(post, pre) }, POST_PROGRAM_TEMPLATE);
+}
+
+describe("post-program template", () => {
+  test("covers every section and domain, like the pre-program one", () => {
+    checkTemplate(POST_PROGRAM_TEMPLATE, allDomains);
+  });
+
+  test("follows the house terms: no 'retreat', 'ceremony', 'assisted' or 'percentile'", () => {
+    const text = JSON.stringify(POST_PROGRAM_TEMPLATE, (key, value) => (key === "sources" ? undefined : value)).toLowerCase();
+    for (const banned of ["retreat", "ceremon", "assisted", "percentile", "breakthrough thinking", "ego mastery", "organization"]) {
+      assert.ok(!text.includes(banned), `template contains "${banned}"`);
+    }
+  });
+
+  test("keeps the pre-program report's section texts, so the two read alike", () => {
+    assert.deepEqual(POST_PROGRAM_TEMPLATE.sections, PRE_PROGRAM_TEMPLATE.sections);
+    assert.deepEqual(POST_PROGRAM_TEMPLATE.domains, PRE_PROGRAM_TEMPLATE.domains);
+    assert.equal(POST_PROGRAM_TEMPLATE.narrativePrefix, "Post-program score: ");
+  });
+});
+
+describe("post-program report", () => {
+  test("every narrative matches the post-program score range, never the pre-program one (200 answer pairs)", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const r = postReport(randomAnswers(seed * 7 + 3), randomAnswers(seed));
+      assert.equal(r.kind, "post");
+      assert.equal(r.comparison, true);
+      assert.equal(r.narrativePrefix, "Post-program score: ");
+      for (const section of r.sections) {
+        for (const d of section.domains) {
+          assert.equal(d.narrative, library[d.id][d.range - 1], `${d.id}: narrative is not the post-program one`);
+          assert.ok(d.pre, `${d.id}: pre-program score missing`);
+        }
+      }
+    }
+  });
+
+  test("shows both scores side by side: on the bars, the radars and the appendix", () => {
+    const low = fileQuestions.map((q) => ({ question: q.id, answer: 1 }));
+    const high = fileQuestions.map((q) => ({ question: q.id, answer: 5 }));
+    const r = postReport(low, high);
+    for (const section of r.sections) {
+      for (const d of section.domains) {
+        assert.equal(d.displayScore, 100);
+        assert.deepEqual(d.pre, { displayScore: 0, range: 1 });
+      }
+      for (const point of section.radar ?? []) {
+        assert.equal(point.score, 100);
+        assert.equal(point.preScore, 0);
+      }
+    }
+    assert.equal(r.appendix.length, fileQuestions.length);
+    for (const item of r.appendix) {
+      assert.equal(item.answer, 5);
+      assert.equal(item.preAnswer, 1);
+    }
+  });
+
+  test("with no pre-program assessment it shows the post-program scores alone", () => {
+    const r = postReport(null, randomAnswers(5));
+    assert.equal(r.comparison, false);
+    for (const section of r.sections) for (const d of section.domains) assert.equal(d.pre ?? null, null);
+    for (const item of r.appendix) assert.equal(item.preAnswer ?? null, null);
   });
 });
 
@@ -284,6 +360,23 @@ describe("appendix layout", () => {
       assert.deepEqual(pages.flat().flatMap((t) => t.rows.map((r) => r.answer)), items.map((i) => i.answer));
       for (const t of pages.flat()) assert.ok(t.top + tableHeight(t.rows, t.pad) <= APPENDIX.bottom);
     }
+  });
+
+  test("post-program: the pre-program answer column narrows the domain column, as in the post-program example", () => {
+    const items = mikeAppendix().map((item, i) => ({ ...item, preAnswer: 1 + (i % 5) }));
+    const pages = layoutAppendix(items, metrics, true);
+    // The same three pages, with each pre-program answer beside its post-program one.
+    assert.deepEqual(
+      pages.map((p) => p.map((t) => t.section)),
+      [["Outer Leadership"], ["Inner Leadership", "Attachment"], ["Psychological Health"]],
+    );
+    const rows = pages.flat().flatMap((t) => t.rows);
+    assert.deepEqual(rows.map((r) => r.preAnswer), items.map((i) => i.preAnswer));
+    // "Bold Entrepreneurialism" no longer fits on one line there; it does without the column.
+    const bold = (all: typeof rows) => all.find((r) => r.domain.join(" ") === "Bold Entrepreneurialism")!;
+    assert.equal(bold(rows).domain.length, 2);
+    assert.equal(bold(layoutAppendix(items, metrics).flat().flatMap((t) => t.rows)).domain.length, 1);
+    for (const t of pages.flat()) assert.ok(t.top + tableHeight(t.rows, t.pad) <= APPENDIX.bottom);
   });
 
   test("a section too long for one page carries on on the next page under the same heading", () => {
