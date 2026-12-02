@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { formatChange, type CohortCounts, type DomainSummary, type GroupSummary } from "@/lib/analytics/aggregate.ts";
-import { getAnalytics, type Analytics, type CohortAnalytics } from "@/lib/server/analytics.ts";
+import { getAnalytics, type Analytics } from "@/lib/server/analytics.ts";
 import { requireAdmin } from "@/lib/server/session.ts";
 
 import { longDate } from "../../format.ts";
@@ -149,65 +149,133 @@ function Group({ summary, counts, acrossCohorts = false }: { summary: GroupSumma
   );
 }
 
-function Compare({ cohorts }: { cohorts: CohortAnalytics[] }) {
-  const shown = cohorts.filter((c) => c.summary.pairs > 0);
-  if (shown.length < 2) {
-    return <p className={quiet}>Comparison appears once at least two cohorts each have a client who submitted both assessments.</p>;
-  }
-  const sections = shown[0].summary.sections;
-  const domainOf = (c: CohortAnalytics, id: string) => c.summary.sections.flatMap((s) => s.domains).find((d) => d.id === id)!;
+/** A group that can be compared: all cohorts together, or one cohort. */
+interface Choice {
+  key: string;
+  label: string;
+  summary: GroupSummary;
+}
+
+function groupsOf(data: Analytics): Choice[] {
+  return [
+    { key: "all", label: "All cohorts", summary: data.all },
+    ...data.cohorts.map((c) => ({ key: c.id, label: c.name, summary: c.summary })),
+  ];
+}
+
+/** Which two groups to compare: as chosen, else all cohorts against the newest cohort with results. */
+function chosenPair(groups: Choice[], a: string | undefined, b: string | undefined): [Choice, Choice] {
+  const find = (key: string | undefined) => groups.find((g) => g.key === key);
+  const cohorts = groups.slice(1);
+  const fallback = cohorts.find((g) => g.summary.pairs > 0) ?? cohorts[0] ?? groups[0];
+  return [find(a) ?? groups[0], find(b) ?? fallback];
+}
+
+function ComparePicker({ groups, pair }: { groups: Choice[]; pair: [Choice, Choice] }) {
+  const select = "rounded border border-pinnacle-gray-blue/50 bg-pinnacle-black px-3 py-2 text-pinnacle-light";
+  const options = groups.map((g) => (
+    <option key={g.key} value={g.key}>
+      {g.label}
+      {g.summary.pairs === 0 ? " (no results yet)" : ""}
+    </option>
+  ));
+  return (
+    <form action="/team/analytics" method="get" className="mb-8 flex flex-wrap items-end gap-4 text-sm">
+      <input type="hidden" name="view" value="compare" />
+      <label className="flex flex-col gap-2">
+        <span className="text-pinnacle-gray-blue">Compare</span>
+        <select name="a" defaultValue={pair[0].key} className={select}>
+          {options}
+        </select>
+      </label>
+      <label className="flex flex-col gap-2">
+        <span className="text-pinnacle-gray-blue">with</span>
+        <select name="b" defaultValue={pair[1].key} className={select}>
+          {options}
+        </select>
+      </label>
+      <button type="submit" className="rounded bg-pinnacle-violet px-5 py-2 text-white">
+        Show comparison
+      </button>
+    </form>
+  );
+}
+
+function Compare({ groups, pair }: { groups: Choice[]; pair: [Choice, Choice] }) {
+  const [a, b] = pair;
+  const sections = a.summary.sections;
+  const domainOf = (g: Choice, id: string) => g.summary.sections.flatMap((s) => s.domains).find((d) => d.id === id)!;
+  const cell = (g: Choice, id: string) => {
+    if (g.summary.pairs === 0) return <span className="text-pinnacle-gray-blue">–</span>;
+    const x = domainOf(g, id);
+    return (
+      <>
+        {formatChange(x.change)}
+        <span className="block text-xs text-pinnacle-gray-blue">
+          {x.preAverage.toFixed(1)} to {x.postAverage.toFixed(1)}
+        </span>
+      </>
+    );
+  };
   return (
     <>
-      <p className={`mb-8 ${quiet}`}>
-        Change in the average score from pre- to post-program, with the two averages beneath. Only clients who submitted
-        both assessments of their cohort count. Cohorts with none are left out.
-      </p>
-      {sections.map((s) => (
-        <section key={s.name} className="mb-12">
-          <h2 className={heading}>{s.name}</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full table-fixed text-left text-sm" style={{ minWidth: `${12 + 9 * shown.length}rem` }}>
-              <colgroup>
-                <col className="w-[34%]" />
-                {shown.map((c) => (
-                  <col key={c.id} />
-                ))}
-              </colgroup>
-              <thead className={quiet}>
-                <tr>
-                  <th className="py-2 pr-3 font-normal">Domain</th>
-                  {shown.map((c) => (
-                    <th key={c.id} className="py-2 pr-3 text-right font-normal">
-                      {c.name}
-                      <span className="block text-xs">{clients(c.summary.pairs)}</span>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {s.domains.map((d) => (
-                  <tr key={d.id} className="border-t border-pinnacle-gray-blue/20 align-top">
-                    <td className="py-3 pr-3">
-                      <DomainName d={d} />
-                    </td>
-                    {shown.map((c) => {
-                      const x = domainOf(c, d.id);
-                      return (
-                        <td key={c.id} className="py-3 pr-3 text-right tabular-nums">
-                          {formatChange(x.change)}
-                          <span className="block text-xs text-pinnacle-gray-blue">
-                            {x.preAverage.toFixed(1)} to {x.postAverage.toFixed(1)}
-                          </span>
+      <ComparePicker groups={groups} pair={pair} />
+      {a.key === b.key ? (
+        <p className={quiet}>Choose two different groups to compare.</p>
+      ) : (
+        <>
+          <p className={`mb-8 ${quiet}`}>
+            Change in the average score from pre- to post-program, with the two averages beneath. Only clients who
+            submitted both assessments of their cohort count.
+            {(a.key === "all" || b.key === "all") && " All cohorts includes the cohort it is compared with."}
+          </p>
+          {[a, b].some((g) => g.summary.pairs === 0) && (
+            <p className={`mb-8 border-l-2 border-pinnacle-violet pl-3 ${quiet}`}>
+              {[a, b].filter((g) => g.summary.pairs === 0).map((g) => g.label).join(" and ")} has no client who submitted
+              both assessments yet, so its column is empty.
+            </p>
+          )}
+          {sections.map((s) => (
+            <section key={s.name} className="mb-12">
+              <h2 className={heading}>{s.name}</h2>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[30rem] table-fixed text-left text-sm">
+                  <colgroup>
+                    <col className="w-[40%]" />
+                    <col />
+                    <col />
+                  </colgroup>
+                  <thead className={quiet}>
+                    <tr>
+                      <th className="py-2 pr-3 font-normal">Domain</th>
+                      {[a, b].map((g) => (
+                        <th key={g.key} className="py-2 pr-3 text-right font-normal">
+                          {g.label}
+                          <span className="block text-xs">{clients(g.summary.pairs)}</span>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s.domains.map((d) => (
+                      <tr key={d.id} className="border-t border-pinnacle-gray-blue/20 align-top">
+                        <td className="py-3 pr-3">
+                          <DomainName d={d} />
                         </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ))}
+                        {[a, b].map((g) => (
+                          <td key={g.key} className="py-3 pr-3 text-right tabular-nums">
+                            {cell(g, d.id)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ))}
+        </>
+      )}
     </>
   );
 }
@@ -235,10 +303,13 @@ function Views({ data, view }: { data: Analytics; view: string }) {
   );
 }
 
-async function AnalyticsHome({ searchParams }: { searchParams: Promise<{ view?: string | string[] }> }) {
+type Params = Promise<{ view?: string | string[]; a?: string | string[]; b?: string | string[] }>;
+const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
+
+async function AnalyticsHome({ searchParams }: { searchParams: Params }) {
   const session = await requireAdmin();
   const [data, params] = await Promise.all([getAnalytics(), searchParams]);
-  const requested = typeof params.view === "string" ? params.view : "all";
+  const requested = one(params.view) ?? "all";
   const cohort = data.cohorts.find((c) => c.id === requested);
   const view = cohort || requested === "compare" ? requested : "all";
 
@@ -255,7 +326,7 @@ async function AnalyticsHome({ searchParams }: { searchParams: Promise<{ view?: 
         <>
           <Views data={data} view={view} />
           {view === "compare" ? (
-            <Compare cohorts={data.cohorts} />
+            <Compare groups={groupsOf(data)} pair={chosenPair(groupsOf(data), one(params.a), one(params.b))} />
           ) : cohort ? (
             <>
               <h2 className="mb-1 text-xl font-light">{cohort.name}</h2>

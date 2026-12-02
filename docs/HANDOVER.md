@@ -621,8 +621,11 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 
 - Step 9 (2 Dec 2026, branch `claude/project-thread-svkccz`): aggregate
   analytics. Admins only (`/team/analytics`, "Analytics" in the team menu).
-  - Views: all cohorts together, one cohort, or cohorts compared side by
-    side. For each of the 17 domains: the group's pre- and post-program
+  - Views: all cohorts together, one cohort, or a comparison of any two
+    groups the Admin picks from two lists ("All cohorts" or any cohort; Mike
+    asked for this on 2 Dec 2026). The comparison opens on All cohorts
+    against the newest cohort with results; a cohort with no matched pairs
+    shows an empty column with a note. For each of the 17 domains: the group's pre- and post-program
     average, the change, a small pre/post line (open circle = pre, violet dot
     = post), and how many clients' score range moved up, stayed the same or
     moved down. Neuroticism is labelled "Lower is healthier".
@@ -655,7 +658,8 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     cohorts (one with only a pre-program campaign, dropouts, and assessments
     sent before campaigns): every figure in every view matched a separate
     calculation in Python; no client name on the page; the coach, a client
-    and a signed-out visitor were turned away (15 of 15 checks).
+    and a signed-out visitor were turned away (15 of 15 checks; 23 of 23
+    after the comparison lists were added).
     Screenshots: `/mnt/project-files/step9/` in the project.
 
 `SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
