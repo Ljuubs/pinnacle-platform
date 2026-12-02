@@ -70,7 +70,8 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
 ## Brand
 Colours: black #000 (dominant), #eef5fd light, #616b84 gray-blue,
 #4f19ff violet (accent, used sparingly). Fonts: Nohemi Regular for headlines
-(the weight the v5.5 report design uses; files supplied by Pinnacle), Geist
+(the weight the v5.5 report design uses; files supplied by Pinnacle;
+SemiBold for the few headings the Evolve reports thicken), Geist
 Regular for body and Geist Bold for small subheadings. Never recreate the
 Pinnacle logo; use the supplied asset file. The report PDF replicates Mike's
 Evolve report of 18 Nov 2026 exactly (it replaced the designer's v5.5
