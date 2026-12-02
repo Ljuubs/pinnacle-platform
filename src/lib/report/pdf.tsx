@@ -32,7 +32,15 @@ const photo = (file: string) => path.join(process.cwd(), "public/report", file);
 const GEIST = font("Geist-Regular.ttf");
 const GEIST_BOLD = font("Geist-Bold.ttf");
 const GEIST_MEDIUM = font("Geist-Medium.ttf");
-Font.register({ family: "Nohemi", src: font("Nohemi-Regular.ttf"), fontWeight: 400 });
+Font.register({
+  family: "Nohemi",
+  fonts: [
+    { src: font("Nohemi-Regular.ttf"), fontWeight: 400 },
+    // The original draws two headings in Regular with a thin outline
+    // (0.0345 em), a "fake bold"; SemiBold is the real weight closest to it.
+    { src: font("Nohemi-SemiBold.otf"), fontWeight: 600 },
+  ],
+});
 Font.register({
   family: "Geist",
   fonts: [
@@ -122,6 +130,8 @@ interface AtProps {
   bold?: boolean;
   /** Geist Medium (500), used by the appendix table and the cover. */
   medium?: boolean;
+  /** Nohemi SemiBold (600): the domain names on the opening pages and "Understanding your score". */
+  semibold?: boolean;
   /** Set without kerning, as Mike's report of 18 Nov 2026 is. */
   unkerned?: boolean;
   /** Extra space between letters, in points. */
@@ -133,7 +143,7 @@ interface AtProps {
 }
 
 /** One line of text placed so the top of its letters lands at `top` (relative to its parent box). */
-function At({ left, top, size, family = "Geist", bold = false, medium = false, unkerned = true, spacing, color, width, align = "left", children }: AtProps) {
+function At({ left, top, size, family = "Geist", bold = false, medium = false, semibold = false, unkerned = true, spacing, color, width, align = "left", children }: AtProps) {
   return (
     <Text
       style={{
@@ -142,7 +152,7 @@ function At({ left, top, size, family = "Geist", bold = false, medium = false, u
         top: top - size * CAP[family],
         width,
         fontFamily: family,
-        fontWeight: bold ? 700 : medium ? 500 : 400,
+        fontWeight: bold ? 700 : semibold ? 600 : medium ? 500 : 400,
         fontSize: size,
         lineHeight: 1,
         color,
@@ -873,6 +883,12 @@ function Columns({ left, right }: { left: React.ReactNode; right: React.ReactNod
   );
 }
 
+/**
+ * Letter spacing of the domain names there, set so SemiBold names come out
+ * as wide as the original's on average (it varies the spacing a little per name).
+ */
+const NAME_SPACING = 0.385;
+
 /** The two columns of domain definitions on a section's opening page. */
 function Descriptions({ domains, color }: { domains: DesignedDomain[]; color: string }) {
   const half = Math.ceil(domains.length / 2);
@@ -880,7 +896,7 @@ function Descriptions({ domains, color }: { domains: DesignedDomain[]; color: st
     list.map((d, i) => (
       <View key={d.id} style={{ marginBottom: i === list.length - 1 ? 0 : 19.1 - TEXT.line + READ_OFFSET }}>
         <View style={{ position: "relative", height: 13.4 - READ_OFFSET }}>
-          <At left={0} top={0} size={TEXT.size} family="Nohemi" color={color}>
+          <At left={0} top={0} size={TEXT.size} family="Nohemi" semibold spacing={NAME_SPACING} color={color}>
             {d.name}
           </At>
         </View>
@@ -1003,7 +1019,7 @@ function AttachmentPage({ s, look }: { s: DesignedSection; look: Look }) {
         <Flow items={itemsFrom(null, s.intro)} color={C.white} width={ATTACHMENT_INTRO} wrapAt={WRAP.columnLeft} />
       </View>
       <View style={{ position: "relative", marginTop: headingGap(29.3), height: 17.1 - NARRATIVE_OFFSET }}>
-        <At left={0} top={0} size={11.16} family="Nohemi" color={C.white}>
+        <At left={0} top={0} size={11.16} family="Nohemi" semibold spacing={0.368} color={C.white}>
           Understanding your score
         </At>
       </View>

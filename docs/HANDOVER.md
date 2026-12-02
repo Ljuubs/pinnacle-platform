@@ -610,6 +610,15 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     (the old text returns); starts a campaign on version 2, which locks it;
     a coach and a client are kept out of the builders (35 of 35 checks).
 
+- Font weights (2 Dec 2026): Mike sent the whole Nohemi family. The
+  Evolve reports draw two kinds of heading in Nohemi Regular with a thin
+  outline (0.0345 em, a "fake bold"): the domain names on the Outer
+  Leadership and Psychological Health opening pages, and "Understanding
+  your score". Those now use Nohemi SemiBold, the real weight closest to it
+  (compared by stem width and ink at 600 dpi), with letter spacing set so
+  they are as wide as the original's. Every other Nohemi text in both
+  reports is Regular (checked glyph by glyph), so nothing else changed.
+
 `SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
 
 ## Next steps
@@ -629,10 +638,6 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 
 - Nohemi font and logo files: supplied by Mike (30 Nov 2026) and in use.
   Nohemi's licence forbids modifying the font files.
-- In both Evolve reports the domain names on the Outer Leadership and
-  Psychological Health opening pages (8.37 pt) use a heavier Nohemi weight
-  than Regular (wider: "Purposeful" 47.8 pt vs our 43.2 pt). We only have
-  Nohemi Regular; ask Mike for the heavier weight's file to match exactly.
 - Post-program report: when a pre and post score are within a few points,
   their two labels above the bar overlap (the example has no such case).
 - The appendix scale says "Neither Agree or Disagree" (copied as in the
