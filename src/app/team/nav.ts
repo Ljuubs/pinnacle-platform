@@ -5,6 +5,7 @@ export const teamLinks = (isAdmin: boolean) => [
   { href: "/team/cohorts", label: "Cohorts" },
   ...(isAdmin
     ? [
+        { href: "/team/analytics", label: "Analytics" },
         { href: "/team/content", label: "Assessment content" },
         { href: "/team/accounts", label: "Logins and coach access" },
         { href: "/team/emails", label: "Emails" },

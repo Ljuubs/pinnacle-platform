@@ -1,6 +1,6 @@
 # Handover: Pinnacle Assessment Platform
 
-Status as of 1 Dec 2026 (build steps 1 to 6 merged; step 7, the post-program report, and step 8, the builders, are built on branches and waiting for Mike's review; step 8's branch includes step 7). Read `CLAUDE.md` first (rules and decisions), then this
+Status as of 2 Dec 2026 (build steps 1 to 8 merged; step 9, aggregate analytics, is built on a branch and waiting for Mike's review). Read `CLAUDE.md` first (rules and decisions), then this
 file (history, current state, next steps). Update the "Current state" and "Next
 steps" sections at the end of every working session.
 
@@ -610,20 +610,55 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     (the old text returns); starts a campaign on version 2, which locks it;
     a coach and a client are kept out of the builders (35 of 35 checks).
 
+- Step 9 (2 Dec 2026, branch `claude/project-thread-svkccz`): aggregate
+  analytics. Admins only (`/team/analytics`, "Analytics" in the team menu).
+  - Views: all cohorts together, one cohort, or cohorts compared side by
+    side. For each of the 17 domains: the group's pre- and post-program
+    average, the change, a small pre/post line (open circle = pre, violet dot
+    = post), and how many clients' score range moved up, stayed the same or
+    moved down. Neuroticism is labelled "Lower is healthier".
+  - Only matched pairs count: a client is included only if they submitted
+    both the pre- and post-program assessment of the same cohort's
+    campaigns (self-assessments only, so 360° feedback added later never
+    mixes in). Assessments sent before campaigns are left out. The page says
+    how many were left out (pre only, post only). On "All cohorts", a client
+    in two cohorts counts once for each.
+  - Group averages only; no client name appears. Under 5 clients the page
+    notes that averages sit close to individual results (nothing is hidden;
+    Admins can see every report anyway).
+  - Built on stored raw data: each score is worked out again from the stored
+    total of the answers and the number of questions (`raw_sum`,
+    `question_count`) with the current formula, so a formula change carries
+    through by itself. Averages are exact fractions; shown to one decimal
+    place, halves up; a change rounds halves away from zero, so a rise and a
+    fall of the same size show the same figure.
+  - Code: `src/lib/analytics/aggregate.ts` (pure: pairing, averages, range
+    moves; tests in `aggregate.test.ts`), `src/lib/server/analytics.ts`
+    (Admin only, reads as the signed-in Admin, a page at a time past
+    Supabase's 1,000-row limit), `src/app/team/analytics/page.tsx`.
+  - No database change: Admins can already read every score under the
+    existing access rules, and coaches and clients are turned away from the
+    page (the database would in any case give a coach only their own
+    clients' opened sections).
+  - Tests: 128 without a database (13 new). Build and lint pass.
+  - Checked end to end on 2 Dec 2026 against a full local Supabase (all
+    eight migrations), in a real browser, with 19 fake surveys across three
+    cohorts (one with only a pre-program campaign, dropouts, and assessments
+    sent before campaigns): every figure in every view matched a separate
+    calculation in Python; no client name on the page; the coach, a client
+    and a signed-out visitor were turned away (15 of 15 checks).
+    Screenshots: `/mnt/project-files/step9/` in the project.
+
 `SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
 
 ## Next steps
 
-1. Step 6 (release and notification emails) merged 1 Dec 2026 with Mike's
-   approval of the recipients and wording. First check on the live site:
-   send a test invitation to a Pinnacle address and confirm it arrives and
-   shows as "Sent" on the Emails page.
-2. Step 7 (post-program report, PR #14) and step 8 (builders, branch
-   `claude/project-thread-138de5`, which contains step 7): Mike reviews,
-   then approves the merges. Merging step 8 applies its migration to the
-   live database (version 1 of the questions locks; it was already sent).
-   Merge PR #14 first, then step 8, or step 8 alone (it carries both).
-3. Then step 9, aggregate analytics.
+1. Step 9 (aggregate analytics): Mike reviews the screenshots or the Deploy
+   Preview (no migration, so the preview works against the live database;
+   it shows no averages until a cohort has pre- and
+   post submissions), then approves the merge.
+2. Then step 10, team management (invite team members, set access levels,
+   two-factor and password resets).
 
 ## Open items
 
@@ -663,6 +698,8 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   by surprise).
 - The three assessments seeded in step 2 have no campaign; they can stay
   as test data.
+- Analytics: no export (CSV) yet, and small groups are shown with a note
+  rather than hidden; both easy to change if Pinnacle wants.
 - Lawyer: which privacy laws apply; data region
 - Before real data: specialist security review, penetration test, a review gate
   on automatic database deploys
