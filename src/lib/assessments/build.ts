@@ -305,3 +305,70 @@ export function visibleContent(content: Content, scoreRows: DomainScoreRow[]): C
 export function describeRange(range: ScoreRange): string {
   return ["20 or below", "above 20, up to 40", "above 40, up to 60", "above 60, up to 80", "above 80"][range - 1];
 }
+
+/** A domain on the post-program report: the post score, with the pre score beside it. */
+export interface PairedDomain extends ReportDomain {
+  /** The same domain's pre-program result, or null when there is none to show. */
+  pre: { displayScore: number; range: ScoreRange } | null;
+}
+
+export interface PairedSection {
+  name: string;
+  domains: PairedDomain[];
+}
+
+export interface PairedAppendixItem extends ReportAppendixItem {
+  preAnswer: number | null;
+}
+
+export interface PairedReport {
+  formulaVersion: string;
+  sections: PairedSection[];
+  appendix: PairedAppendixItem[];
+  /** False when the client has no submitted pre-program assessment to compare with. */
+  hasPre: boolean;
+}
+
+/**
+ * Puts a client's post-program report beside their pre-program one. Both
+ * must already have been built (and so checked against their raw answers)
+ * by buildReport. Every score, score range and narrative comes from the
+ * post-program report: the narrative is chosen by the post score only. The
+ * pre-program report adds only its score, range and answer for comparison.
+ * Refused if the two do not cover the same domains and questions under the
+ * same formula, since the comparison would then be meaningless.
+ */
+export function pairReports(post: PlainReport, pre: PlainReport | null): PairedReport {
+  if (!pre) {
+    return {
+      ...post,
+      hasPre: false,
+      sections: post.sections.map((s) => ({ ...s, domains: s.domains.map((d) => ({ ...d, pre: null })) })),
+      appendix: post.appendix.map((q) => ({ ...q, preAnswer: null })),
+    };
+  }
+  if (pre.formulaVersion !== post.formulaVersion) {
+    throw new ReportCheckError("The pre- and post-program scores use different formulas.");
+  }
+  const preDomain = new Map(pre.sections.flatMap((s) => s.domains.map((d) => [d.id, d])));
+  const postIds = post.sections.flatMap((s) => s.domains.map((d) => d.id));
+  if (postIds.length !== preDomain.size || postIds.some((id) => !preDomain.has(id))) {
+    throw new ReportCheckError("The pre- and post-program reports do not cover the same domains.");
+  }
+  const preAnswer = new Map(pre.appendix.map((q) => [q.code, q.answer]));
+  if (post.appendix.length !== preAnswer.size || post.appendix.some((q) => !preAnswer.has(q.code))) {
+    throw new ReportCheckError("The pre- and post-program assessments do not use the same questions.");
+  }
+  return {
+    ...post,
+    hasPre: true,
+    sections: post.sections.map((s) => ({
+      ...s,
+      domains: s.domains.map((d) => {
+        const p = preDomain.get(d.id)!;
+        return { ...d, pre: { displayScore: p.displayScore, range: p.range } };
+      }),
+    })),
+    appendix: post.appendix.map((q) => ({ ...q, preAnswer: preAnswer.get(q.code)! })),
+  };
+}

@@ -1,6 +1,6 @@
 # Handover: Pinnacle Assessment Platform
 
-Status as of 1 Dec 2026 (build steps 1 to 6 merged; step 7, the post-program report, is next). Read `CLAUDE.md` first (rules and decisions), then this
+Status as of 1 Dec 2026 (build steps 1 to 6 merged; step 7, the post-program report, and step 8, the builders, are built on branches and waiting for Mike's review; step 8's branch includes step 7). Read `CLAUDE.md` first (rules and decisions), then this
 file (history, current state, next steps). Update the "Current state" and "Next
 steps" sections at the end of every working session.
 
@@ -512,6 +512,104 @@ Supabase settings this step relies on (Authentication section of the
 dashboard): TOTP (App Authenticator) multi-factor enabled (checked: on, 30
 Nov 2026); "Allow new users to sign up" switched OFF, so only Admins create
 logins (switched off by Mike and checked, 30 Nov 2026).
+- Step 7 (1 Dec 2026, branch `claude/project-thread-2n5cj0`): the
+  post-program report. Reference: Mike's Evolve post-program report
+  "Pinnacle Report - Post Program - Final-1.pdf" (16 pages, a real client,
+  19 May 2026; uploaded to the project, not in the repo). Mike: everything
+  as in that example, with our own narratives in the score sections.
+  - Pairing (`pairReports` in `src/lib/assessments/build.ts`;
+    `getReport` in `src/lib/server/assessments.ts`): a post-program
+    assessment is paired with the same client's submitted pre-program
+    assessment from the same cohort's pre campaign. Both are rebuilt from
+    raw answers and checked; reports using different formulas, domains,
+    questions or question sets are refused. No pre-program assessment (or
+    a coach who can no longer see the cohort): the report shows the
+    post-program scores alone, and the team page says so.
+  - Narratives follow the post-program score only and start
+    "Post-program score: ". Pre-program scores are drawn in black beside
+    the violet post-program ones: bar markers and labels, the black radar
+    polygons, a black inner arc and figure on the Attachment ring, a
+    pre-program column in the appendix, and two-entry legends. Every size
+    and position was measured from the example with pdfplumber (constants
+    `PAIR_LEGEND`, `PRE_BAR`, `RING_PAIR`, `PSYCH_RADAR_PAIR_SHIFT`,
+    `APPENDIX.colPre` in `src/lib/report/`).
+  - Template: `content/report-template-post-v1.json` (introduction and
+    "How to Read" share one page, as in the example; summary questions as
+    in the example, "organisation" in British spelling). Section and
+    domain texts are the pre-program ones.
+  - Differences from the example, on purpose: our domain names ("Creative
+    Problem Solving", "Well-being"); our narratives are longer, so the
+    report runs to 17 pages (Neuroticism moves to its own page) instead
+    of 16.
+  - Fixed for both reports: the Inner Leadership legend on its second page
+    had lost its markers.
+  - Release, the team page and the PDF download now accept post-program
+    reports (`templateFor(kind)`). No database change in this step.
+  - Tests: 109 without a database (new: post template, 200 random answer
+    pairs checking narratives follow the post score, both scores on bars,
+    radars and appendix, the post-only fallback, appendix layout with the
+    pre column). Build and lint pass. Not checked end to end on a local
+    Supabase; there is no migration, so the Deploy Preview works against
+    the live database.
+  - Samples (fake client): `/mnt/project-files/step7/` in the project.
+
+- Step 8 (1 Dec 2026, branch `claude/project-thread-138de5`, built on top
+  of step 7): the builders. Admins edit the assessment content from the
+  dashboard (`/team/content`, "Assessment content" in the team menu).
+  - `supabase/migrations/20261205010000_content_builders.sql`:
+    - Question sets: a question set now locks the first time anyone is sent
+      it (any assessment, not only a campaign), and the migration locks
+      sets already sent, so on the live site version 1 locks (it was sent
+      to the step 2 fake assessments). A set can only lock when every
+      domain has a question. `create_question_set_draft` copies a set to
+      the next version number; `add_question` (new code, one higher than
+      any code used by any version, so a code always means one question),
+      `remove_question`, `move_question` (within its report section) and
+      `delete_question_set_draft`; Admins may update wording, domain and
+      reverse scoring directly, on drafts only. Positions are unique but
+      checked at the end of each step (deferred), so moves work.
+    - Narrative libraries: `published_at` (17.0 is published), and
+      `content_settings`, one row naming the library reports use (always a
+      published one). `create_narrative_library_draft` copies a library with
+      a new version label; Admins edit draft narratives;
+      `publish_narrative_library` (needs all 85) locks it for good and puts
+      it into use; `use_narrative_library` switches back to any published
+      one; `delete_narrative_library_draft`. Published libraries and their
+      narratives can never change.
+    - Domains: Admins may rename (40 characters at most, unique). Sections,
+      the number of domains and which end is healthy stay fixed, because the
+      report layout is built around them.
+    - Drafts are visible to Admins only; coaches and clients see locked sets
+      and published libraries. Every change needs an Admin with two-factor.
+  - Reports now take narratives from the library in use
+    (`libraryInUse` in `src/lib/server/assessments.ts`) instead of the fixed
+    17.0. Released reports are frozen copies, so only reports not yet
+    released change when a new library is published.
+  - Scoring settings (`/team/content/scoring`) are shown, not editable: Mike
+    chose (1 Dec 2026) no formula switch until Pinnacle wants one. The page
+    reads the formula, ranges and scale from the scoring engine itself.
+  - Code: `src/lib/server/builders.ts` (server, Admin only),
+    `src/lib/content/builder.ts` (pure checks and labels), pages under
+    `src/app/team/content/`. The cohort page labels a draft set "draft:
+    starting the campaign locks it", and refuses an incomplete one with a
+    plain message.
+  - Not built (left for later): editing the report templates' fixed text
+    (introductions, domain descriptions), answer-scale labels, and the
+    Inner Leadership question stem. All three are still in files in
+    `content/`.
+  - Tests: 186 with a test database (`builders.test.ts`: 12 database tests;
+    `builder.test.ts`: 6). Build and lint pass.
+  - Checked end to end on 1 Dec 2026 against a full local Supabase (all
+    eight migrations applied by Supabase itself), in a real browser: a
+    client submits a survey; the Admin makes version 2, edits wording and
+    reverse scoring, moves, adds and removes a question (version 1
+    untouched); renames a domain (the report PDF shows the new name; a
+    duplicate is refused); sees the scoring settings with no switch; makes
+    library 17.1, edits a narrative (not in the report until published),
+    publishes it (the report PDF shows the new text), switches back to 17.0
+    (the old text returns); starts a campaign on version 2, which locks it;
+    a coach and a client are kept out of the builders (35 of 35 checks).
+
 `SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
 
 ## Next steps
@@ -520,12 +618,23 @@ logins (switched off by Mike and checked, 30 Nov 2026).
    approval of the recipients and wording. First check on the live site:
    send a test invitation to a Pinnacle address and confirm it arrives and
    shows as "Sent" on the Emails page.
-2. Next: step 7, the post-program report.
+2. Step 7 (post-program report, PR #14) and step 8 (builders, branch
+   `claude/project-thread-138de5`, which contains step 7): Mike reviews,
+   then approves the merges. Merging step 8 applies its migration to the
+   live database (version 1 of the questions locks; it was already sent).
+   Merge PR #14 first, then step 8, or step 8 alone (it carries both).
+3. Then step 9, aggregate analytics.
 
 ## Open items
 
 - Nohemi font and logo files: supplied by Mike (30 Nov 2026) and in use.
   Nohemi's licence forbids modifying the font files.
+- In both Evolve reports the domain names on the Outer Leadership and
+  Psychological Health opening pages (8.37 pt) use a heavier Nohemi weight
+  than Regular (wider: "Purposeful" 47.8 pt vs our 43.2 pt). We only have
+  Nohemi Regular; ask Mike for the heavier weight's file to match exactly.
+- Post-program report: when a pre and post score are within a few points,
+  their two labels above the bar overlap (the example has no such case).
 - The appendix scale says "Neither Agree or Disagree" (copied as in the
   original; "nor" would be correct). For Sharon with the other wording.
 - Report wording for Sharon: the edits to the copied text (template
