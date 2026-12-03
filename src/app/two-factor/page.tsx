@@ -9,6 +9,7 @@ import { getSession, homeFor } from "@/lib/server/session.ts";
 import { publicSettings } from "@/lib/server/supabase.ts";
 
 import { signOut } from "../actions.ts";
+import { AuthFrame } from "../frame.tsx";
 import { TwoFactorForm } from "./two-factor-form.tsx";
 
 export const metadata = { title: "Two-factor login · Pinnacle" };
@@ -23,9 +24,9 @@ async function TwoFactor() {
   return (
     <>
       {session.twoFactorSetUp ? (
-        <p className="mb-8 text-pinnacle-gray-blue">Enter the 6-digit code your authenticator app shows for Pinnacle.</p>
+        <p className="mb-8 text-muted">Enter the 6-digit code your authenticator app shows for Pinnacle.</p>
       ) : (
-        <div className="mb-8 flex flex-col gap-3 text-pinnacle-gray-blue">
+        <div className="mb-8 flex flex-col gap-3 text-muted">
           <p>
             {required
               ? "Team logins need a second step: a 6-digit code from an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or 1Password."
@@ -35,14 +36,14 @@ async function TwoFactor() {
         </div>
       )}
       <TwoFactorForm settings={publicSettings()} mode={session.twoFactorSetUp ? "verify" : "set-up"} />
-      <div className="mt-10 flex gap-6 text-sm text-pinnacle-gray-blue">
+      <div className="mt-10 flex gap-6 text-sm text-muted">
         {!required && (
-          <a href="/portal" className="underline underline-offset-4">
+          <a href="/portal" className="link">
             Not now
           </a>
         )}
         <form action={signOut}>
-          <button type="submit" className="underline underline-offset-4">
+          <button type="submit" className="link">
             Sign out
           </button>
         </form>
@@ -53,12 +54,10 @@ async function TwoFactor() {
 
 export default function TwoFactorPage() {
   return (
-    <main className="mx-auto w-full max-w-md flex-1 px-5 py-16">
-      <p className="mb-6 text-sm uppercase tracking-[0.3em] text-pinnacle-gray-blue">Pinnacle</p>
-      <h1 className="mb-6 text-3xl font-light">Two-factor login</h1>
-      <Suspense fallback={<p className="text-pinnacle-gray-blue">Loading…</p>}>
+    <AuthFrame title="Two-factor login">
+      <Suspense fallback={<p className="text-muted">Loading…</p>}>
         <TwoFactor />
       </Suspense>
-    </main>
+    </AuthFrame>
   );
 }

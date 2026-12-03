@@ -21,7 +21,7 @@ async function ReleasePanel({ id, clientName, isAdmin }: { id: string; clientNam
   const current = releases.find((r) => !r.withdrawnAt);
   const withdrawn = releases.filter((r) => r.withdrawnAt);
   return (
-    <section className="mb-6 border-l-2 border-pinnacle-violet pl-3 text-sm">
+    <section className="mb-6 notice text-sm">
       {current ? (
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
           <span>
@@ -29,13 +29,13 @@ async function ReleasePanel({ id, clientName, isAdmin }: { id: string; clientNam
           </span>
           {isAdmin && (
             <>
-              <a href={`/released/${current.id}`} className="underline underline-offset-4">
+              <a href={`/released/${current.id}`} className="link">
                 View the released copy
               </a>
               <form action={withdrawRelease}>
                 <input type="hidden" name="releaseId" value={current.id} />
                 <input type="hidden" name="back" value={`/team/report/${id}`} />
-                <button type="submit" className="text-pinnacle-gray-blue underline underline-offset-4">
+                <button type="submit" className="text-muted link">
                   Withdraw from the client
                 </button>
               </form>
@@ -54,7 +54,7 @@ async function ReleasePanel({ id, clientName, isAdmin }: { id: string; clientNam
         <span>Not yet released to {clientName}.</span>
       )}
       {withdrawn.map((r) => (
-        <p key={r.id} className="mt-2 text-pinnacle-gray-blue">
+        <p key={r.id} className="mt-2 text-muted">
           A copy released {longDate(r.releasedAt)} was withdrawn {longDate(r.withdrawnAt!)}.
         </p>
       ))}
@@ -74,7 +74,7 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
     return (
       <>
       <ReleasePanel id={id} clientName={report.clientName} isAdmin={isAdmin} />
-      <p className="text-pinnacle-gray-blue">
+      <p className="text-muted">
         No report sections have been opened to you for {report.clientName}. An Admin chooses which sections each coach
         or therapist can see.
       </p>
@@ -86,25 +86,25 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
   return (
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm text-pinnacle-gray-blue">
+        <p className="text-sm text-muted">
           {report.clientName} · {label}
         </p>
         <a
           href={`/team/report/${id}/pdf`}
-          className="border border-pinnacle-light/60 px-4 py-2 text-sm hover:bg-pinnacle-light hover:text-pinnacle-black"
+          className="border border-ink/40 px-4 py-2 text-sm hover:bg-ink hover:text-canvas"
         >
           Download PDF
         </a>
       </div>
       <ReleasePanel id={id} clientName={report.clientName} isAdmin={isAdmin} />
       {report.kind === "post" && !designed.comparison && (
-        <p className="mb-6 border-l-2 border-pinnacle-violet pl-3 text-sm text-pinnacle-gray-blue">
+        <p className="mb-6 notice text-sm text-muted">
           {report.clientName} has no submitted pre-program assessment from this cohort, so this report shows the
           post-program scores only.
         </p>
       )}
       {!report.complete && (
-        <p className="mb-6 border-l-2 border-pinnacle-violet pl-3 text-sm text-pinnacle-gray-blue">
+        <p className="mb-6 notice text-sm text-muted">
           Showing only the sections an Admin has opened to you for this client.
         </p>
       )}
@@ -112,9 +112,9 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
       <iframe
         src={`/team/report/${id}/pdf?inline=1#view=FitH`}
         title={`${report.clientName} · ${label}`}
-        className="h-[85vh] w-full border border-pinnacle-gray-blue/40 bg-pinnacle-gray-blue"
+        className="h-[85vh] w-full border border-ink/15 bg-pinnacle-gray-blue"
       />
-      <footer className="mt-4 text-xs text-pinnacle-gray-blue">
+      <footer className="mt-4 text-xs text-muted">
         Scores use formula {designed.formulaVersion}; narratives from {designed.libraryVersion}; fixed text from template{" "}
         {designed.templateVersion}. Each time this report is shown, the scores are worked out again from the raw answers
         and checked against the stored ones.
@@ -129,7 +129,7 @@ async function ReportFrame({ params }: { params: Promise<{ id: string }> }) {
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(session.role === "admin")} wide>
       <main>
         <p className="mb-6 text-sm">
-          <Link href="/team" className="text-pinnacle-gray-blue underline underline-offset-4">
+          <Link href="/team" className="text-muted link">
             All clients
           </Link>
         </p>

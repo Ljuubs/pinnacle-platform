@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 
 import { addAccount } from "../actions.ts";
 
-const field = "rounded border border-pinnacle-gray-blue/50 bg-black px-3 py-2";
+const field = "field";
 
 export function NewLoginForm({ clients, minPassword }: { clients: { id: string; name: string }[]; minPassword: number }) {
   const [result, action, pending] = useActionState(addAccount, null);
@@ -13,7 +13,7 @@ export function NewLoginForm({ clients, minPassword }: { clients: { id: string; 
   return (
     <form action={action} className="flex flex-col gap-4">
       <label className="flex flex-col gap-2">
-        <span className="text-sm text-pinnacle-gray-blue">Access level</span>
+        <span className="text-sm text-muted">Access level</span>
         <select name="role" value={role} onChange={(e) => setRole(e.target.value)} className={field}>
           <option value="client">Client</option>
           <option value="coach">Coach / therapist</option>
@@ -22,7 +22,7 @@ export function NewLoginForm({ clients, minPassword }: { clients: { id: string; 
       </label>
       {role === "client" && (
         <label className="flex flex-col gap-2">
-          <span className="text-sm text-pinnacle-gray-blue">Which client</span>
+          <span className="text-sm text-muted">Which client</span>
           <select name="client" defaultValue="new" className={field}>
             <option value="new">A new invented client, with the name below</option>
             {clients.map((c) => (
@@ -34,15 +34,15 @@ export function NewLoginForm({ clients, minPassword }: { clients: { id: string; 
         </label>
       )}
       <label className="flex flex-col gap-2">
-        <span className="text-sm text-pinnacle-gray-blue">Name</span>
+        <span className="text-sm text-muted">Name</span>
         <input name="name" required className={field} />
       </label>
       <label className="flex flex-col gap-2">
-        <span className="text-sm text-pinnacle-gray-blue">Email address</span>
+        <span className="text-sm text-muted">Email address</span>
         <input type="email" name="email" required autoComplete="off" className={field} />
       </label>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm text-pinnacle-gray-blue">Password</legend>
+        <legend className="mb-2 text-sm text-muted">Password</legend>
         <label className="flex items-center gap-2 text-sm">
           <input type="radio" name="method" value="invite" checked={method === "invite"} onChange={() => setMethod("invite")} />
           Email them an invitation to choose their own
@@ -54,7 +54,7 @@ export function NewLoginForm({ clients, minPassword }: { clients: { id: string; 
       </fieldset>
       {method === "password" && (
         <label className="flex flex-col gap-2">
-          <span className="text-sm text-pinnacle-gray-blue">Password (at least {minPassword} characters)</span>
+          <span className="text-sm text-muted">Password (at least {minPassword} characters)</span>
           <input type="password" name="password" required minLength={minPassword} autoComplete="new-password" className={field} />
         </label>
       )}
@@ -64,11 +64,11 @@ export function NewLoginForm({ clients, minPassword }: { clients: { id: string; 
         </p>
       )}
       {result?.done && (
-        <p role="status" className="border-l-2 border-pinnacle-violet pl-3 text-sm">
+        <p role="status" className="notice text-sm">
           {result.done}
         </p>
       )}
-      <button type="submit" disabled={pending} className="self-start rounded bg-pinnacle-violet px-5 py-2 text-white disabled:opacity-60">
+      <button type="submit" disabled={pending} className="self-start button">
         {pending ? "Creating…" : method === "invite" ? "Create login and send invitation" : "Create login"}
       </button>
     </form>

@@ -13,7 +13,7 @@ async function Route(): Promise<null> {
 export default function Home() {
   return (
     <main className="flex flex-1 items-center justify-center">
-      <Suspense fallback={<p className="text-pinnacle-gray-blue">Loading…</p>}>
+      <Suspense fallback={<p className="text-muted">Loading…</p>}>
         <Route />
       </Suspense>
     </main>

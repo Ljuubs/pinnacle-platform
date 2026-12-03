@@ -8,11 +8,55 @@
   --pinnacle-violet: #4f19ff;
 }
 
+/*
+ * The look of the platform (design pass, 3 Dec 2026), taken from the
+ * pre-program report: black, light and slate-blue surfaces, Nohemi
+ * headlines, thin rules, and the violet ring marker as the only accent.
+ *
+ * Every page sits on one of three surfaces. Pages use the words below
+ * (ink, canvas, muted, panel) rather than fixed colours, so the same form or
+ * table looks right on any of them:
+ *   .surface-dark   black (sign-in, survey, report)
+ *   .surface-light  light (the team's working area)
+ *   .surface-slate  slate-blue (the client portal)
+ */
+.surface-dark {
+  --ink: var(--pinnacle-light);
+  --canvas: var(--pinnacle-black);
+  --muted: #9aa2b6;
+  --panel: #0e1015;
+  --field: transparent;
+}
+.surface-light {
+  --ink: var(--pinnacle-black);
+  --canvas: var(--pinnacle-light);
+  --muted: var(--pinnacle-gray-blue);
+  --panel: #ffffff;
+  --field: #ffffff;
+}
+.surface-slate {
+  --ink: var(--pinnacle-light);
+  --canvas: var(--pinnacle-gray-blue);
+  --muted: rgb(238 245 253 / 0.78);
+  --panel: var(--pinnacle-black);
+  --field: transparent;
+}
+.surface-dark,
+.surface-light,
+.surface-slate {
+  background-color: var(--canvas);
+  color: var(--ink);
+}
+
 @theme inline {
   --color-pinnacle-black: var(--pinnacle-black);
   --color-pinnacle-light: var(--pinnacle-light);
   --color-pinnacle-gray-blue: var(--pinnacle-gray-blue);
   --color-pinnacle-violet: var(--pinnacle-violet);
+  --color-ink: var(--ink);
+  --color-canvas: var(--canvas);
+  --color-muted: var(--muted);
+  --color-panel: var(--panel);
   --font-sans: var(--font-geist-sans);
   --font-display: var(--font-nohemi);
 }
@@ -20,4 +64,217 @@
 body {
   background: var(--pinnacle-black);
   color: var(--pinnacle-light);
+}
+
+@layer components {
+  /* Headlines: Nohemi Regular, as in the report. */
+  .heading-1 {
+    font-family: var(--font-nohemi);
+    font-weight: 400;
+    font-size: 2.5rem;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+  }
+  @media (min-width: 640px) {
+    .heading-1 {
+      font-size: 3.25rem;
+    }
+  }
+  .heading-2 {
+    font-family: var(--font-nohemi);
+    font-weight: 400;
+    font-size: 1.5rem;
+    line-height: 1.15;
+  }
+  .heading-3 {
+    font-family: var(--font-nohemi);
+    font-weight: 400;
+    font-size: 1.25rem;
+    line-height: 1.2;
+  }
+  /* Small spaced capitals above a headline. */
+  .eyebrow {
+    font-size: 0.6875rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* Links: a thin underline that firms up on hover. */
+  .link {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    transition: text-decoration-color 150ms;
+  }
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* Buttons: solid ink, square corners. */
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    background: var(--ink);
+    color: var(--canvas);
+    padding: 0.75rem 1.375rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: opacity 150ms;
+  }
+  .surface-slate .button {
+    background: var(--pinnacle-light);
+    color: var(--pinnacle-black);
+  }
+  .button:hover {
+    opacity: 0.86;
+  }
+  .button:disabled {
+    opacity: 0.5;
+  }
+  .button-quiet {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    transition: border-color 150ms;
+  }
+  .button-quiet:hover {
+    border-color: var(--ink);
+  }
+
+  /* Text boxes and lists. */
+  .field {
+    border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+    background: var(--field);
+    color: var(--ink);
+    padding: 0.625rem 0.875rem;
+    border-radius: 0;
+    transition: border-color 150ms;
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--ink);
+  }
+
+  /* Tables: small spaced capitals for the headings, hairlines between rows. */
+  .table {
+    width: 100%;
+    text-align: left;
+    font-size: 0.875rem;
+    border-collapse: collapse;
+  }
+  .table thead th {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-bottom: 0.75rem;
+  }
+  .table tbody tr {
+    border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+  .surface-light .table tbody tr:last-child {
+    border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+
+  /* A notice: the violet rule used in the report. */
+  .notice {
+    border-left: 2px solid var(--pinnacle-violet);
+    padding-left: 0.75rem;
+  }
+
+  /* The report's ring marker. */
+  .marker {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+    flex: none;
+    border-radius: 9999px;
+    border: 2px solid var(--pinnacle-violet);
+  }
+  .marker-filled {
+    background: var(--pinnacle-violet);
+  }
+}
+
+/* Sign-in and password pages: underlined fields and a full-width button, as
+   in the approved concept. */
+@layer components {
+  .auth .field {
+    border-width: 0 0 1px;
+    padding: 0.25rem 0 0.75rem;
+    font-size: 1.0625rem;
+  }
+  .auth .button {
+    width: 100%;
+    justify-content: space-between;
+    padding: 1.125rem 1.5rem;
+    font-size: 0.9375rem;
+  }
+  .auth .button::after {
+    content: "→";
+  }
+}
+
+/* A statement or panel arriving: a short fade, as a page turns. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.fade-in {
+  animation: arrive 360ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fade-in {
+    animation: none;
+  }
+}
+
+/* Outside the layers on purpose, so they win over the spacing written on
+   each table cell: on the light surface a table sits on a white panel. */
+.surface-light .table {
+  background: var(--panel);
+}
+.surface-light .table thead th {
+  background: var(--canvas);
+}
+.surface-light .table th,
+.surface-light .table td {
+  padding: 0.95rem 0.75rem;
+}
+@media (min-width: 640px) {
+  .surface-light .table th,
+  .surface-light .table td {
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+  }
+}
+.surface-light .table thead th {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+/* Drop-down lists: the field style with a thin arrow instead of the
+   browser's own. */
+select.field {
+  appearance: none;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23616b84' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.875rem center;
+}
+
+/* Tick boxes and round choices in the brand violet. */
+input[type="radio"],
+input[type="checkbox"] {
+  accent-color: var(--pinnacle-violet);
 }

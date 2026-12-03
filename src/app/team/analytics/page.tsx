@@ -15,8 +15,8 @@ import { teamLinks } from "../nav.ts";
 
 export const metadata = { title: "Analytics · Pinnacle" };
 
-const heading = "mb-4 border-b border-pinnacle-gray-blue/40 pb-2 text-2xl font-light";
-const quiet = "text-sm text-pinnacle-gray-blue";
+const heading = "mb-4 border-b border-ink/15 pb-3 heading-2";
+const quiet = "text-sm text-muted";
 
 /** Below this many clients, a group average is close to one person's result. */
 const SMALL_GROUP = 5;
@@ -27,10 +27,10 @@ const clients = (n: number) => `${n} ${n === 1 ? "client" : "clients"}`;
 function Movement({ pre, post }: { pre: number; post: number }) {
   return (
     <svg viewBox="-3 0 106 10" width="159" height="15" className="mt-1 block" role="img" aria-label={`Pre-program ${pre}, post-program ${post}`}>
-      <line x1="0" x2="100" y1="5" y2="5" stroke="var(--pinnacle-gray-blue)" strokeOpacity="0.5" strokeWidth="0.6" />
-      <line x1={pre} x2={post} y1="5" y2="5" stroke="var(--pinnacle-light)" strokeWidth="1.2" />
-      <circle cx={pre} cy="5" r="2.4" fill="var(--pinnacle-black)" stroke="var(--pinnacle-light)" strokeWidth="0.9" />
-      <circle cx={post} cy="5" r="2.4" fill="var(--pinnacle-violet)" stroke="var(--pinnacle-light)" strokeWidth="0.5" />
+      <line x1="0" x2="100" y1="5" y2="5" stroke="var(--muted)" strokeOpacity="0.5" strokeWidth="0.6" />
+      <line x1={pre} x2={post} y1="5" y2="5" stroke="var(--ink)" strokeWidth="1.2" />
+      <circle cx={pre} cy="5" r="2.4" fill="var(--canvas)" stroke="var(--ink)" strokeWidth="0.9" />
+      <circle cx={post} cy="5" r="2.4" fill="var(--pinnacle-violet)" stroke="var(--ink)" strokeWidth="0.5" />
     </svg>
   );
 }
@@ -40,13 +40,13 @@ function Legend() {
     <p className={`mb-6 flex flex-wrap items-center gap-x-5 gap-y-1 ${quiet}`}>
       <span className="flex items-center gap-2">
         <svg viewBox="0 0 10 10" className="h-3 w-3" aria-hidden>
-          <circle cx="5" cy="5" r="3.6" fill="var(--pinnacle-black)" stroke="var(--pinnacle-light)" strokeWidth="1.2" />
+          <circle cx="5" cy="5" r="3.6" fill="var(--canvas)" stroke="var(--ink)" strokeWidth="1.2" />
         </svg>
         Pre-program average
       </span>
       <span className="flex items-center gap-2">
         <svg viewBox="0 0 10 10" className="h-3 w-3" aria-hidden>
-          <circle cx="5" cy="5" r="3.6" fill="var(--pinnacle-violet)" stroke="var(--pinnacle-light)" strokeWidth="0.8" />
+          <circle cx="5" cy="5" r="3.6" fill="var(--pinnacle-violet)" stroke="var(--ink)" strokeWidth="0.8" />
         </svg>
         Post-program average
       </span>
@@ -59,7 +59,7 @@ function DomainName({ d }: { d: DomainSummary }) {
   return (
     <>
       {d.name}
-      {!d.highScoreIsHealthy && <span className="block text-xs text-pinnacle-gray-blue">Lower is healthier</span>}
+      {!d.highScoreIsHealthy && <span className="block text-xs text-muted">Lower is healthier</span>}
     </>
   );
 }
@@ -78,7 +78,7 @@ function Coverage({ counts }: { counts: CohortCounts }) {
       </p>
       {left.length > 0 && <p className={quiet}>Left out, so the comparison stays like for like: {left.join("; ")}.</p>}
       {counts.matched > 0 && counts.matched < SMALL_GROUP && (
-        <p className="mt-3 border-l-2 border-pinnacle-violet pl-3 text-sm text-pinnacle-gray-blue">
+        <p className="mt-3 notice text-sm text-muted">
           With fewer than {SMALL_GROUP} clients, these averages sit close to individual results.
         </p>
       )}
@@ -118,7 +118,7 @@ function Group({ summary, counts, acrossCohorts = false }: { summary: GroupSumma
                   </thead>
                   <tbody>
                     {s.domains.map((d) => (
-                      <tr key={d.id} className="border-t border-pinnacle-gray-blue/20 align-top">
+                      <tr key={d.id} className="border-t border-ink/10 align-top">
                         <td className="py-3 pr-3">
                           <DomainName d={d} />
                           <Movement pre={d.preAverage} post={d.postAverage} />
@@ -126,7 +126,7 @@ function Group({ summary, counts, acrossCohorts = false }: { summary: GroupSumma
                         <td className="py-3 pr-3 text-right tabular-nums">{d.preAverage.toFixed(1)}</td>
                         <td className="py-3 pr-3 text-right tabular-nums">{d.postAverage.toFixed(1)}</td>
                         <td className="py-3 pr-3 text-right tabular-nums">{formatChange(d.change)}</td>
-                        <td className="py-3 pl-3 text-pinnacle-gray-blue">
+                        <td className="py-3 pl-3 text-muted">
                           {d.rangeUp} up · {d.rangeHeld} same · {d.rangeDown} down
                         </td>
                       </tr>
@@ -172,7 +172,7 @@ function chosenPair(groups: Choice[], a: string | undefined, b: string | undefin
 }
 
 function ComparePicker({ groups, pair }: { groups: Choice[]; pair: [Choice, Choice] }) {
-  const select = "rounded border border-pinnacle-gray-blue/50 bg-pinnacle-black px-3 py-2 text-pinnacle-light";
+  const select = "field";
   const options = groups.map((g) => (
     <option key={g.key} value={g.key}>
       {g.label}
@@ -183,18 +183,18 @@ function ComparePicker({ groups, pair }: { groups: Choice[]; pair: [Choice, Choi
     <form action="/team/analytics" method="get" className="mb-8 flex flex-wrap items-end gap-4 text-sm">
       <input type="hidden" name="view" value="compare" />
       <label className="flex flex-col gap-2">
-        <span className="text-pinnacle-gray-blue">Compare</span>
+        <span className="text-muted">Compare</span>
         <select name="a" defaultValue={pair[0].key} className={select}>
           {options}
         </select>
       </label>
       <label className="flex flex-col gap-2">
-        <span className="text-pinnacle-gray-blue">with</span>
+        <span className="text-muted">with</span>
         <select name="b" defaultValue={pair[1].key} className={select}>
           {options}
         </select>
       </label>
-      <button type="submit" className="rounded bg-pinnacle-violet px-5 py-2 text-white">
+      <button type="submit" className="button">
         Show comparison
       </button>
     </form>
@@ -206,12 +206,12 @@ function Compare({ groups, pair }: { groups: Choice[]; pair: [Choice, Choice] })
   const sections = a.summary.sections;
   const domainOf = (g: Choice, id: string) => g.summary.sections.flatMap((s) => s.domains).find((d) => d.id === id)!;
   const cell = (g: Choice, id: string) => {
-    if (g.summary.pairs === 0) return <span className="text-pinnacle-gray-blue">–</span>;
+    if (g.summary.pairs === 0) return <span className="text-muted">–</span>;
     const x = domainOf(g, id);
     return (
       <>
         {formatChange(x.change)}
-        <span className="block text-xs text-pinnacle-gray-blue">
+        <span className="block text-xs text-muted">
           {x.preAverage.toFixed(1)} to {x.postAverage.toFixed(1)}
         </span>
       </>
@@ -230,7 +230,7 @@ function Compare({ groups, pair }: { groups: Choice[]; pair: [Choice, Choice] })
             {(a.key === "all" || b.key === "all") && " All cohorts includes the cohort it is compared with."}
           </p>
           {[a, b].some((g) => g.summary.pairs === 0) && (
-            <p className={`mb-8 border-l-2 border-pinnacle-violet pl-3 ${quiet}`}>
+            <p className={`mb-8 notice ${quiet}`}>
               {[a, b].filter((g) => g.summary.pairs === 0).map((g) => g.label).join(" and ")} has no client who submitted
               both assessments yet, so its column is empty.
             </p>
@@ -258,7 +258,7 @@ function Compare({ groups, pair }: { groups: Choice[]; pair: [Choice, Choice] })
                   </thead>
                   <tbody>
                     {s.domains.map((d) => (
-                      <tr key={d.id} className="border-t border-pinnacle-gray-blue/20 align-top">
+                      <tr key={d.id} className="border-t border-ink/10 align-top">
                         <td className="py-3 pr-3">
                           <DomainName d={d} />
                         </td>
@@ -294,7 +294,7 @@ function Views({ data, view }: { data: Analytics; view: string }) {
             {o.label}
           </span>
         ) : (
-          <Link key={o.key} href={o.key === "all" ? "/team/analytics" : `/team/analytics?view=${o.key}`} className="text-pinnacle-gray-blue underline underline-offset-4">
+          <Link key={o.key} href={o.key === "all" ? "/team/analytics" : `/team/analytics?view=${o.key}`} className="text-muted link">
             {o.label}
           </Link>
         ),
@@ -315,7 +315,8 @@ async function AnalyticsHome({ searchParams }: { searchParams: Params }) {
 
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)} wide>
-      <h1 className="mb-2 text-3xl font-light">Analytics</h1>
+      <p className="eyebrow mb-4">Summit</p>
+      <h1 className="mb-2 heading-1">Analytics</h1>
       <p className={`mb-8 ${quiet}`}>
         How clients as a group move on each domain from the pre- to the post-program assessment. Group averages only;
         no individual client is shown.
@@ -329,7 +330,7 @@ async function AnalyticsHome({ searchParams }: { searchParams: Params }) {
             <Compare groups={groupsOf(data)} pair={chosenPair(groupsOf(data), one(params.a), one(params.b))} />
           ) : cohort ? (
             <>
-              <h2 className="mb-1 text-xl font-light">{cohort.name}</h2>
+              <h2 className="mb-1 heading-3">{cohort.name}</h2>
               <p className={`mb-6 ${quiet}`}>From {longDate(cohort.startsOn)}</p>
               <Group summary={cohort.summary} counts={cohort.counts} />
             </>
