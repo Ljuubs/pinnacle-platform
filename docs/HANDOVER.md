@@ -807,6 +807,34 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     with answers; release from the client hub. 212 tests pass. Screenshots:
     `/mnt/project-files/delete-and-release/`.
 
+- Fake test data in the live database (3 Dec 2026, branch
+  `claude/project-thread-gah9qw`, PR #23): Mike asked for a fuller dashboard
+  to browse for errors. Three past cohorts ("Summit March / June /
+  September 2026 (fake)") of six invented clients each, and an invented
+  coach per cohort (Elena Marsh: Attachment and Psychological Health
+  opened; Tobias Reyne: all four; Clara Whitfield: none). Every client has
+  an active login (example.com address, no password; three with two-factor
+  on), pre- and post-program assessments submitted (one late client per
+  campaign, with reminders), both reports released (real PDFs from the
+  report code) and every email recorded as history, marked "Test data:
+  recorded only. No email was sent." Scores from the scoring engine; the
+  loader checked them and the releases against the stored answers as
+  `submit_assessment` and `release_report` do.
+  - Loaded without a production deploy: a temporary key-protected page on
+    the PR's Deploy Preview served the data; the Supabase SQL editor
+    fetched it (`http` extension, switched off again) and ran
+    `scripts/test-data/load.sql`. The page was then removed.
+  - Every row's id starts `5eed`. `scripts/test-data/remove.sql` (SQL
+    editor) removes it all, with anything later hung off it, and must be
+    run before real client data. Details: `scripts/test-data/README.md`.
+  - Tests: `src/lib/test-data/plan.test.ts`, `load.test.ts` (load, what
+    each person sees, removal leaves the database as it was).
+  - Checked on the live database after loading: 18 clients, 3 cohorts, 36
+    assessments, 36 releases, 156 recorded emails, no email waiting, every
+    table rule back on, Supabase's Users page lists the logins. The
+    dashboard pages themselves were not opened by Claude (they need Mike's
+    two-factor login).
+
 `SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
 
 ## Next steps
@@ -816,6 +844,9 @@ logins (switched off by Mike and checked, 30 Nov 2026).
    production deploy.
 
 ## Open items
+
+- Remove the fake test data (`scripts/test-data/remove.sql`) before any
+  real client data goes in.
 
 - Nohemi font and logo files: supplied by Mike (30 Nov 2026) and in use.
   Nohemi's licence forbids modifying the font files.
