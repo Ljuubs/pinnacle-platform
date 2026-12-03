@@ -629,6 +629,8 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     average, the change, a small pre/post line (open circle = pre, violet dot
     = post), and how many clients' score range moved up, stayed the same or
     moved down. Neuroticism is labelled "Lower is healthier".
+    Changes show a % sign ("+30.0%"; Mike, 2 Dec 2026): scores run from
+    0 to 100, so they are percentage points, not a relative change.
   - Only matched pairs count: a client is included only if they submitted
     both the pre- and post-program assessment of the same cohort's
     campaigns (self-assessments only, so 360° feedback added later never

@@ -250,8 +250,12 @@ export function summarise(domains: Domain[], pairs: ScoredPair[], formula: Scori
   return { pairs: pairs.length, formulaVersion: formula.version, sections };
 }
 
-/** "+12.5", "−3.0" (with a true minus sign) or "0.0", for showing a change. */
+/**
+ * "+12.5%", "−3.0%" (with a true minus sign) or "0.0%", for showing a change.
+ * Scores run from 0 to 100, so a change in points is a change in percentage
+ * points; the % sign is Mike's choice (2 Dec 2026).
+ */
 export function formatChange(change: number): string {
-  if (change === 0) return "0.0";
-  return `${change > 0 ? "+" : "−"}${Math.abs(change).toFixed(1)}`;
+  if (change === 0) return "0.0%";
+  return `${change > 0 ? "+" : "−"}${Math.abs(change).toFixed(1)}%`;
 }

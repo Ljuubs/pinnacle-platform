@@ -167,8 +167,8 @@ describe("showing changes", () => {
   });
 
   test("signs", () => {
-    assert.equal(formatChange(12.5), "+12.5");
-    assert.equal(formatChange(-3), "−3.0");
-    assert.equal(formatChange(0), "0.0");
+    assert.equal(formatChange(12.5), "+12.5%");
+    assert.equal(formatChange(-3), "−3.0%");
+    assert.equal(formatChange(0), "0.0%");
   });
 });
