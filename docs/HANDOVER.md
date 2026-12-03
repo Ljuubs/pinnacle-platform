@@ -849,6 +849,12 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     recorded emails show 20 thin lines a page, with Newer/Older pages and
     a choice of 20, 50 or 100 a page (`?page=`, `?per=`). "Team and
     logins" is now "User access" in the menu and on its pages.
+  - Narrative library page (`/team/content/narratives/[id]`) reads one
+    domain at a time: the 17 domains listed by section beside it (a
+    wrapped list on phones), each score range one line showing the start
+    of its narrative, opening to the whole narrative (or its edit box in
+    a draft); previous and next domain at the foot. `?domain=` and
+    `?range=` open a given one.
   - Recorded emails: one line each (when, email, to, status), opening to
     show the details and the email itself. Each email now keeps the subject
     and text it was sent with (`sent_subject`, `sent_text`, via
