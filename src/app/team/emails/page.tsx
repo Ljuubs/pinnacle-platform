@@ -1,13 +1,22 @@
-// Admins only: the notification emails. Whether sending is set up, who
-// receives what, the wording of each email, and every email recorded,
-// with what happened to it.
+// Admins only: the notification emails. Whether sending is set up, the
+// wording of every email (grouped, each opening to its own page to edit),
+// and every email recorded, one line each, opening to show what it said
+// and what happened.
 
+import Link from "next/link";
 import { Suspense } from "react";
 
-import { EMAIL_KINDS, LOGIN_EMAIL_RECIPIENTS, RECIPIENTS, renderEmail, renderLoginEmail, type EmailKind, type LoginEmailKind } from "@/lib/email/templates.ts";
-import { LOGIN_LINK_HOURS } from "@/lib/server/login-emails.ts";
+import {
+  renderEmail,
+  recipientsOf,
+  sampleEmail,
+  WORDING_GROUPS,
+  WORDING_NAME,
+  type EmailKind,
+} from "@/lib/email/templates.ts";
 import { listOutbox, type OutboxEmail } from "@/lib/server/email.ts";
 import { requireAdmin } from "@/lib/server/session.ts";
+import { loadWording, type CurrentWording } from "@/lib/server/wording.ts";
 
 import { kindLabel, longDate } from "../../format.ts";
 import { Frame, Loading } from "../../frame.tsx";
@@ -19,12 +28,8 @@ export const metadata = { title: "Emails · Pinnacle" };
 
 const heading = "mb-4 border-b border-ink/15 pb-3 heading-2";
 
-const NAME: Record<EmailKind, string> = {
-  invitation: "Invitation",
-  reminder: "Reminder",
-  submitted: "Assessment submitted",
-  report_ready: "Report ready",
-};
+/** How many recorded emails show before "Show all". */
+const FIRST = 25;
 
 const STATUS: Record<OutboxEmail["status"], string> = {
   pending: "Waiting to send",
@@ -35,126 +40,254 @@ const STATUS: Record<OutboxEmail["status"], string> = {
 };
 
 const when = (iso: string) =>
-  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(iso)) + " UTC";
+  new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+  }).format(new Date(iso)) + " UTC";
 
-async function Emails() {
-  const { emails, configured, siteUrl } = await listOutbox();
-  const sample = { toName: "Avery Fairbrook", clientName: "Avery Fairbrook", assessmentKind: "pre" as const, dueOn: "2027-01-11" };
+const shortDay = (iso: string) =>
+  new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(iso));
+
+function StatusMark({ status }: { status: OutboxEmail["status"] }) {
+  const mark = status === "sent" ? "marker marker-filled" : status === "pending" ? "marker" : "marker !border-muted/50";
+  return (
+    <span className={`inline-flex items-center gap-2 ${status === "sent" || status === "pending" ? "" : "text-muted"}`}>
+      <span className={`${mark} !h-2 !w-2`} aria-hidden />
+      {STATUS[status]}
+    </span>
+  );
+}
+
+function Wording({ wording, siteUrl }: { wording: Record<string, CurrentWording>; siteUrl: string }) {
+  return (
+    <section className="mb-16">
+      <h2 className={heading}>Wording</h2>
+      <p className="mb-8 text-sm text-muted">
+        Open an email to read or change its wording. Names, the assessment and the due date are filled in for each
+        person.
+      </p>
+      <div className="flex flex-col gap-10">
+        {WORDING_GROUPS.map((group) => (
+          <div key={group.title}>
+            <h3 className="eyebrow mb-3">{group.title}</h3>
+            <ul className="border-t border-ink/10">
+              {group.kinds.map((kind) => {
+                const w = wording[kind];
+                return (
+                  <li key={kind} className="border-b border-ink/10">
+                    <Link
+                      href={`/team/emails/${kind}`}
+                      className="group grid gap-x-6 gap-y-1 py-4 transition-colors hover:bg-ink/[0.03] sm:grid-cols-[14rem_minmax(0,1fr)_auto] sm:items-baseline sm:px-2"
+                    >
+                      <span>
+                        <span className="link">{WORDING_NAME[kind]}</span>
+                      </span>
+                      <span className="min-w-0 text-sm">
+                        <span className="block truncate">{sampleEmail(kind, w, siteUrl).subject}</span>
+                        <span className="block text-xs text-muted">To: {recipientsOf(kind)}</span>
+                      </span>
+                      <span className="text-xs whitespace-nowrap text-muted">
+                        {w.edited ? `Changed ${shortDay(w.edited.at)}` : "Original wording"}
+                        <span
+                          aria-hidden
+                          className="ml-3 inline-block transition-transform group-hover:translate-x-0.5"
+                        >
+                          →
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <p className="mt-6 text-xs text-muted">Due dates are written in full, for example {longDate("2027-01-11")}.</p>
+    </section>
+  );
+}
+
+function Recorded({
+  emails,
+  all,
+  configured,
+  siteUrl,
+  wording,
+}: {
+  emails: OutboxEmail[];
+  all: boolean;
+  configured: boolean;
+  siteUrl: string;
+  wording: Record<string, CurrentWording>;
+}) {
+  const shown = all ? emails : emails.slice(0, FIRST);
+  const counts = (Object.keys(STATUS) as OutboxEmail["status"][])
+    .map((s) => [s, emails.filter((e) => e.status === s).length] as const)
+    .filter(([, n]) => n > 0);
+  return (
+    <section>
+      <h2 className={heading}>Recorded emails</h2>
+      {emails.length === 0 ? (
+        <p className="text-sm text-muted">None yet.</p>
+      ) : (
+        <>
+          <p className="mb-6 text-sm text-muted">
+            {counts.map(([s, n]) => `${n} ${STATUS[s].toLowerCase()}`).join(" · ")}. Open a line to see the email and
+            what happened to it.
+          </p>
+          <div className="hidden grid-cols-[9rem_minmax(0,1.5fr)_minmax(0,1fr)_10rem] gap-x-4 px-2 pb-3 text-[0.6875rem] font-medium tracking-[0.16em] text-muted uppercase md:grid">
+            <span>When</span>
+            <span>Email</span>
+            <span>To</span>
+            <span>Status</span>
+          </div>
+          <ul className="border-t border-ink/10 text-sm">
+            {shown.map((e) => {
+              const message = e.sentSubject
+                ? {
+                    subject: e.sentSubject,
+                    text: e.sentText ?? "",
+                    exact: true,
+                  }
+                : {
+                    ...renderEmail(
+                      {
+                        kind: e.kind as EmailKind,
+                        toName: e.toName,
+                        clientName: e.clientName,
+                        assessmentKind: e.assessmentKind,
+                        dueOn: e.dueOn,
+                      },
+                      siteUrl,
+                      wording[e.kind],
+                    ),
+                    exact: false,
+                  };
+              return (
+                <li key={e.id} className="border-b border-ink/10">
+                  <details className="group">
+                    <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-2 py-3 hover:bg-ink/[0.03] md:grid-cols-[9rem_minmax(0,1.5fr)_minmax(0,1fr)_10rem] [&::-webkit-details-marker]:hidden">
+                      <span className="text-muted md:text-ink">{when(e.createdAt)}</span>
+                      <span className="order-first col-span-2 truncate md:order-none md:col-span-1">
+                        <span
+                          aria-hidden
+                          className="mr-2 inline-block text-muted transition-transform group-open:rotate-90"
+                        >
+                          ›
+                        </span>
+                        {WORDING_NAME[e.kind]}
+                        <span className="text-muted"> · {e.clientName}</span>
+                      </span>
+                      <span className="hidden truncate md:block">{e.toName}</span>
+                      <span>
+                        <StatusMark status={e.status} />
+                      </span>
+                    </summary>
+                    <div className="grid gap-6 px-2 pt-2 pb-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:pl-[calc(9rem+1.5rem)]">
+                      <dl className="grid grid-cols-[auto_1fr] content-start gap-x-4 gap-y-1 text-sm">
+                        <dt className="text-muted">To</dt>
+                        <dd className="break-all">
+                          {e.toName}, {e.toEmail}
+                        </dd>
+                        <dt className="text-muted">About</dt>
+                        <dd>
+                          {e.clientName}, {kindLabel(e.assessmentKind).toLowerCase()}
+                          {e.dueOn ? `, due ${longDate(e.dueOn)}` : ""}
+                        </dd>
+                        <dt className="text-muted">Status</dt>
+                        <dd>
+                          {STATUS[e.status]}
+                          {e.sentAt ? `, ${when(e.sentAt)}` : ""}
+                          {e.attempts > 1 ? ` (${e.attempts} attempts)` : ""}
+                        </dd>
+                        {e.note && (
+                          <>
+                            <dt className="text-muted">Note</dt>
+                            <dd>{e.note}</dd>
+                          </>
+                        )}
+                      </dl>
+                      <div className="border border-ink/10 bg-panel p-4">
+                        <p className="mb-3 font-bold">{message.subject}</p>
+                        <p className="text-sm whitespace-pre-line">{message.text}</p>
+                        {!message.exact && (
+                          <p className="mt-4 text-xs text-muted">
+                            {e.status === "sent"
+                              ? "Sent before the platform kept a copy of each email, so this shows today’s wording."
+                              : "Not sent, so this shows today’s wording."}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
+          {!all && emails.length > FIRST && (
+            <p className="mt-4 text-sm">
+              <Link href="/team/emails?all=1#recorded" className="link">
+                Show all {emails.length}
+              </Link>
+            </p>
+          )}
+        </>
+      )}
+      {configured && (
+        <div className="mt-8">
+          <ResultForm action={sendWaitingEmails} submit="Send waiting emails now" className="flex flex-col gap-2">
+            <span />
+          </ResultForm>
+        </div>
+      )}
+    </section>
+  );
+}
+
+async function Emails({ all }: { all: boolean }) {
+  const [{ emails, configured, siteUrl }, wording] = await Promise.all([listOutbox(all ? 500 : 100), loadWording()]);
   return (
     <>
-      <section className="mb-12 notice text-sm">
-        {configured ? (
-          <p>
-            Sending is on: emails go to whichever address each person has on the platform. Invented people only
-            until the security review.
-          </p>
-        ) : (
-          <p>
-            Sending is not set up yet, so no email leaves the platform. Emails are still recorded below; any not sent
-            within a day expire rather than go out late.
-          </p>
-        )}
+      <section className="mb-14 notice text-sm">
+        <p>
+          {configured
+            ? "Sending is on: emails go to whichever address each person has on the platform. Invented people only until the security review."
+            : "Sending is not set up yet, so no email leaves the platform. Emails are still recorded below; any not sent within a day expire rather than go out late."}
+        </p>
         <p className="mt-2 text-muted">Emails never contain scores or results, only a link to sign in at {siteUrl}.</p>
       </section>
-
-      <section className="mb-14">
-        <h2 className={heading}>Recorded emails</h2>
-        {emails.length === 0 ? (
-          <p className="text-muted">None yet.</p>
-        ) : (
-          <table className="mb-6 table">
-            <thead className="text-muted">
-              <tr>
-                <th className="py-2 pr-3 font-normal">When</th>
-                <th className="py-2 pr-3 font-normal">Email</th>
-                <th className="py-2 pr-3 font-normal">To</th>
-                <th className="py-2 font-normal">What happened</th>
-              </tr>
-            </thead>
-            <tbody>
-              {emails.map((e) => (
-                <tr key={e.id} className="border-t border-ink/10 align-top">
-                  <td className="py-2 pr-3 whitespace-nowrap">{when(e.createdAt)}</td>
-                  <td className="py-2 pr-3">
-                    {NAME[e.kind]}
-                    <span className="block text-xs text-muted">
-                      {e.clientName} · {kindLabel(e.assessmentKind).toLowerCase()}
-                    </span>
-                  </td>
-                  <td className="py-2 pr-3">
-                    {e.toName}
-                    <span className="block text-xs break-all text-muted">{e.toEmail}</span>
-                  </td>
-                  <td className="py-2">
-                    {STATUS[e.status]}
-                    {e.sentAt && <span className="block text-xs text-muted">{when(e.sentAt)}</span>}
-                    {e.note && <span className="block text-xs text-muted">{e.note}</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {configured && <ResultForm action={sendWaitingEmails} submit="Send waiting emails now" className="flex flex-col gap-2"><span /></ResultForm>}
-      </section>
-
-      <section>
-        <h2 className={heading}>Wording</h2>
-        <p className="mb-8 text-sm text-muted">
-          Draft wording, shown here with a sample client. Names, the assessment and the due date are filled in for each
-          email.
-        </p>
-        <div className="flex flex-col gap-10">
-          {EMAIL_KINDS.map((kind) => {
-            const email = renderEmail({ kind, ...sample, toName: kind === "submitted" ? "Mike Ljubsa" : sample.toName }, siteUrl);
-            return (
-              <article key={kind}>
-                <h3 className="mb-1 text-lg">{NAME[kind]}</h3>
-                <p className="mb-3 text-sm text-muted">To: {RECIPIENTS[kind]}</p>
-                <div className="bg-panel p-5 text-sm text-ink">
-                  <p className="mb-3 font-bold">{email.subject}</p>
-                  <p className="whitespace-pre-line">{email.text}</p>
-                </div>
-              </article>
-            );
-          })}
-          {(["login_invitation", "password_reset"] as LoginEmailKind[]).map((kind) => {
-            const email = renderLoginEmail({ kind, toName: sample.toName, link: `${siteUrl}/set-password?…`, validForHours: kind === "password_reset" ? LOGIN_LINK_HOURS : null });
-            return (
-              <article key={kind}>
-                <h3 className="mb-1 text-lg">{kind === "login_invitation" ? "Login invitation" : "Password reset"}</h3>
-                <p className="mb-3 text-sm text-muted">
-                  To: {LOGIN_EMAIL_RECIPIENTS[kind]}. Sent straight away (each login&rsquo;s page records it); no working link is ever stored. {kind === "login_invitation" ? "The invitation link works until they have chosen a password." : "The reset link works once, for one hour."}
-                </p>
-                <div className="bg-panel p-5 text-sm text-ink">
-                  <p className="mb-3 font-bold">{email.subject}</p>
-                  <p className="whitespace-pre-line">{email.text}</p>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-        <p className="mt-8 text-xs text-muted">Due dates are written in full, for example {longDate("2027-01-11")}.</p>
-      </section>
+      <Wording wording={wording} siteUrl={siteUrl} />
+      <div id="recorded">
+        <Recorded emails={emails} all={all} configured={configured} siteUrl={siteUrl} wording={wording} />
+      </div>
     </>
   );
 }
 
-async function EmailsFrame() {
+async function EmailsFrame({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
   const session = await requireAdmin();
+  const { all } = await searchParams;
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
       <p className="eyebrow mb-4">Settings</p>
       <h1 className="mb-10 heading-1">Emails</h1>
-      <Emails />
+      <Emails all={all === "1"} />
     </Frame>
   );
 }
 
-export default function EmailsPage() {
+export default function EmailsPage({ searchParams }: PageProps<"/team/emails">) {
   return (
     <Suspense fallback={<Loading />}>
-      <EmailsFrame />
+      <EmailsFrame searchParams={searchParams as Promise<{ all?: string }>} />
     </Suspense>
   );
 }

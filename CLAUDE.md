@@ -68,7 +68,12 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
   Removing access keeps the login and its history; nothing is deleted.
   The one exception: an Admin may delete a client profile made by mistake
   while it is empty (no answer saved, no report released), with its login.
+  And once a login's access is removed, an Admin may delete that login for
+  good; the client profile, answers and reports always stay (Mike, 3 Dec 2026).
 - Analytics: admin-only, group averages, matched pre/post pairs only.
+- Admins can change the wording of every email on the Emails page (Mike,
+  3 Dec 2026); the original wording in the code is the default. Wording may
+  use only the listed placeholders, never results, and the house terms.
 - Notification emails send from mike@pinnaclepsychedelicleaders.com for now
   and never contain sensitive results. Any address can be emailed or invited
   from the dashboard; there is no allowed list (Mike, 3 Dec 2026), so

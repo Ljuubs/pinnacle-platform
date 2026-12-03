@@ -282,6 +282,12 @@ export async function removeAccess(userId: string): Promise<void> {
   await runAdminFunction("remove_access", { p_user_id: userId });
 }
 
+/** Deletes a login for good, once its access has been removed (Mike, 3 Dec 2026). The client profile, answers and reports stay. */
+export async function deleteRemovedLogin(userId: string): Promise<void> {
+  if (!UUID.test(userId)) throw new AccountError("No such login.");
+  await runAdminFunction("delete_removed_login", { p_user_id: userId });
+}
+
 export async function restoreAccess(userId: string): Promise<void> {
   if (!UUID.test(userId)) throw new AccountError("No such login.");
   await runAdminFunction("restore_access", { p_user_id: userId });

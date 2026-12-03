@@ -11,6 +11,7 @@ import {
   AccountError,
   assignCoach,
   createAccount,
+  deleteRemovedLogin,
   removeAccess,
   resetTwoFactor,
   restoreAccess,
@@ -32,6 +33,7 @@ import {
 } from "@/lib/server/campaigns.ts";
 import { retryPendingEmails } from "@/lib/server/email.ts";
 import { ReleaseError, releaseReport, sendReminder, withdrawReport } from "@/lib/server/releases.ts";
+import { restoreWording, saveWording, WordingError } from "@/lib/server/wording.ts";
 
 const text = (form: FormData, name: string) => {
   const value = form.get(name);
@@ -46,7 +48,7 @@ async function attempt(run: () => Promise<string | void>): Promise<FormResult> {
     const done = await run();
     return done ? { done } : null;
   } catch (error) {
-    if (error instanceof CampaignError || error instanceof ReleaseError) return { error: error.message };
+    if (error instanceof CampaignError || error instanceof ReleaseError || error instanceof WordingError) return { error: error.message };
     throw error;
   }
 }
@@ -189,6 +191,16 @@ export async function giveBackAccess(_previous: FormResult, form: FormData): Pro
   redirect(`/team/accounts/${text(form, "userId")}?done=restored`);
 }
 
+export async function deleteLoginForGood(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const result = await onLogin(form, async (id) => {
+    await deleteRemovedLogin(id);
+    return "deleted";
+  });
+  if (result?.error) return result;
+  revalidatePath("/team/accounts");
+  redirect("/team/accounts?done=login-deleted");
+}
+
 export async function addCoachClient(form: FormData): Promise<void> {
   await assignCoach(text(form, "coachId"), text(form, "clientId"));
   revalidatePath("/team/accounts");
@@ -245,4 +257,29 @@ export async function sendWaitingEmails(): Promise<FormResult> {
   revalidatePath("/team/emails");
   if (!r.configured) return { error: "The email service is not set up yet, so nothing was sent." };
   return { done: `Sent ${r.sent}, held ${r.held}, failed ${r.failed}.` };
+}
+
+export async function saveEmailWording(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const kind = text(form, "kind");
+  const result = await attempt(async () => {
+    await saveWording(kind, {
+      subject: text(form, "subject"),
+      body: text(form, "body"),
+      button: text(form, "button"),
+      note: text(form, "note"),
+      signOff: text(form, "signOff"),
+    });
+    return "Saved. Every email of this kind uses the new wording from now on.";
+  });
+  revalidatePath("/team/emails");
+  revalidatePath(`/team/emails/${kind}`);
+  return result;
+}
+
+export async function restoreEmailWording(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const kind = text(form, "kind");
+  const result = await attempt(() => restoreWording(kind));
+  if (result?.error) return result;
+  revalidatePath("/team/emails");
+  redirect(`/team/emails/${kind}?done=restored`);
 }

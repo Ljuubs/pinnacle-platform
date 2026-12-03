@@ -2,7 +2,17 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import { readEmailSettings } from "./settings.ts";
-import { EMAIL_KINDS, firstName, renderEmail, renderLoginEmail, type EmailFacts, type LoginEmailKind } from "./templates.ts";
+import {
+  checkWording,
+  DEFAULT_WORDING,
+  EMAIL_KINDS,
+  firstName,
+  renderEmail,
+  renderLoginEmail,
+  WORDING_KINDS,
+  type EmailFacts,
+  type LoginEmailKind,
+} from "./templates.ts";
 
 const facts = (kind: EmailFacts["kind"], over: Partial<EmailFacts> = {}): EmailFacts => ({
   kind,
@@ -105,5 +115,46 @@ describe("email settings", () => {
     assert.equal(readEmailSettings({ SITE_URL: "https://x.org/" }).siteUrl, "https://x.org");
     assert.equal(readEmailSettings({ RESEND_API_KEY: " re_abc\n" }).apiKey, "re_abc");
     assert.throws(() => readEmailSettings({ SITE_URL: "not a site" }));
+  });
+});
+
+describe("edited wording", () => {
+  test("the original wording passes its own checks", () => {
+    for (const kind of WORDING_KINDS) assert.deepEqual(checkWording(kind, DEFAULT_WORDING[kind]), []);
+  });
+
+  test("an edit is used, with placeholders filled in and line breaks kept", () => {
+    const wording = {
+      ...DEFAULT_WORDING.invitation,
+      subject: "Welcome, {first name}: Your {Pre-Program} Questions",
+      body: "Hello {first name},\n\nPlease begin your {pre-program} assessment.\nIt is due on {due date}.",
+      signOff: "Warmly,\nSharon",
+    };
+    const email = renderEmail(facts("invitation", { assessmentKind: "post" }), "https://example.org", wording);
+    assert.equal(email.subject, "Welcome, Avery: Your Post-Program Questions");
+    assert.match(email.text, /^Hello Avery,\n\nPlease begin your post-program assessment\.\nIt is due on 11 January 2027\./);
+    assert.match(email.text, /Warmly,\nSharon$/);
+    assert.match(email.html, /assessment\.<br>It is due/);
+    const noDue = renderEmail(facts("invitation", { dueOn: null }), "https://example.org", wording);
+    assert.doesNotMatch(noDue.text, /due on/);
+    assert.match(noDue.text, /Please begin/);
+  });
+
+  test("a reset asked for on the sign-in page greets with Hello, whatever the wording", () => {
+    const email = renderLoginEmail({ kind: "password_reset", toName: "", link: "https://example.org/x", validForHours: 1 }, DEFAULT_WORDING.password_reset);
+    assert.match(email.text, /^Hello,/);
+  });
+
+  test("checks refuse unknown placeholders, empty fields, results and the forbidden words", () => {
+    const base = DEFAULT_WORDING.invitation;
+    assert.match(checkWording("invitation", { ...base, body: "Your {score} is ready" }).join(" "), /\{score\} cannot be used/);
+    assert.match(checkWording("invitation", { ...base, body: "Dear {client name}" }).join(" "), /\{client name\} cannot be used/);
+    assert.match(checkWording("invitation", { ...base, subject: " " }).join(" "), /Subject cannot be empty/);
+    assert.match(checkWording("invitation", { ...base, note: "Your scores are inside." }).join(" "), /never mention scores/);
+    assert.match(checkWording("reminder", { ...DEFAULT_WORDING.reminder, body: "Before the retreat" }).join(" "), /immersions/);
+    assert.match(checkWording("submitted", { ...DEFAULT_WORDING.submitted, body: "Psychedelic-assisted" }).join(" "), /enhanced/);
+    assert.match(checkWording("invitation", { ...base, body: "Dear {first name" }).join(" "), /curly bracket/);
+    assert.match(checkWording("invitation", { ...base, subject: "Two\nlines" }).join(" "), /one line/);
+    assert.match(checkWording("invitation", { ...base, body: "x".repeat(3001) }).join(" "), /too long/);
   });
 });

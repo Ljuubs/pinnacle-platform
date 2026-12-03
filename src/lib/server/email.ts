@@ -21,6 +21,7 @@ import { readEmailSettings } from "../email/settings.ts";
 import { renderEmail, type EmailKind } from "../email/templates.ts";
 import { requireAdmin } from "./session.ts";
 import { userDatabase } from "./supabase.ts";
+import { loadWording } from "./wording.ts";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -63,8 +64,22 @@ export async function sendWithResend(apiKey: string, from: string, to: string, e
   return body.id;
 }
 
-async function finish(db: SupabaseClient, id: string, result: "sent" | "held" | "failed", messageId: string | null, note: string | null) {
-  const done = await db.rpc("finish_email", { p_id: id, p_result: result, p_provider_message_id: messageId, p_note: note });
+async function finish(
+  db: SupabaseClient,
+  id: string,
+  result: "sent" | "held" | "failed",
+  messageId: string | null,
+  note: string | null,
+  sent: { subject: string; text: string } | null = null,
+) {
+  const done = await db.rpc("finish_email", {
+    p_id: id,
+    p_result: result,
+    p_provider_message_id: messageId,
+    p_note: note,
+    p_subject: sent?.subject ?? null,
+    p_text: sent?.text ?? null,
+  });
   if (done.error) console.error(`Could not record the result of email ${id}: ${done.error.message}`);
 }
 
@@ -78,14 +93,17 @@ export async function deliverPendingEmails(): Promise<DeliveryResult> {
     const db = await userDatabase();
     const claimed = await db.rpc("claim_emails", { p_limit: 20 });
     if (claimed.error) throw new Error(claimed.error.message);
-    for (const e of (claimed.data ?? []) as ClaimedEmail[]) {
+    const emails = (claimed.data ?? []) as ClaimedEmail[];
+    const wording = emails.length ? await loadWording(db) : null;
+    for (const e of emails) {
       try {
         const email = renderEmail(
           { kind: e.kind, toName: e.to_name, clientName: e.client_name, assessmentKind: e.assessment_kind, dueOn: e.due_on },
           settings.siteUrl,
+          wording?.[e.kind],
         );
         const messageId = await sendWithResend(settings.apiKey, settings.from, e.to_email, email, `pinnacle-email-${e.id}`);
-        await finish(db, e.id, "sent", messageId, null);
+        await finish(db, e.id, "sent", messageId, null, email);
         result.sent++;
       } catch (error) {
         await finish(db, e.id, "failed", null, error instanceof Error ? error.message : String(error));
@@ -111,6 +129,9 @@ export interface OutboxEmail {
   attempts: number;
   sentAt: string | null;
   note: string | null;
+  /** What it said, as sent (kept for emails sent from 3 Dec 2026). */
+  sentSubject: string | null;
+  sentText: string | null;
 }
 
 /** Admins: the latest emails, newest first, and whether sending is set up. */
@@ -120,7 +141,7 @@ export async function listOutbox(limit = 100): Promise<{ emails: OutboxEmail[]; 
   const db = await userDatabase();
   const rows = await db
     .from("email_outbox")
-    .select("id, kind, to_email, to_name, client_name, assessment_kind, due_on, created_at, status, attempts, sent_at, note")
+    .select("id, kind, to_email, to_name, client_name, assessment_kind, due_on, created_at, status, attempts, sent_at, note, sent_subject, sent_text")
     .order("created_at", { ascending: false })
     .limit(limit);
   if (rows.error) throw new Error(`Could not load the emails: ${rows.error.message}`);
@@ -140,6 +161,8 @@ export async function listOutbox(limit = 100): Promise<{ emails: OutboxEmail[]; 
       attempts: r.attempts,
       sentAt: r.sent_at,
       note: r.note,
+      sentSubject: r.sent_subject,
+      sentText: r.sent_text,
     })),
   };
 }

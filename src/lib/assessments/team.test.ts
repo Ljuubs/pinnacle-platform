@@ -237,4 +237,46 @@ describe("team management", { skip: skipDatabase }, () => {
     assert.equal(psql(`select count(*) from public.clients where id = ${q(averyClient)}`), "1");
     refused(() => as(mike, `select public.delete_empty_client(${q(mistake)})`), /no such client/i);
   });
+
+  test("deleting a login for good: Admins only, only once its access is removed; the client record stays", () => {
+    const client = psql("insert into public.clients (display_name) values ('Tested (fake)') returning id").split("\n")[0];
+    psql(`insert into public.account_invites (email, role, display_name, client_id) values ('tested@example.com', 'client', 'Mike Test', ${q(client)})`);
+    const login = createLogin("tested@example.com");
+    const set = psql("select id from public.question_sets limit 1");
+    const assignment = psql(`insert into public.assignments (subject_client_id, respondent_client_id, question_set_id, kind) values (${q(client)}, ${q(client)}, ${q(set)}, 'pre') returning id`).split("\n")[0];
+    const question = psql(`select id from public.questions where question_set_id = ${q(set)} limit 1`);
+    psql(`insert into public.answers (assignment_id, question_id, answer) values (${q(assignment)}, ${q(question)}, 4)`);
+
+    refused(() => as(mike, `select public.delete_removed_login(${q(login)})`), /Remove this login.s access first/);
+    as(mike, `select public.remove_access(${q(login)})`);
+    refused(() => as(coach, `select public.delete_removed_login(${q(login)})`), /Only an Admin/);
+    refused(() => as(mike, `select public.delete_removed_login(${q(login)})`, "aal1"), /Only an Admin/);
+    refused(() => as(mike, `select public.delete_removed_login(${q(mike)})`), /your own login/);
+    refused(() => psql(`set role anon; select public.delete_removed_login(${q(login)})`), /permission denied/);
+
+    as(mike, `select public.delete_removed_login(${q(login)})`);
+    assert.equal(psql(`select count(*) from auth.users where id = ${q(login)}`), "0");
+    assert.equal(psql(`select count(*) from public.removed_access where user_id = ${q(login)}`), "0");
+    // The client, their assessment and answers are all kept.
+    assert.equal(psql(`select count(*) from public.clients where id = ${q(client)}`), "1");
+    assert.equal(psql(`select count(*) from public.answers where assignment_id = ${q(assignment)}`), "1");
+    refused(() => as(mike, `select public.delete_removed_login(${q(login)})`), /access first/);
+  });
+
+  test("email wording: anyone reads it, only Admins change it, and who changed it is recorded", () => {
+    const row = "insert into public.email_wording (kind, subject, body, button, sign_off) values ('reminder', 'S', 'B', 'Go', 'Regards')";
+    refused(() => as(coach, row), /row-level security/);
+    refused(() => as(mike, row, "aal1"), /row-level security/);
+    refused(() => psql(`set role anon; ${row}`), /permission denied/);
+    as(mike, row);
+    assert.equal(psql("select updated_by_name from public.email_wording where kind = 'reminder'"), "Mike Ljubsa");
+    as(justin, "update public.email_wording set subject = 'New' where kind = 'reminder'");
+    assert.equal(psql("select subject || ':' || updated_by_name from public.email_wording where kind = 'reminder'"), "New:Justin (fake)");
+    assert.equal(psql("set role anon; select subject from public.email_wording where kind = 'reminder'"), "New");
+    assert.equal(as(coach, "update public.email_wording set subject = 'x' returning 1"), "");
+    refused(() => as(mike, "insert into public.email_wording (kind, subject, body, button, sign_off) values ('other', 'S', 'B', 'Go', 'R')"), /check/);
+    refused(() => as(mike, "update public.email_wording set subject = ' '"), /check/);
+    as(mike, "delete from public.email_wording where kind = 'reminder'");
+    assert.equal(psql("select count(*) from public.email_wording"), "0");
+  });
 });

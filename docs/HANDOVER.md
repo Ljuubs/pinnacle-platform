@@ -813,6 +813,35 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     with answers; release from the client hub. 212 tests pass. Screenshots:
     `/mnt/project-files/delete-and-release/`.
 
+- Polish before the handover (3 Dec 2026, Mike's sweep of the live site;
+  on the branch with the loading symbol, PR #21's work, to go live with
+  step 11). Migration `20261208010000_email_wording_and_deleting_logins.sql`.
+  - Emails page: the wording of all six emails is grouped (to clients, to
+    the team, logins), one line each; each opens its own page
+    (`/team/emails/[kind]`) to edit subject, message, button, small print
+    and sign-off, with a live preview (pre or post) and the placeholders
+    that email may use. Saved wording lives in `email_wording` (readable by
+    anyone, since a password reset is sent while signed out; changed only
+    by Admins); "Restore the original wording" deletes the row. Checks
+    (`checkWording`): known placeholders only, no results, the house terms.
+  - Recorded emails: one line each (when, email, to, status), opening to
+    show the details and the email itself. Each email now keeps the subject
+    and text it was sent with (`sent_subject`, `sent_text`, via
+    `finish_email`); older ones show today's wording, and say so.
+  - Team and logins: each client login names the client it belongs to (the
+    "Mike Test" logins belonged to Avery Fairbrook, whose answers and
+    released report are why Avery cannot be deleted); the coach and
+    therapist section is reworded and its text is one size.
+  - Delete a login for good (Mike chose, 3 Dec 2026): only once its access
+    is removed, never your own; the client's profile, answers and reports
+    stay (`delete_removed_login`). A team login that edited assessment
+    content cannot be deleted (the content keeps its name).
+  - Checked against a full local Supabase in a real browser (18 checks:
+    editing, refusing a bad placeholder, saving, restoring, recorded emails
+    opening, deleting a removed login, no Delete on an active one, phone
+    width). 217 tests pass; build and lint pass. Screenshots:
+    `/mnt/project-files/polish/`.
+
 `SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
 
 ## Next steps
