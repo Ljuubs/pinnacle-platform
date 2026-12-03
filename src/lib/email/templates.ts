@@ -229,12 +229,40 @@ export const DATA_TAGS: { tag: string; meaning: string; usableIn: Context[] }[] 
 ];
 
 /** A merge tag an Admin has made, with the text it stands for. */
+export type CustomTagKind = "text" | "link" | "file";
+
 export interface CustomTag {
   name: string;
+  /** The text; or the web address of a link or a file. */
   value: string;
+  /** Text (the default), a web address, or an uploaded file. */
+  kind?: CustomTagKind;
+  /** For a file: its name, which the email shows as the link. */
+  fileName?: string | null;
 }
 
-export const CUSTOM_TAG_LIMITS = { name: 30, value: 300 };
+export const CUSTOM_TAG_LIMITS = { name: 30, value: 300, fileName: 120 };
+
+/** Files an Admin may upload for a merge tag: common documents and images, up to 4 MB. */
+export const EMAIL_FILE = {
+  maxBytes: 4 * 1024 * 1024,
+  types: {
+    "application/pdf": "PDF",
+    "application/msword": "Word",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word",
+    "application/vnd.ms-powerpoint": "PowerPoint",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": "PowerPoint",
+    "application/vnd.ms-excel": "Excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel",
+    "text/plain": "text",
+    "text/csv": "CSV",
+    "image/png": "image",
+    "image/jpeg": "image",
+    "image/gif": "image",
+    "image/webp": "image",
+  } as Record<string, string>,
+  accept: ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.png,.jpg,.jpeg,.gif,.webp",
+};
 
 /** Problems with a custom merge tag an Admin wants to save. */
 export function checkCustomTag(tag: CustomTag): string[] {
@@ -245,11 +273,24 @@ export function checkCustomTag(tag: CustomTag): string[] {
     );
   if (DATA_TAGS.some((d) => d.tag === tag.name))
     problems.push(`{${tag.name}} is already a merge tag the platform fills in.`);
-  if (!tag.value.trim()) problems.push("Give the merge tag the text it stands for.");
-  if (tag.value.length > CUSTOM_TAG_LIMITS.value)
-    problems.push(`The text is at most ${CUSTOM_TAG_LIMITS.value} characters.`);
-  if (/[{}]/.test(tag.value)) problems.push("The text cannot contain curly brackets.");
-  problems.push(...wordingProblems(tag.value));
+  const kind = tag.kind ?? "text";
+  const value = tag.value.trim();
+  if (kind === "text") {
+    if (!value) problems.push("Give the merge tag the words it points to.");
+    if (/[{}]/.test(value)) problems.push("The words cannot contain curly brackets.");
+    problems.push(...wordingProblems(value));
+  } else if (kind === "link") {
+    if (!/^https:\/\/[^\s/$.?#][^\s]*$/i.test(value))
+      problems.push("A web address starts with https://, for example https://calendly.com/pinnacle.");
+  } else if (kind === "file") {
+    const name = tag.fileName?.trim() ?? "";
+    if (!name) problems.push("Choose a file to upload.");
+    if (name.length > CUSTOM_TAG_LIMITS.fileName)
+      problems.push(`The file’s name is at most ${CUSTOM_TAG_LIMITS.fileName} characters.`);
+    if (/[{}<>]/.test(name)) problems.push("The file’s name cannot contain brackets.");
+    if (value && !/^https?:\/\//.test(value)) problems.push("The file could not be stored.");
+  } else problems.push("Choose words, a web address or a file.");
+  if (value.length > CUSTOM_TAG_LIMITS.value) problems.push(`That is at most ${CUSTOM_TAG_LIMITS.value} characters.`);
   return problems;
 }
 
@@ -363,9 +404,20 @@ function values(f: Fill, custom: CustomTag[]): (tag: string) => string {
         return f.cohortName ?? "";
       case "cohort dates":
         return f.cohortDates ? cohortDates(f.cohortDates) : "";
-      default:
-        return custom.find((c) => c.name === tag)?.value ?? "";
+      default: {
+        const c = custom.find((t) => t.name === tag);
+        if (!c) return "";
+        return c.kind === "file" ? (c.fileName ?? "the file") : c.value;
+      }
     }
+  };
+}
+
+/** Where a merge tag that is a web address or a file leads; "" for text. */
+function hrefs(custom: CustomTag[]): (tag: string) => string {
+  return (tag) => {
+    const c = custom.find((t) => t.name === tag);
+    return c && (c.kind === "link" || c.kind === "file") ? c.value : "";
   };
 }
 
@@ -381,7 +433,7 @@ export function build(
     .replace(/\{([^{}]*)\}/g, (_, tag: string) => titleCase(value(tag)))
     .replace(/\s+/g, " ")
     .trim();
-  return { subject, ...render(t.body, { values: value, link: links }) };
+  return { subject, ...render(t.body, { values: value, link: links, href: hrefs(custom) }) };
 }
 
 /** Where buttons lead, on the platform at siteUrl. */

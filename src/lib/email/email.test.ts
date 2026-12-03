@@ -13,8 +13,10 @@ import {
   renderEmail,
   renderLoginEmail,
   sampleEmail,
+  type CustomTag,
   type EmailFacts,
   type LoginEmailKind,
+  type Template,
 } from "./templates.ts";
 
 const facts = (kind: EmailFacts["kind"], over: Partial<EmailFacts> = {}): EmailFacts => ({
@@ -264,8 +266,54 @@ describe("the template library", () => {
     assert.deepEqual(checkCustomTag({ name: "immersion venue", value: "the Villa" }), []);
     assert.match(checkCustomTag({ name: "First name", value: "x" }).join(" "), /lower-case/);
     assert.match(checkCustomTag({ name: "due date", value: "x" }).join(" "), /already a merge tag/);
-    assert.match(checkCustomTag({ name: "venue", value: "" }).join(" "), /text it stands for/);
+    assert.match(checkCustomTag({ name: "venue", value: "" }).join(" "), /words it points to/);
     assert.match(checkCustomTag({ name: "venue", value: "the retreat" }).join(" "), /immersions/);
+  });
+
+  test("merge tags can point to a web address or a file", () => {
+    const link = (value: string) => checkCustomTag({ name: "booking", kind: "link", value });
+    assert.deepEqual(link("https://calendly.com/pinnacle"), []);
+    assert.match(link("http://calendly.com/pinnacle").join(" "), /https:\/\//);
+    assert.match(link("calendly.com").join(" "), /https:\/\//);
+    assert.match(link("javascript:alert(1)").join(" "), /https:\/\//);
+    const file = (fileName: string) =>
+      checkCustomTag({ name: "guide", kind: "file", value: "https://x/y.pdf", fileName });
+    assert.deepEqual(file("Summit guide.pdf"), []);
+    assert.match(file("").join(" "), /Choose a file/);
+    assert.match(file("<b>.pdf").join(" "), /brackets/);
+  });
+
+  test("a web address or file merge tag becomes a link; words stay words", () => {
+    const body = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Book: " },
+            { type: "mergeTag", attrs: { tag: "booking" } },
+            { type: "text", text: ". Read " },
+            { type: "mergeTag", attrs: { tag: "guide" } },
+            { type: "text", text: " at " },
+            { type: "mergeTag", attrs: { tag: "venue" } },
+          ],
+        },
+      ],
+    } as Template["body"];
+    const custom: CustomTag[] = [
+      { name: "booking", kind: "link", value: "https://calendly.com/pinnacle" },
+      { name: "guide", kind: "file", value: "https://files.example/abc/guide.pdf", fileName: "Summit guide.pdf" },
+      { name: "venue", value: "the Villa" },
+    ];
+    const email = sampleEmail("custom", { subject: "Hi", body }, "https://pinnacle.example", custom);
+    assert.match(
+      email.html,
+      /<a [^>]*href="https:\/\/calendly\.com\/pinnacle"[^>]*>https:\/\/calendly\.com\/pinnacle<\/a>/,
+    );
+    assert.match(email.html, /<a [^>]*href="https:\/\/files\.example\/abc\/guide\.pdf"[^>]*>Summit guide\.pdf<\/a>/);
+    assert.match(email.html, / at the Villa/);
+    assert.doesNotMatch(email.html, /href="the Villa"/);
+    assert.match(email.text, /Read Summit guide\.pdf \(https:\/\/files\.example\/abc\/guide\.pdf\)/);
   });
 
   test("a reset asked for on the sign-in page greets with Hello", () => {

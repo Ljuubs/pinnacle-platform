@@ -861,9 +861,24 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     narratives); `narrative_changes` records each change with the wording
     it replaced, who and when (Admins read it). The library page shows an
     edit box for every narrative and "Last changed … by …".
-  - Merge tags: step-by-step instructions on the Emails page; Admins' merge
-    tags are fixed text, the same for everyone (per-person details come
-    only from the platform's merge tags).
+  - Merge tags: Admins' merge tags are fixed, the same for everyone
+    (per-person details come only from the platform's merge tags). Round
+    4 (Mike): each one "points to" words, a web address (https only) or an
+    uploaded file (PDF, Office, text, CSV or image, up to 4 MB), shown in
+    emails as a link. Migration `20261208030000_merge_tag_links_and_files.sql`
+    adds `kind`, `file_name`, `file_path` and the public `email-files`
+    storage bucket (Admins upload and remove; anyone with the link can
+    download, so files are for shareable material only, never results).
+    Server actions accept up to 5 MB (`next.config.ts`; Netlify's own
+    limit on one request is 6 MB). A short line under the form replaces
+    the long instructions.
+  - Round 4 (Mike): each narrative reads as text with an Edit button;
+    the "a high score is the healthy end" line is gone from the domains
+    page (the setting stays in the database; it changes no score or
+    report, and only adds "Lower is healthier" under Neuroticism in
+    Analytics). Analytics: the pre/post dot chart is its own wide column
+    with a 0 to 100 scale and score range marks, larger dots and a violet
+    bar; the "Score range moved" column is gone.
   - Recorded emails: one line each (when, email, to, status), opening to
     show the details and the email itself. Each email now keeps the subject
     and text it was sent with (`sent_subject`, `sent_text`, via
@@ -879,9 +894,11 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   - Checked against a full local Supabase in a real browser (round 1: 18
     checks; round 2: 23 checks: formatting, merge tags, button targets,
     creating, sending to part of a cohort, saving and restoring a built-in,
-    refusing to delete a merge tag in use, deleting, phone width). 220
-    tests pass; build and lint pass. Screenshots:
-    `/mnt/project-files/polish/` (round 2 files start `b2-`).
+    refusing to delete a merge tag in use, deleting, phone width; round 4:
+    narrative read and edit views, merge tags of all three kinds with a
+    file uploaded and downloaded, the new Analytics chart with the fake
+    cohorts loaded locally). 224 tests pass; build and lint pass. Screenshots:
+    `/mnt/project-files/polish/` (round 2 files start `b2-`, round 4 `b4-`).
 
 `SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
 

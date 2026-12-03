@@ -9,15 +9,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { LIMITS, rangeLabel } from "@/lib/content/builder.ts";
+import { rangeLabel } from "@/lib/content/builder.ts";
 import { getLibrary, NotFoundError, type LibraryDetail } from "@/lib/server/builders.ts";
 import { requireAdmin } from "@/lib/server/session.ts";
 
 import { longDate } from "../../../../format.ts";
 import { Frame, Loading } from "../../../../frame.tsx";
-import { field, ResultForm } from "../../../forms.tsx";
+import { ResultForm } from "../../../forms.tsx";
 import { teamLinks } from "../../../nav.ts";
-import { discardLibraryDraft, publishAndUse, saveNarrative, useForReports } from "../../actions.ts";
+import { NarrativeEditor } from "./narrative-editor.tsx";
+import { discardLibraryDraft, publishAndUse, useForReports } from "../../actions.ts";
 
 export const metadata = { title: "Narrative library · Pinnacle" };
 
@@ -122,25 +123,14 @@ function Narratives({
                       {preview(body)}
                     </span>
                   </summary>
-                  <div className="px-2 pb-6 sm:pl-[calc(9rem+1.5rem)]">
-                    <ResultForm action={saveNarrative} submit="Save" className="flex flex-col gap-2">
-                      <input type="hidden" name="libraryId" value={library.id} />
-                      <input type="hidden" name="domainId" value={d.id} />
-                      <input type="hidden" name="range" value={r} />
-                      <label className="flex flex-col gap-2">
-                        <span className="sr-only">
-                          {d.name}, score {rangeLabel(r).toLowerCase()}
-                        </span>
-                        <textarea
-                          name="body"
-                          defaultValue={body}
-                          rows={12}
-                          maxLength={LIMITS.narrative}
-                          required
-                          className={`${field} text-sm leading-relaxed`}
-                        />
-                      </label>
-                    </ResultForm>
+                  <div className="px-2 pt-1 pb-6 sm:pl-6">
+                    <NarrativeEditor
+                      libraryId={library.id}
+                      domainId={d.id}
+                      range={r}
+                      label={`${d.name}, score ${rangeLabel(r).toLowerCase()}`}
+                      body={body}
+                    />
                     {library.changes[`${d.id}:${r}`] && (
                       <p className="mt-2 text-xs text-muted">
                         Last changed {longDate(library.changes[`${d.id}:${r}`].at.slice(0, 10))}

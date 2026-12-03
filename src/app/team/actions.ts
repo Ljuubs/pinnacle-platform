@@ -298,7 +298,17 @@ export async function deleteEmail(_previous: FormResult, form: FormData): Promis
 
 export async function saveTag(_previous: FormResult, form: FormData): Promise<FormResult> {
   const result = await attempt(async () => {
-    await saveMergeTag({ name: text(form, "name"), value: text(form, "value") }, text(form, "isNew") === "1");
+    const kind = text(form, "kind");
+    const file = form.get("file");
+    await saveMergeTag(
+      {
+        name: text(form, "name"),
+        value: text(form, "value"),
+        kind: kind === "link" || kind === "file" ? kind : "text",
+      },
+      text(form, "isNew") === "1",
+      file instanceof File ? file : null,
+    );
     return "Saved.";
   });
   revalidatePath("/team/emails");

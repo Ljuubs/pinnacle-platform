@@ -42,7 +42,9 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
 - 17 domains in 4 sections (Outer Leadership, Inner Leadership, Attachment,
   Psychological Health). Names follow the pre-program report: "Creative
   Problem Solving" (not "Breakthrough Thinking"), "Well-being".
-- Each domain stores which end is healthy (Neuroticism: high = watch).
+- Each domain stores which end is healthy (Neuroticism: high = watch). It
+  changes no score or report; screens do not show it (Mike, 3 Dec 2026),
+  except "Lower is healthier" in Analytics.
 - Each question has a reverse-scored on/off setting (all off today).
 - Narrative library: Appendix 3 of Pinnacle Leadership Frameworks v17.0.
 - Two report templates: pre-program and post-program. Post shows both scores,
@@ -82,7 +84,9 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
   their own, written in a formatting editor. Added emails are sent by hand:
   an Admin picks a cohort, or some of its members with a login. Wording
   uses only "merge tags" (the platform's own, plus ones Admins add), never
-  results, and the house terms. The server builds email HTML itself from
+  results, and the house terms. An Admin's merge tag is the same for
+  everyone and points to words, a web address or an uploaded file (up to
+  4 MB; anyone with the email can open it, so shareable material only). The server builds email HTML itself from
   checked content; HTML typed by anyone is never stored.
 - Notification emails send from mike@pinnaclepsychedelicleaders.com for now
   and never contain sensitive results. Any address can be emailed or invited
