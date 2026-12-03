@@ -447,9 +447,11 @@ Supabase project to another region (recreate project, rerun migrations).
     no table rights. Failures are retried up to 5 times; emails unsent after
     a day expire instead of going out late. Resend's API (plain `fetch`, no
     package), with an idempotency key per email.
-  - Safety during the build: without `RESEND_API_KEY` nothing is sent (the
-    emails are only recorded). With it, only addresses on
-    `EMAIL_ALLOWED_RECIPIENTS` receive anything; others are "held".
+  - Without `RESEND_API_KEY` nothing is sent (the emails are only
+    recorded). With it, email goes to any address. (Until 3 Dec 2026 an
+    allowed list, `EMAIL_ALLOWED_RECIPIENTS`, held everything else; Mike
+    asked for it to go, so the team can invite anyone from the dashboard.
+    Old "held" rows stay in the outbox as history.)
   - Wording: `src/lib/email/templates.ts` (draft, for Mike's approval;
     tests refuse scores, numbers other than the due date, and the forbidden
     words).
@@ -493,7 +495,6 @@ Email settings (step 6), also in Netlify for all deploy contexts:
 | --- | --- | --- |
 | `RESEND_API_KEY` | A Resend API key (starts `re_`), sending access only | Yes: mark as secret |
 | `EMAIL_FROM` | `Pinnacle <mike@pinnaclepsychedelicleaders.com>` (the default if unset) | No |
-| `EMAIL_ALLOWED_RECIPIENTS` | During the build: `@pinnaclepsychedelicleaders.com` (whole addresses or `@domains`, comma-separated; `*` = everyone, only once real clients are approved) | No |
 | `SITE_URL` | `https://pinnacle-assessment-hub.netlify.app` (the default if unset) | No |
 
 Email domain: pinnaclepsychedelicleaders.com's DNS is at Namecheap and its
@@ -501,10 +502,15 @@ mail is Google Workspace. Resend set up with Mike, 1 Dec 2026: Resend free
 plan, domain pinnaclepsychedelicleaders.com verified (records at Namecheap:
 TXT `resend._domainkey`, CNAME `rsend`, CNAME `send`; they do not touch the
 Google mail records; Resend's "receiving" stays OFF, since it would change
-where mail arrives). In Netlify: `EMAIL_ALLOWED_RECIPIENTS` =
-`@pinnaclepsychedelicleaders.com` (all contexts) and `RESEND_API_KEY`
+where mail arrives). In Netlify: `RESEND_API_KEY`
 (secret; Production, Deploy Previews, Branch deploys). `EMAIL_FROM` and
 `SITE_URL` are left unset, so the defaults above apply.
+`EMAIL_ALLOWED_RECIPIENTS` is no longer read (3 Dec 2026) and can be
+deleted from Netlify. A verified domain lets Resend send to any recipient;
+the free plan allows 100 emails a day (UTC day) and 3,000 a month, counted
+per recipient (checked against Resend's "Account quotas and limits" page,
+3 Dec 2026). Past the quota Resend refuses the email and it shows as
+"Failed" on the Emails page.
 
 `DEMO_PASSWORD` is no longer used and can be deleted from Netlify.
 
@@ -691,7 +697,8 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     work on the local Supabase (same images as the hosted one). For the
     specialist to review.
   - Emails: invitations and resets are sent straight away (not through the
-    outbox), through Resend, under the same allowed-address rule. Supabase
+    outbox), through Resend, to any address (no allowed list since 3 Dec
+    2026). Supabase
     makes the one-time link (`generateLink`, secret key); the link goes to
     our own `/set-password` page, which uses it only when the person presses
     "Continue" (email scanners that open links would otherwise use it up).
@@ -791,6 +798,10 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     copy" and "Withdraw" are outlined buttons.
   - Reports open in a new browser tab (team links to a report, the released
     copy, and the client's "Read your report").
+  - Email to any address: the allowed list (`EMAIL_ALLOWED_RECIPIENTS`) is
+    gone, so invitations, resets and notifications go to whatever address
+    an Admin enters. The Netlify value is now ignored. See Settings and
+    the note for the security specialist under Open items.
   - Checked against a full local Supabase in a real browser: profile with a
     login deleted (both gone, tick box required); no Delete for a client
     with answers; release from the client hub. 212 tests pass. Screenshots:
@@ -837,8 +848,12 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 - Emails (approved by Mike, 1 Dec 2026): invitation and reminder to the
   client; "assessment submitted" to every Admin and the client's coaches
   (names the client, never results); "report ready" to the client on
-  release. Subjects in title case (Mike). Before real clients, replace
-  `EMAIL_ALLOWED_RECIPIENTS` with `*`.
+  release. Subjects in title case (Mike).
+- For the security specialist: since 3 Dec 2026 there is no email allowed
+  list (Mike's decision: "just make it an open list"). Any Admin can invite
+  or email any address from the dashboard, so "invented people only" before
+  the review is kept by the team, not enforced by the code. The dashboard
+  wording still says so.
 - A client added to a cohort after a campaign started gets it only when an
   Admin presses "Send" on the cohort page (deliberate, so nothing is sent
   by surprise).

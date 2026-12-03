@@ -97,10 +97,10 @@ async function Accounts() {
       <section className="mb-14">
         <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">Create a login</h2>
         <p className="mb-6 text-sm text-muted">
-          Invented people only until the security review. An invitation emails them a link to choose their own
-          password; team members then set up two-factor login at their first sign-in. During the build, email goes
-          only to Pinnacle addresses, so for other invented logins set a password of at least {MIN_PASSWORD_LENGTH}{" "}
-          characters yourself and share it privately.
+          Invented people only until the security review. An invitation can go to any email address and carries
+          a link to choose their own password; team members then set up two-factor login at their first sign-in. For a
+          test login without an inbox, set a password of at least {MIN_PASSWORD_LENGTH} characters yourself and share
+          it privately.
         </p>
         <NewLoginForm clients={view.clients.filter((c) => !c.hasLogin)} minPassword={MIN_PASSWORD_LENGTH} />
       </section>

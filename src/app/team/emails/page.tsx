@@ -38,16 +38,15 @@ const when = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(iso)) + " UTC";
 
 async function Emails() {
-  const { emails, configured, allowed, siteUrl } = await listOutbox();
+  const { emails, configured, siteUrl } = await listOutbox();
   const sample = { toName: "Avery Fairbrook", clientName: "Avery Fairbrook", assessmentKind: "pre" as const, dueOn: "2027-01-11" };
   return (
     <>
       <section className="mb-12 notice text-sm">
         {configured ? (
           <p>
-            Sending is on. During the build, emails go only to{" "}
-            {allowed.length === 0 ? "nobody (the allowed list is empty)" : allowed.includes("*") ? "everyone" : allowed.join(", ")}; any
-            other address is held and not sent.
+            Sending is on: emails go to whichever address each person has on the platform. Invented people only
+            until the security review.
           </p>
         ) : (
           <p>

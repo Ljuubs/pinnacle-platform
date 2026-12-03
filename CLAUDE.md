@@ -70,7 +70,9 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
   while it is empty (no answer saved, no report released), with its login.
 - Analytics: admin-only, group averages, matched pre/post pairs only.
 - Notification emails send from mike@pinnaclepsychedelicleaders.com for now
-  and never contain sensitive results.
+  and never contain sensitive results. Any address can be emailed or invited
+  from the dashboard; there is no allowed list (Mike, 3 Dec 2026), so
+  "fake data only" is kept by the team, and the screens say so.
 
 ## Brand
 Colours: black #000 (dominant), #eef5fd light, #616b84 gray-blue,

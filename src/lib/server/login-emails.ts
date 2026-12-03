@@ -1,8 +1,8 @@
 // Login emails: an invitation to choose a password, and a password-reset
 // link. Server only.
 //
-// Emails go out through Resend like the notification emails, under the
-// same allowed-address rule during the build. No working link is stored:
+// Emails go out through Resend like the notification emails, to any
+// address (there is no allowed list). No working link is stored:
 // the database records only that an email was asked for and what happened.
 //
 //  - A password reset carries a one-time link Supabase makes (with the
@@ -22,7 +22,7 @@ import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
 
-import { isAllowed, readEmailSettings } from "../email/settings.ts";
+import { readEmailSettings } from "../email/settings.ts";
 import { renderLoginEmail } from "../email/templates.ts";
 import { sendWithResend } from "./email.ts";
 import { loginAdmin, openInvitation } from "./supabase.ts";
@@ -37,11 +37,10 @@ export interface LoginEmailOutcome {
   note: string | null;
 }
 
-/** Why an email to this address cannot go out now, or null if it can. */
-export function cannotEmail(email: string): string | null {
+/** Why login emails cannot go out now, or null if they can. */
+export function cannotEmail(): string | null {
   const settings = readEmailSettings(process.env);
   if (!settings.apiKey) return "Email sending is not set up yet (RESEND_API_KEY).";
-  if (!isAllowed(email, settings.allowed)) return "During the build, email goes only to addresses on the allowed list (EMAIL_ALLOWED_RECIPIENTS).";
   return null;
 }
 
@@ -68,7 +67,7 @@ export async function sendLoginLink(
 ): Promise<LoginEmailOutcome> {
   try {
     const settings = readEmailSettings(process.env);
-    const blocked = cannotEmail(opts.email);
+    const blocked = cannotEmail();
     if (blocked || !settings.apiKey) return { status: settings.apiKey ? "held" : "not_sent", note: `Not sent. ${blocked}` };
     const link = new URL("/set-password", settings.siteUrl);
     if (opts.kind === "login_invitation") {
