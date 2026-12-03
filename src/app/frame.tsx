@@ -11,6 +11,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { signOut } from "./actions.ts";
+import { Loader } from "./loader.tsx";
 import { NavLinks, type NavLink } from "./nav-links.tsx";
 
 const ROLE_LABEL = {
@@ -144,4 +145,5 @@ export function AuthFrame({ title, children }: { title: string; children: React.
   );
 }
 
-export const Loading = () => <p className="p-10 text-muted">Loading…</p>;
+/** Shown while a page loads. */
+export const Loading = () => <Loader />;

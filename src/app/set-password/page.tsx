@@ -13,6 +13,7 @@ import { publicSettings } from "@/lib/server/supabase.ts";
 
 import { AuthFrame } from "../frame.tsx";
 import { SetPasswordForm } from "./set-password-form.tsx";
+import { Loader } from "../loader.tsx";
 
 export const metadata = { title: "Choose your password · Pinnacle" };
 
@@ -36,7 +37,7 @@ async function SetPassword({ searchParams }: { searchParams: Promise<{ type?: st
 export default function SetPasswordPage({ searchParams }: PageProps<"/set-password">) {
   return (
     <AuthFrame title="Choose your password">
-      <Suspense fallback={<p className="text-muted">Loading…</p>}>
+      <Suspense fallback={<Loader fullScreen={false} />}>
         <SetPassword searchParams={searchParams as Promise<{ type?: string; token?: string }>} />
       </Suspense>
     </AuthFrame>
