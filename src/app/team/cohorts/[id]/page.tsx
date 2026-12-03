@@ -18,8 +18,8 @@ import { StatusText } from "../../status.tsx";
 
 export const metadata = { title: "Cohort · Pinnacle" };
 
-const heading = "mb-4 border-b border-pinnacle-gray-blue/40 pb-2 text-2xl font-light";
-const quiet = "text-sm text-pinnacle-gray-blue underline underline-offset-4";
+const heading = "mb-4 border-b border-ink/15 pb-3 heading-2";
+const quiet = "text-sm text-muted link";
 
 function Campaigns({ cohort, isAdmin }: { cohort: CohortView; isAdmin: boolean }) {
   const nameOf = new Map(cohort.members.map((m) => [m.id, m.name]));
@@ -30,17 +30,17 @@ function Campaigns({ cohort, isAdmin }: { cohort: CohortView; isAdmin: boolean }
           <h2 className={heading}>{kindLabel(k.kind)} assessment</h2>
           <p className="mb-1">
             {k.tally.submitted} of {k.tally.sent} submitted
-            <span className="text-pinnacle-gray-blue">
+            <span className="text-muted">
               {" "}
               · {k.tally.inProgress} in progress · {k.tally.notStarted} not started
             </span>
           </p>
-          <p className="mb-6 text-sm text-pinnacle-gray-blue">
+          <p className="mb-6 text-sm text-muted">
             Started {longDate(k.startedAt)} · {k.questionSet}
             {k.dueOn ? ` · due ${longDate(k.dueOn)}` : " · no due date"}
           </p>
-          <table className="mb-6 w-full text-left text-sm">
-            <thead className="text-pinnacle-gray-blue">
+          <table className="mb-6 table">
+            <thead className="text-muted">
               <tr>
                 <th className="py-2 pr-3 font-normal">Client</th>
                 <th className="py-2 pr-3 font-normal">Status</th>
@@ -49,9 +49,9 @@ function Campaigns({ cohort, isAdmin }: { cohort: CohortView; isAdmin: boolean }
             </thead>
             <tbody>
               {k.assessments.map((a) => (
-                <tr key={a.id} className="border-t border-pinnacle-gray-blue/20 align-top">
+                <tr key={a.id} className="border-t border-ink/10 align-top">
                   <td className="py-2 pr-3">
-                    <Link href={`/team/clients/${a.clientId}`} className="underline underline-offset-4">
+                    <Link href={`/team/clients/${a.clientId}`} className="link">
                       {nameOf.get(a.clientId) ?? "Former member"}
                     </Link>
                   </td>
@@ -61,10 +61,10 @@ function Campaigns({ cohort, isAdmin }: { cohort: CohortView; isAdmin: boolean }
                   <td className="py-2">
                     {a.submitted ? (
                       <span className="flex flex-col gap-1">
-                        <Link href={`/team/report/${a.id}`} className="underline underline-offset-4">
+                        <Link href={`/team/report/${a.id}`} className="link">
                           Report
                         </Link>
-                        <span className="text-xs text-pinnacle-gray-blue">
+                        <span className="text-xs text-muted">
                           {a.releasedAt ? `Released ${longDate(a.releasedAt)}` : "Not yet released"}
                         </span>
                       </span>
@@ -85,7 +85,7 @@ function Campaigns({ cohort, isAdmin }: { cohort: CohortView; isAdmin: boolean }
                   <span className="text-sm">
                     {k.waiting} {k.waiting === 1 ? "client in this cohort has" : "clients in this cohort have"} not received it.
                   </span>
-                  <button type="submit" className="rounded bg-pinnacle-violet px-4 py-1.5 text-sm text-white">
+                  <button type="submit" className="button !py-1.5 !px-4">
                     Send to {k.waiting === 1 ? "them" : `all ${k.waiting}`}
                   </button>
                 </form>
@@ -94,7 +94,7 @@ function Campaigns({ cohort, isAdmin }: { cohort: CohortView; isAdmin: boolean }
                 <input type="hidden" name="cohortId" value={cohort.id} />
                 <input type="hidden" name="campaignId" value={k.id} />
                 <label className="flex flex-col gap-2">
-                  <span className="text-sm text-pinnacle-gray-blue">Due date (leave empty for none)</span>
+                  <span className="text-sm text-muted">Due date (leave empty for none)</span>
                   <input type="date" name="dueOn" defaultValue={k.dueOn ?? ""} className={field} />
                 </label>
               </ResultForm>
@@ -114,20 +114,20 @@ function StartCampaign({ cohort }: { cohort: CohortView }) {
   return (
     <section className="mt-12">
       <h2 className={heading}>Start the {kindLabel(kind).toLowerCase()} campaign</h2>
-      <p className="mb-6 text-sm text-pinnacle-gray-blue">
+      <p className="mb-6 text-sm text-muted">
         {kind === "pre"
           ? "Every client in the cohort receives the assessment in their portal at once, and each client with a login is invited by email. Starting locks the chosen question set for good: its questions can never be edited again, so the post-program assessment uses exactly the same ones. A rewrite becomes a new version for later cohorts."
           : "Uses the same question set as the pre-program assessment, as agreed. Every client in the cohort receives it in their portal at once, and each client with a login is invited by email."}
       </p>
       {cohort.members.length === 0 ? (
-        <p className="text-pinnacle-gray-blue">Add clients to the cohort first.</p>
+        <p className="text-muted">Add clients to the cohort first.</p>
       ) : (
         <ResultForm action={newCampaign} submit={`Start and send to ${cohort.members.length} ${cohort.members.length === 1 ? "client" : "clients"}`}>
           <input type="hidden" name="cohortId" value={cohort.id} />
           <input type="hidden" name="kind" value={kind} />
           {kind === "pre" && (
             <label className="flex flex-col gap-2">
-              <span className="text-sm text-pinnacle-gray-blue">Question set</span>
+              <span className="text-sm text-muted">Question set</span>
               <select name="questionSetId" className={field} defaultValue={cohort.questionSets[0]?.id}>
                 {cohort.questionSets.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -139,7 +139,7 @@ function StartCampaign({ cohort }: { cohort: CohortView }) {
             </label>
           )}
           <label className="flex flex-col gap-2">
-            <span className="text-sm text-pinnacle-gray-blue">Due date (optional)</span>
+            <span className="text-sm text-muted">Due date (optional)</span>
             <input type="date" name="dueOn" className={field} />
           </label>
         </ResultForm>
@@ -152,11 +152,11 @@ function Members({ cohort, isAdmin }: { cohort: CohortView; isAdmin: boolean }) 
   return (
     <section className="mt-12">
       <h2 className={heading}>{isAdmin ? "Clients in this cohort" : "Your clients in this cohort"}</h2>
-      {cohort.members.length === 0 && <p className="mb-4 text-pinnacle-gray-blue">None yet.</p>}
+      {cohort.members.length === 0 && <p className="mb-4 text-muted">None yet.</p>}
       <ul className="mb-6 flex flex-col gap-2">
         {cohort.members.map((m) => (
           <li key={m.id} className="flex flex-wrap items-baseline gap-x-4">
-            <Link href={`/team/clients/${m.id}`} className="underline underline-offset-4">
+            <Link href={`/team/clients/${m.id}`} className="link">
               {m.name}
             </Link>
             {isAdmin && (
@@ -175,7 +175,7 @@ function Members({ cohort, isAdmin }: { cohort: CohortView; isAdmin: boolean }) 
         <form action={addCohortMember} className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="cohortId" value={cohort.id} />
           <label className="flex flex-col gap-2">
-            <span className="text-sm text-pinnacle-gray-blue">Add a client</span>
+            <span className="text-sm text-muted">Add a client</span>
             <select name="clientId" className={field}>
               {cohort.otherClients.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -184,13 +184,13 @@ function Members({ cohort, isAdmin }: { cohort: CohortView; isAdmin: boolean }) 
               ))}
             </select>
           </label>
-          <button type="submit" className="rounded border border-pinnacle-light/60 px-4 py-2 text-sm">
+          <button type="submit" className="button-quiet">
             Add
           </button>
         </form>
       )}
       {isAdmin && cohort.campaigns.length > 0 && (
-        <p className="mt-4 text-sm text-pinnacle-gray-blue">
+        <p className="mt-4 text-sm text-muted">
           A client added after a campaign has started receives it when you press &ldquo;Send&rdquo; above. Removing a
           client keeps the assessments already sent to them.
         </p>
@@ -206,12 +206,13 @@ async function Cohort({ id, isAdmin }: { id: string; isAdmin: boolean }) {
   });
   return (
     <>
-      <h1 className="mb-2 text-3xl font-light">{cohort.name}</h1>
-      <p className="mb-10 text-sm text-pinnacle-gray-blue">
+      <p className="eyebrow mb-4">Cohort</p>
+      <h1 className="mb-2 heading-1">{cohort.name}</h1>
+      <p className="mb-10 text-sm text-muted">
         {cohort.endsOn ? `${longDate(cohort.startsOn)} to ${longDate(cohort.endsOn)}` : `From ${longDate(cohort.startsOn)}`}
       </p>
       <Campaigns cohort={cohort} isAdmin={isAdmin} />
-      {cohort.campaigns.length === 0 && !isAdmin && <p className="text-pinnacle-gray-blue">No campaign started yet.</p>}
+      {cohort.campaigns.length === 0 && !isAdmin && <p className="text-muted">No campaign started yet.</p>}
       {isAdmin && <StartCampaign cohort={cohort} />}
       <Members cohort={cohort} isAdmin={isAdmin} />
     </>

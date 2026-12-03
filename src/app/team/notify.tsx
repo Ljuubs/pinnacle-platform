@@ -25,7 +25,7 @@ function SmallForm({
       {Object.entries(fields).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <button type="submit" disabled={pending} className="self-start text-sm underline underline-offset-4 disabled:opacity-60">
+      <button type="submit" disabled={pending} className="self-start text-sm link disabled:opacity-60">
         {pending ? "Working…" : label}
       </button>
       {result?.error && (
@@ -34,11 +34,11 @@ function SmallForm({
         </span>
       )}
       {result?.done && (
-        <span role="status" className="text-xs text-pinnacle-gray-blue">
+        <span role="status" className="text-xs text-muted">
           {result.done}
         </span>
       )}
-      {!result && note && <span className="text-xs text-pinnacle-gray-blue">{note}</span>}
+      {!result && note && <span className="text-xs text-muted">{note}</span>}
     </form>
   );
 }

@@ -29,13 +29,13 @@ const EMAIL_STATUS = { requested: "Not finished", sent: "Sent", held: "Held", fa
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mb-12">
-      <h2 className="mb-4 border-b border-pinnacle-gray-blue/40 pb-2 text-2xl font-light">{title}</h2>
+      <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">{title}</h2>
       {children}
     </section>
   );
 }
 
-const Note = ({ children }: { children: React.ReactNode }) => <p className="mb-4 text-sm text-pinnacle-gray-blue">{children}</p>;
+const Note = ({ children }: { children: React.ReactNode }) => <p className="mb-4 text-sm text-muted">{children}</p>;
 
 function Facts({ a }: { a: Account }) {
   const rows: [string, string][] = [
@@ -56,7 +56,7 @@ function Facts({ a }: { a: Account }) {
     <dl className="mb-12 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
       {rows.map(([k, v]) => (
         <div key={k} className="contents">
-          <dt className="text-pinnacle-gray-blue">{k}</dt>
+          <dt className="text-muted">{k}</dt>
           <dd className="break-all">{v}</dd>
         </div>
       ))}
@@ -67,8 +67,8 @@ function Facts({ a }: { a: Account }) {
 function Emails({ emails }: { emails: LoginEmailRecord[] }) {
   if (emails.length === 0) return <Note>No invitation or password-reset email yet.</Note>;
   return (
-    <table className="w-full text-left text-sm">
-      <thead className="text-pinnacle-gray-blue">
+    <table className="table">
+      <thead className="text-muted">
         <tr>
           <th className="py-2 pr-3 font-normal">When</th>
           <th className="py-2 pr-3 font-normal">Email</th>
@@ -77,7 +77,7 @@ function Emails({ emails }: { emails: LoginEmailRecord[] }) {
       </thead>
       <tbody>
         {emails.map((e) => (
-          <tr key={e.createdAt + e.kind} className="border-t border-pinnacle-gray-blue/20 align-top">
+          <tr key={e.createdAt + e.kind} className="border-t border-ink/10 align-top">
             <td className="py-2 pr-3 whitespace-nowrap">{when(e.createdAt)}</td>
             <td className="py-2 pr-3">
               {EMAIL_KIND[e.kind]}
@@ -85,7 +85,7 @@ function Emails({ emails }: { emails: LoginEmailRecord[] }) {
             </td>
             <td className="py-2">
               {EMAIL_STATUS[e.status]}
-              {e.note ? <span className="block text-pinnacle-gray-blue">{e.note}</span> : null}
+              {e.note ? <span className="block text-muted">{e.note}</span> : null}
             </td>
           </tr>
         ))}
@@ -188,9 +188,10 @@ async function Login({ id, done }: { id: string; done?: string }) {
   const note = done === "removed" || done === "restored" ? DONE[done] : null;
   return (
     <>
-      <h1 className="mb-8 text-3xl font-light">{a.name}</h1>
+      <p className="eyebrow mb-4">Team and logins</p>
+      <h1 className="mb-10 heading-1">{a.name}</h1>
       {note && (
-        <p role="status" className="mb-8 border-l-2 border-pinnacle-violet pl-3 text-sm">
+        <p role="status" className="mb-8 notice text-sm">
           {note}
         </p>
       )}
@@ -208,7 +209,7 @@ async function Login({ id, done }: { id: string; done?: string }) {
       </Section>
       {a.role === "client" && a.clientId && (
         <p className="text-sm">
-          <Link href={`/team/clients/${a.clientId}`} className="underline underline-offset-4">
+          <Link href={`/team/clients/${a.clientId}`} className="link">
             Open the client hub
           </Link>
         </p>
@@ -224,7 +225,7 @@ async function LoginFrame({ params, searchParams }: { params: Promise<{ id: stri
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
       <p className="mb-4 text-sm">
-        <Link href="/team/accounts" className="text-pinnacle-gray-blue underline underline-offset-4">
+        <Link href="/team/accounts" className="text-muted link">
           Team and logins
         </Link>
       </p>

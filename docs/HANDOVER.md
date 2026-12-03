@@ -1,6 +1,6 @@
 # Handover: Pinnacle Assessment Platform
 
-Status as of 3 Dec 2026 (build steps 1 to 9 merged; step 10, team management, is built on a branch and waiting for Mike's review; then a design refinement pass, then step 11). Read `CLAUDE.md` first (rules and decisions), then this
+Status as of 3 Dec 2026 (build steps 1 to 9 merged; step 10, team management, and the design refinement pass are built on branches and waiting for Mike's review, to be merged together in one production deploy; then step 11). Read `CLAUDE.md` first (rules and decisions), then this
 file (history, current state, next steps). Update the "Current state" and "Next
 steps" sections at the end of every working session.
 
@@ -739,16 +739,53 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     allowed list refused plainly, the record of login emails, no email with
     results (42 of 42 checks). Screenshots: `/mnt/project-files/step10/`.
 
+- Design refinement pass (3 Dec 2026, branch `claude/project-thread-4hfbw5`,
+  built on step 10's branch; no migration). Mike asked for a whole new look
+  rather than tweaks ("custom designed, not Claude-ish"). He approved four
+  concept screens (`/mnt/project-files/design-pass/`), taken from the
+  pre-program report, with one change: the survey never shows section or
+  domain names.
+  - Surfaces (`globals.css`): every page sits on `surface-dark` (black:
+    sign-in, survey), `surface-light` (light: the team's working area) or
+    `surface-slate` (slate-blue: client portal). Pages use the colour words
+    `ink`, `canvas`, `muted`, `panel` (for example `text-muted`,
+    `border-ink/15`), so one form or table looks right on any surface. Shared
+    styles: `heading-1/2/3` (Nohemi), `eyebrow`, `link`, `button`,
+    `button-quiet`, `field`, `table`, `notice`, `marker` (the report's violet
+    ring).
+  - Frames (`frame.tsx`): team pages have a black side menu (Program /
+    Settings, current page marked with a filled ring; `nav-links.tsx`);
+    the client portal is slate with the report's textured photograph;
+    sign-in, password, two-factor and no-access pages (`AuthFrame`) show the
+    report cover beside a black panel. The logo is the supplied file.
+  - Survey: one statement per page, large Nohemi type, five answer tiles,
+    progress line with the ring marker. Choosing an answer saves it and moves
+    on; Previous/Next; keys 1 to 5 answer. Section and domain names stay on
+    the server (the page receives only the statements). Every statement stays
+    in the form, so submitting still sends every answer; an unanswered one is
+    shown rather than submitted.
+  - Clients page: four headline figures (clients; latest assessment not
+    started, in progress, submitted). Portal: a card per assessment, the
+    released report first.
+  - Checked on 3 Dec 2026 against a full local Supabase in a real browser:
+    Admin sign-in with two-factor, campaign started, client answered all 70
+    by keyboard (autosave, resume at statement 42 after leaving), submitted,
+    report released, portal shows both cards; phone width checked. Build,
+    lint and 130 tests pass. Screenshots: `/mnt/project-files/design-pass/`.
+  - Not changed: the report PDF (it already matches Mike's Evolve report)
+    and the email wording.
+
 `SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
 
 ## Next steps
 
-1. Step 10 (team management): Mike reviews the screenshots, the email
-   wording on the Emails page, and the Deploy Preview, then approves the
-   merge. The preview shows the new pages but they fail until the merge
-   applies the migration to the live database (previews share it).
-2. Then a design refinement pass (dashboard and survey look; Mike, 3 Dec
-   2026), and then step 11, the handover pack for the specialist.
+1. Step 10 (team management) and the design pass: Mike reviews the
+   screenshots and the Deploy Preview, then approves one combined merge
+   (the design pass merges into step 10's branch, then step 10's pull
+   request merges to `main`: one production deploy). The preview shows the
+   new team pages but they fail until the merge applies step 10's migration
+   to the live database (previews share it).
+2. Then step 11, the handover pack for the specialist.
 
 ## Open items
 

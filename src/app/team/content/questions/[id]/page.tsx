@@ -18,8 +18,8 @@ import { discardQuestionSetDraft, dropQuestion, newQuestion, saveQuestion, shift
 
 export const metadata = { title: "Question set · Pinnacle" };
 
-const heading = "mb-4 border-b border-pinnacle-gray-blue/40 pb-2 text-2xl font-light";
-const quiet = "text-sm text-pinnacle-gray-blue underline underline-offset-4 disabled:no-underline disabled:opacity-40";
+const heading = "mb-4 border-b border-ink/15 pb-3 heading-2";
+const quiet = "text-sm text-muted link disabled:no-underline disabled:opacity-40";
 
 function DomainSelect({ set, value, name = "domainId" }: { set: QuestionSetDetail; value?: string; name?: string }) {
   return (
@@ -43,14 +43,14 @@ function Draft({ set }: { set: QuestionSetDetail }) {
       {set.sections.map((s) => (
         <section key={s.id} className="mb-12">
           <h2 className={heading}>{s.name}</h2>
-          {s.questions.length === 0 && <p className="text-pinnacle-gray-blue">No questions in this section.</p>}
+          {s.questions.length === 0 && <p className="text-muted">No questions in this section.</p>}
           <ol className="flex flex-col gap-6">
             {s.questions.map((q) => (
-              <li key={q.id} className="border-l border-pinnacle-gray-blue/30 pl-4">
+              <li key={q.id} className="border-l border-ink/15 pl-4">
                 <ResultForm action={saveQuestion} submit="Save" className="flex flex-col gap-3">
                   <input type="hidden" name="questionId" value={q.id} />
                   <label className="flex flex-col gap-2">
-                    <span className="text-xs text-pinnacle-gray-blue">{q.code}</span>
+                    <span className="text-xs text-muted">{q.code}</span>
                     <textarea name="text" defaultValue={q.text} rows={2} maxLength={LIMITS.question} required className={field} />
                   </label>
                   <div className="flex flex-wrap items-center gap-4">
@@ -94,11 +94,11 @@ function Draft({ set }: { set: QuestionSetDetail }) {
         <ResultForm action={newQuestion} submit="Add">
           <input type="hidden" name="setId" value={set.id} />
           <label className="flex flex-col gap-2">
-            <span className="text-sm text-pinnacle-gray-blue">Domain (the question goes at the end of its questions)</span>
+            <span className="text-sm text-muted">Domain (the question goes at the end of its questions)</span>
             <DomainSelect set={set} />
           </label>
           <label className="flex flex-col gap-2">
-            <span className="text-sm text-pinnacle-gray-blue">Wording</span>
+            <span className="text-sm text-muted">Wording</span>
             <textarea name="text" rows={2} maxLength={LIMITS.question} required className={field} />
           </label>
         </ResultForm>
@@ -106,10 +106,10 @@ function Draft({ set }: { set: QuestionSetDetail }) {
 
       <section>
         <h2 className={heading}>Delete this draft</h2>
-        <p className="mb-4 text-sm text-pinnacle-gray-blue">Removes the draft and its questions. Locked versions are never affected.</p>
+        <p className="mb-4 text-sm text-muted">Removes the draft and its questions. Locked versions are never affected.</p>
         <form action={discardQuestionSetDraft}>
           <input type="hidden" name="setId" value={set.id} />
-          <button type="submit" className="rounded border border-pinnacle-light/60 px-4 py-2 text-sm">
+          <button type="submit" className="button-quiet">
             Delete draft version {set.version}
           </button>
         </form>
@@ -125,14 +125,14 @@ function Locked({ set }: { set: QuestionSetDetail }) {
       {set.sections.map((s) => (
         <section key={s.id} className="mb-12">
           <h2 className={heading}>{s.name}</h2>
-          <table className="w-full text-left text-sm">
+          <table className="table">
             <tbody>
               {s.questions.map((q) => (
-                <tr key={q.id} className="border-t border-pinnacle-gray-blue/20 align-top">
-                  <td className="py-2 pr-3 text-pinnacle-gray-blue">{q.code}</td>
+                <tr key={q.id} className="border-t border-ink/10 align-top">
+                  <td className="py-2 pr-3 text-muted">{q.code}</td>
                   <td className="py-2 pr-3">{q.text}</td>
-                  <td className="py-2 pr-3 text-pinnacle-gray-blue">{nameOf.get(q.domainId)}</td>
-                  <td className="py-2 text-pinnacle-gray-blue">{q.reverseScored ? "Reverse scored" : ""}</td>
+                  <td className="py-2 pr-3 text-muted">{nameOf.get(q.domainId)}</td>
+                  <td className="py-2 text-muted">{q.reverseScored ? "Reverse scored" : ""}</td>
                 </tr>
               ))}
             </tbody>
@@ -151,24 +151,25 @@ async function QuestionSet({ id }: { id: string }) {
   return (
     <>
       <p className="mb-2 text-sm">
-        <Link href="/team/content" className="underline underline-offset-4">
+        <Link href="/team/content" className="link">
           Assessment content
         </Link>
       </p>
-      <h1 className="mb-2 text-3xl font-light">
+      <p className="eyebrow mb-4">Assessment content</p>
+      <h1 className="mb-2 heading-1">
         {set.name}, version {set.version}
       </h1>
-      <p className="mb-6 text-sm text-pinnacle-gray-blue">
+      <p className="mb-6 text-sm text-muted">
         {set.locked ? `Locked ${longDate(set.lockedAt!.slice(0, 10))}` : "Draft"} · {set.total} questions
         {set.basedOnVersion !== null && ` · copied from version ${set.basedOnVersion}`}
       </p>
       {set.locked ? (
-        <p className="mb-10 border-l-2 border-pinnacle-violet pl-3 text-sm">
+        <p className="mb-10 notice text-sm">
           This version has been sent to clients, so it can never change. To change questions, make a draft from it on the
           Assessment content page.
         </p>
       ) : (
-        <div className="mb-10 border-l-2 border-pinnacle-violet pl-3 text-sm">
+        <div className="mb-10 notice text-sm">
           <p>
             Changes save one question at a time. Clients see the questions section by section, in the order shown here.
             When the draft is ready, choose it when starting a cohort&rsquo;s pre-program campaign; that locks it for good.

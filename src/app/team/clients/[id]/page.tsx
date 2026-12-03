@@ -15,7 +15,7 @@ import { StatusText } from "../../status.tsx";
 
 export const metadata = { title: "Client · Pinnacle" };
 
-const heading = "mb-4 border-b border-pinnacle-gray-blue/40 pb-2 text-2xl font-light";
+const heading = "mb-4 border-b border-ink/15 pb-3 heading-2";
 
 function dates(startsOn: string, endsOn: string | null) {
   return endsOn ? `${longDate(startsOn)} to ${longDate(endsOn)}` : `from ${longDate(startsOn)}`;
@@ -28,8 +28,9 @@ async function Hub({ id }: { id: string }) {
   });
   return (
     <>
-      <h1 className="mb-2 text-3xl font-light">{hub.name}</h1>
-      <p className="mb-10 text-sm text-pinnacle-gray-blue">
+      <p className="eyebrow mb-4">Client</p>
+      <h1 className="mb-2 heading-1">{hub.name}</h1>
+      <p className="mb-10 text-sm text-muted">
         Client since {longDate(hub.addedAt)}
         {hub.isFake && " · invented person"}
       </p>
@@ -37,29 +38,29 @@ async function Hub({ id }: { id: string }) {
       <section className="mb-12">
         <h2 className={heading}>Assessments</h2>
         {hub.assessments.length === 0 && (
-          <p className="text-pinnacle-gray-blue">None yet. Assessments are sent through a cohort&rsquo;s campaign.</p>
+          <p className="text-muted">None yet. Assessments are sent through a cohort&rsquo;s campaign.</p>
         )}
         <ul className="flex flex-col gap-5">
           {hub.assessments.map((a) => (
-            <li key={a.id} className="border-t border-pinnacle-gray-blue/20 pt-4 first:border-t-0 first:pt-0">
+            <li key={a.id} className="border-t border-ink/10 pt-4 first:border-t-0 first:pt-0">
               <p className="mb-1">
                 {kindLabel(a.kind)} assessment
-                <span className="text-pinnacle-gray-blue"> · {a.campaignLabel ?? "sent before campaigns"}</span>
+                <span className="text-muted"> · {a.campaignLabel ?? "sent before campaigns"}</span>
               </p>
               <p className="text-sm">
                 <StatusText stage={a} />
               </p>
-              <p className="mt-1 text-sm text-pinnacle-gray-blue">
+              <p className="mt-1 text-sm text-muted">
                 Sent {longDate(a.sentAt)}
                 {a.dueOn && ` · due ${longDate(a.dueOn)}`}
                 {a.stage === "in-progress" && a.lastSavedAt && ` · last saved ${longDate(a.lastSavedAt)}`}
               </p>
               {a.submitted ? (
                 <p className="mt-2 text-sm">
-                  <Link href={`/team/report/${a.id}`} className="underline underline-offset-4">
+                  <Link href={`/team/report/${a.id}`} className="link">
                     View report
                   </Link>
-                  <span className="text-pinnacle-gray-blue">
+                  <span className="text-muted">
                     {" "}
                     · {a.releasedAt ? `released to the client ${longDate(a.releasedAt)}` : "not yet released to the client"}
                   </span>
@@ -76,14 +77,14 @@ async function Hub({ id }: { id: string }) {
 
       <section className="mb-12">
         <h2 className={heading}>Cohorts</h2>
-        {hub.cohorts.length === 0 && <p className="text-pinnacle-gray-blue">Not in a cohort yet.</p>}
+        {hub.cohorts.length === 0 && <p className="text-muted">Not in a cohort yet.</p>}
         <ul className="flex flex-col gap-2">
           {hub.cohorts.map((c) => (
             <li key={c.id}>
-              <Link href={`/team/cohorts/${c.id}`} className="underline underline-offset-4">
+              <Link href={`/team/cohorts/${c.id}`} className="link">
                 {c.name}
               </Link>
-              <span className="text-sm text-pinnacle-gray-blue"> · {dates(c.startsOn, c.endsOn)}</span>
+              <span className="text-sm text-muted"> · {dates(c.startsOn, c.endsOn)}</span>
             </li>
           ))}
         </ul>
@@ -95,18 +96,18 @@ async function Hub({ id }: { id: string }) {
           {hub.login ? (
             <p>
               {hub.login.email}
-              <span className="text-sm text-pinnacle-gray-blue">
+              <span className="text-sm text-muted">
                 {" "}
                 · two-factor login {hub.login.twoFactor ? "on" : "not set up (offered, not required)"} ·{" "}
-                <Link href={`/team/accounts/${hub.login.userId}`} className="underline underline-offset-4">
+                <Link href={`/team/accounts/${hub.login.userId}`} className="link">
                   manage login
                 </Link>
               </span>
             </p>
           ) : (
-            <p className="text-pinnacle-gray-blue">
+            <p className="text-muted">
               No login yet.{" "}
-              <Link href="/team/accounts" className="underline underline-offset-4">
+              <Link href="/team/accounts" className="link">
                 Create one
               </Link>
               .
@@ -118,12 +119,12 @@ async function Hub({ id }: { id: string }) {
       {hub.coaches !== undefined && (
         <section className="mb-12">
           <h2 className={heading}>Coaches and therapists</h2>
-          {hub.coaches.length === 0 && <p className="text-pinnacle-gray-blue">None assigned.</p>}
+          {hub.coaches.length === 0 && <p className="text-muted">None assigned.</p>}
           <ul className="flex flex-col gap-2">
             {hub.coaches.map((c) => (
               <li key={c.name}>
                 {c.name}
-                <span className="text-sm text-pinnacle-gray-blue">
+                <span className="text-sm text-muted">
                   {" "}
                   · report sections open: {c.sections.length ? c.sections.join(", ") : "none"}
                 </span>
@@ -131,7 +132,7 @@ async function Hub({ id }: { id: string }) {
             ))}
           </ul>
           <p className="mt-4 text-sm">
-            <Link href="/team/accounts" className="underline underline-offset-4">
+            <Link href="/team/accounts" className="link">
               Change coach access
             </Link>
           </p>
