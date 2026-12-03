@@ -9,7 +9,7 @@ export const teamLinks = (isAdmin: boolean): NavLink[] => [
     ? [
         { href: "/team/analytics", label: "Analytics", group: "Program" },
         { href: "/team/content", label: "Assessment content", group: "Settings" },
-        { href: "/team/accounts", label: "Team and logins", group: "Settings" },
+        { href: "/team/accounts", label: "User access", group: "Settings" },
         { href: "/team/emails", label: "Emails", group: "Settings" },
       ]
     : []),

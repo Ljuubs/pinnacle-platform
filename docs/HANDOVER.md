@@ -721,7 +721,7 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     rights. Supabase allows a password change only after two-factor
     login when it is switched on, so a team member's reset asks for their
     code first; if the phone is lost too, an Admin resets two-factor first.
-  - Pages: `/team/accounts` ("Team and logins": team, client logins,
+  - Pages: `/team/accounts` ("User access", formerly "Team and logins": team, client logins,
     removed; create a login by emailed invitation, or with a password for
     invented test logins at addresses email cannot reach during the build),
     `/team/accounts/[id]` (one login: access level, send the invitation
@@ -844,6 +844,11 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     never handed to Resend, so they cannot bounce or use up the daily
     limit (`isTestAddress`, in all delivery and login emails). The Send
     step labels them.
+  - Round 3 (Mike): template rows are one thin line each (recipients show
+    when you point at a name); the platform's merge tags fold away;
+    recorded emails show 20 thin lines a page, with Newer/Older pages and
+    a choice of 20, 50 or 100 a page (`?page=`, `?per=`). "Team and
+    logins" is now "User access" in the menu and on its pages.
   - Recorded emails: one line each (when, email, to, status), opening to
     show the details and the email itself. Each email now keeps the subject
     and text it was sent with (`sent_subject`, `sent_text`, via

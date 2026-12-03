@@ -32,8 +32,18 @@ export const metadata = { title: "Emails · Pinnacle" };
 
 const heading = "mb-4 border-b border-ink/15 pb-3 heading-2";
 
-/** How many recorded emails show before "Show all". */
-const FIRST = 25;
+/** How many recorded emails a page can show; the first is the default. */
+const PER_PAGE = [20, 50, 100] as const;
+
+interface Paging {
+  page: number;
+  perPage: number;
+  total: number;
+  counts: Partial<Record<OutboxEmail["status"], number>>;
+}
+
+const pageLink = (page: number, perPage: number) =>
+  `/team/emails?${new URLSearchParams({ ...(page > 1 ? { page: String(page) } : {}), ...(perPage !== PER_PAGE[0] ? { per: String(perPage) } : {}) })}#recorded`;
 
 const STATUS: Record<OutboxEmail["status"], string> = {
   pending: "Waiting to send",
@@ -78,16 +88,17 @@ function LibraryRow({ email, siteUrl, custom }: { email: LibraryEmail; siteUrl: 
     subject = email.subject;
   }
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-ink/10 py-3 sm:grid-cols-[14rem_minmax(0,1fr)_auto] sm:px-2">
-      <Link href={`/team/emails/${email.id}`} className="link min-w-0 truncate">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-ink/10 py-1 text-sm sm:grid-cols-[13rem_minmax(0,1fr)_6rem_auto] sm:px-2">
+      <Link
+        href={`/team/emails/${email.id}`}
+        className="link min-w-0 truncate"
+        title={builtIn ? `To: ${recipientsOf(email.context)}` : "Sent by hand to the cohort members you choose"}
+      >
         {email.name}
       </Link>
-      <span className="order-last col-span-2 min-w-0 text-sm sm:order-none sm:col-span-1">
-        <span className="block truncate">{subject}</span>
-        <span className="block text-xs text-muted">
-          {builtIn ? `To: ${recipientsOf(email.context)}` : "Sent by hand to the cohort members you choose"}
-          {email.edited ? ` · ${builtIn ? "changed" : "saved"} ${shortDay(email.edited.at)}` : ""}
-        </span>
+      <span className="order-last col-span-2 min-w-0 truncate text-muted sm:order-none sm:col-span-1">{subject}</span>
+      <span className="hidden text-xs whitespace-nowrap text-muted sm:block">
+        {email.edited ? `${builtIn ? "Changed" : "Saved"} ${shortDay(email.edited.at)}` : ""}
       </span>
       <RowActions id={email.id} name={email.name} builtIn={builtIn} edited={!!email.edited} />
     </li>
@@ -104,14 +115,14 @@ function TemplateLibrary({ library, siteUrl }: { library: Library; siteUrl: stri
         </Link>
       </div>
       <p className="mb-8 text-sm text-muted">
-        The pencil opens an email to change it. The platform sends the built-in emails itself, so they cannot be
+        The pencil opens an email to change it; point at a name to see who receives it. Built-in emails cannot be
         deleted; once changed, their bin restores the original wording. Emails you add are sent by hand from their own
         page.
       </p>
-      <div className="flex flex-col gap-10">
+      <div className="flex flex-col gap-6">
         {BUILT_IN_GROUPS.map((group) => (
           <div key={group.title}>
-            <h3 className="eyebrow mb-3">{group.title}</h3>
+            <h3 className="eyebrow mb-2">{group.title}</h3>
             <ul className="border-t border-ink/10">
               {group.kinds.map((kind: BuiltInKind) => (
                 <LibraryRow key={kind} email={library.builtIn[kind]} siteUrl={siteUrl} custom={library.tags} />
@@ -120,7 +131,7 @@ function TemplateLibrary({ library, siteUrl }: { library: Library; siteUrl: stri
           </div>
         ))}
         <div>
-          <h3 className="eyebrow mb-3">Added emails</h3>
+          <h3 className="eyebrow mb-2">Added emails</h3>
           {library.added.length === 0 ? (
             <p className="border-t border-ink/10 pt-4 text-sm text-muted">
               None yet.{" "}
@@ -150,45 +161,101 @@ function MergeTagSection({ library }: { library: Library }) {
         A merge tag is a word in curly brackets that is replaced in each email. The platform fills in the first group
         for each person; the second is text you set once and use in any email, such as a booking link.
       </p>
-      <h3 className="eyebrow mb-3">Filled in by the platform</h3>
-      <ul className="mb-10 border-t border-ink/10">
-        {DATA_TAGS.map((d) => (
-          <li
-            key={d.tag}
-            className="grid gap-2 border-b border-ink/10 py-3 text-sm sm:grid-cols-[12rem_minmax(0,1fr)] sm:px-2"
-          >
-            <span className="merge-tag-chip self-start justify-self-start">{`{${d.tag}}`}</span>
-            <span className="text-muted">{d.meaning}</span>
-          </li>
-        ))}
-      </ul>
-      <h3 className="eyebrow mb-3">Your merge tags</h3>
+      <details className="group mb-8">
+        <summary className="eyebrow mb-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+          <span aria-hidden className="mr-2 inline-block transition-transform group-open:rotate-90">
+            ›
+          </span>
+          Filled in by the platform ({DATA_TAGS.length})
+        </summary>
+        <ul className="border-t border-ink/10">
+          {DATA_TAGS.map((d) => (
+            <li
+              key={d.tag}
+              className="grid gap-1 border-b border-ink/10 py-1.5 text-sm sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-2 sm:px-2"
+            >
+              <span className="merge-tag-chip self-start justify-self-start">{`{${d.tag}}`}</span>
+              <span className="text-muted">{d.meaning}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+      <h3 className="eyebrow mb-2">Your merge tags</h3>
       <MergeTags tags={library.tags.map((t) => ({ name: t.name, value: t.value }))} />
     </section>
   );
 }
 
+function Pages({ page, perPage, total }: Paging) {
+  const last = Math.max(1, Math.ceil(total / perPage));
+  const first = Math.min((page - 1) * perPage + 1, total);
+  return (
+    <nav
+      aria-label="Recorded email pages"
+      className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-sm"
+    >
+      <span className="text-muted">
+        {first}–{Math.min(page * perPage, total)} of {total}
+      </span>
+      <span className="flex items-center gap-4">
+        {page > 1 ? (
+          <Link href={pageLink(page - 1, perPage)} className="link">
+            ← Newer
+          </Link>
+        ) : (
+          <span className="text-muted/50">← Newer</span>
+        )}
+        <span className="text-muted">
+          Page {page} of {last}
+        </span>
+        {page < last ? (
+          <Link href={pageLink(page + 1, perPage)} className="link">
+            Older →
+          </Link>
+        ) : (
+          <span className="text-muted/50">Older →</span>
+        )}
+      </span>
+      <span className="flex items-center gap-3 text-muted">
+        Show
+        {PER_PAGE.map((n) =>
+          n === perPage ? (
+            <span key={n} className="text-ink underline underline-offset-4" aria-current="true">
+              {n}
+            </span>
+          ) : (
+            <Link key={n} href={pageLink(1, n)} className="hover:text-ink">
+              {n}
+            </Link>
+          ),
+        )}
+        a page
+      </span>
+    </nav>
+  );
+}
+
 function Recorded({
   emails,
-  all,
+  paging,
   configured,
   siteUrl,
   library,
 }: {
   emails: OutboxEmail[];
-  all: boolean;
+  paging: Paging;
   configured: boolean;
   siteUrl: string;
   library: Library;
 }) {
-  const shown = all ? emails : emails.slice(0, FIRST);
+  const shown = emails;
   const counts = (Object.keys(STATUS) as OutboxEmail["status"][])
-    .map((s) => [s, emails.filter((e) => e.status === s).length] as const)
+    .map((s) => [s, paging.counts[s] ?? 0] as const)
     .filter(([, n]) => n > 0);
   return (
     <section>
       <h2 className={heading}>Recorded emails</h2>
-      {emails.length === 0 ? (
+      {paging.total === 0 ? (
         <p className="text-sm text-muted">None yet.</p>
       ) : (
         <>
@@ -229,7 +296,7 @@ function Recorded({
               return (
                 <li key={e.id} className="border-b border-ink/10">
                   <details className="group">
-                    <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-2 py-3 hover:bg-ink/[0.03] md:grid-cols-[9rem_minmax(0,1.5fr)_minmax(0,1fr)_10rem] [&::-webkit-details-marker]:hidden">
+                    <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 px-2 py-1.5 hover:bg-ink/[0.03] md:grid-cols-[9rem_minmax(0,1.5fr)_minmax(0,1fr)_10rem] [&::-webkit-details-marker]:hidden">
                       <span className="text-muted md:text-ink">{when(e.createdAt)}</span>
                       <span className="order-first col-span-2 truncate md:order-none md:col-span-1">
                         <span
@@ -288,13 +355,7 @@ function Recorded({
               );
             })}
           </ul>
-          {!all && emails.length > FIRST && (
-            <p className="mt-4 text-sm">
-              <Link href="/team/emails?all=1#recorded" className="link">
-                Show all {emails.length}
-              </Link>
-            </p>
-          )}
+          <Pages {...paging} />
         </>
       )}
       {configured && (
@@ -313,8 +374,11 @@ const DONE: Record<string, string> = {
   deleted: "The email was deleted from the library. Copies already sent stay below.",
 };
 
-async function Emails({ all, done }: { all: boolean; done?: string }) {
-  const [{ emails, configured, siteUrl }, library] = await Promise.all([listOutbox(all ? 500 : 100), loadLibrary()]);
+async function Emails({ page, perPage, done }: { page: number; perPage: number; done?: string }) {
+  const [{ emails, total, counts, configured, siteUrl }, library] = await Promise.all([
+    listOutbox(page, perPage),
+    loadLibrary(),
+  ]);
   return (
     <>
       {done && DONE[done] && (
@@ -333,20 +397,30 @@ async function Emails({ all, done }: { all: boolean; done?: string }) {
       <TemplateLibrary library={library} siteUrl={siteUrl} />
       <MergeTagSection library={library} />
       <div id="recorded">
-        <Recorded emails={emails} all={all} configured={configured} siteUrl={siteUrl} library={library} />
+        <Recorded
+          emails={emails}
+          paging={{ page, perPage, total, counts }}
+          configured={configured}
+          siteUrl={siteUrl}
+          library={library}
+        />
       </div>
     </>
   );
 }
 
-async function EmailsFrame({ searchParams }: { searchParams: Promise<{ all?: string; done?: string }> }) {
+type Search = { page?: string; per?: string; done?: string };
+
+async function EmailsFrame({ searchParams }: { searchParams: Promise<Search> }) {
   const session = await requireAdmin();
-  const { all, done } = await searchParams;
+  const { page, per, done } = await searchParams;
+  const perPage = PER_PAGE.find((n) => String(n) === per) ?? PER_PAGE[0];
+  const pageNumber = Math.min(Math.max(1, Number.parseInt(page ?? "1", 10) || 1), 10000);
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
       <p className="eyebrow mb-4">Settings</p>
       <h1 className="mb-10 heading-1">Emails</h1>
-      <Emails all={all === "1"} done={done} />
+      <Emails page={pageNumber} perPage={perPage} done={done} />
     </Frame>
   );
 }
@@ -354,7 +428,7 @@ async function EmailsFrame({ searchParams }: { searchParams: Promise<{ all?: str
 export default function EmailsPage({ searchParams }: PageProps<"/team/emails">) {
   return (
     <Suspense fallback={<Loading />}>
-      <EmailsFrame searchParams={searchParams as Promise<{ all?: string; done?: string }>} />
+      <EmailsFrame searchParams={searchParams as Promise<Search>} />
     </Suspense>
   );
 }

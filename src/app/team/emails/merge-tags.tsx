@@ -30,7 +30,7 @@ function TagRow({ name, value }: { name: string; value: string }) {
   const [saved, save, saving] = useActionState(saveTag, null);
   const [removed, remove, removing] = useActionState(deleteTag, null);
   return (
-    <li className="grid gap-3 border-b border-ink/10 py-4 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-start sm:px-2">
+    <li className="grid gap-2 border-b border-ink/10 py-2 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-start sm:px-2">
       <span className="merge-tag-chip self-start justify-self-start">{`{${name}}`}</span>
       <div className="flex flex-col gap-2">
         <form action={save} className="flex flex-wrap items-center gap-3">

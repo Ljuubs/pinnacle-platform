@@ -169,8 +169,15 @@ export interface OutboxEmail {
 
 /** Admins: the latest emails, newest first, and whether sending is set up. */
 export async function listOutbox(
-  limit = 100,
-): Promise<{ emails: OutboxEmail[]; configured: boolean; siteUrl: string }> {
+  page = 1,
+  perPage = 20,
+): Promise<{
+  emails: OutboxEmail[];
+  total: number;
+  counts: Partial<Record<OutboxEmail["status"], number>>;
+  configured: boolean;
+  siteUrl: string;
+}> {
   await requireAdmin();
   const settings = readEmailSettings(process.env);
   const db = await userDatabase();
@@ -180,9 +187,19 @@ export async function listOutbox(
       "id, kind, to_email, to_name, client_name, assessment_kind, due_on, created_at, status, attempts, sent_at, note, sent_subject, sent_text, template_name, prepared_subject, prepared_text",
     )
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .range((page - 1) * perPage, page * perPage - 1);
   if (rows.error) throw new Error(`Could not load the emails: ${rows.error.message}`);
+  const statuses = ["pending", "sent", "held", "failed", "expired"] as const;
+  const tallies = await Promise.all(
+    statuses.map((status) => db.from("email_outbox").select("id", { count: "exact", head: true }).eq("status", status)),
+  );
+  const counts: Partial<Record<OutboxEmail["status"], number>> = {};
+  statuses.forEach((status, i) => {
+    if (tallies[i].count) counts[status] = tallies[i].count;
+  });
   return {
+    total: Object.values(counts).reduce((a, b) => a + (b ?? 0), 0),
+    counts,
     configured: settings.apiKey !== null,
     siteUrl: settings.siteUrl,
     emails: (rows.data ?? []).map((r) => ({

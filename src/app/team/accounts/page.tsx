@@ -15,7 +15,7 @@ import { addCoachClient, removeCoachClient, saveSections } from "../actions.ts";
 import { teamLinks } from "../nav.ts";
 import { NewLoginForm } from "./new-login-form.tsx";
 
-export const metadata = { title: "Team and logins · Pinnacle" };
+export const metadata = { title: "User access · Pinnacle" };
 
 const ROLE = {
   admin: "Admin",
@@ -222,7 +222,7 @@ async function AccountsFrame({ searchParams }: { searchParams: Promise<{ done?: 
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
       <p className="eyebrow mb-4">Settings</p>
-      <h1 className="mb-10 heading-1">Team and logins</h1>
+      <h1 className="mb-10 heading-1">User access</h1>
       <Accounts done={done} />
     </Frame>
   );
