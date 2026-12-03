@@ -1,7 +1,8 @@
 // The builders (build step 8): reading and changing question sets, narrative
 // libraries and domain names. Server only, Admins only. Every change runs as
-// the signed-in Admin, and the database's own rules (drafts only, locked sets
-// and published libraries never change) decide what is allowed.
+// the signed-in Admin, and the database's own rules (locked question sets
+// never change; narrative wording can change at any time, recorded, but a
+// published library keeps its shape) decide what is allowed.
 
 import "server-only";
 
@@ -249,6 +250,8 @@ export async function deleteQuestionSetDraft(setId: string): Promise<void> {
 export interface LibraryDetail extends LibrarySummary {
   source: string | null;
   sections: (SectionInfo & { narratives: Record<string, string[]> })[];
+  /** The latest change to each narrative's wording, by "domain:range". */
+  changes: Record<string, { by: string | null; at: string }>;
 }
 
 export async function getLibrary(libraryId: string): Promise<LibraryDetail> {
@@ -258,12 +261,27 @@ export async function getLibrary(libraryId: string): Promise<LibraryDetail> {
   if (lib.error) throw new Error(`Could not load the narrative library: ${lib.error.message}`);
   if (!lib.data) throw new NotFoundError("No such narrative library.");
   const l = lib.data as { id: string; name: string; version: string; source: string | null; published_at: string | null; based_on: string | null };
-  const [sections, narratives, settings, basedOn] = await Promise.all([
+  const [sections, narratives, settings, basedOn, changes] = await Promise.all([
     sectionsWithDomains(db),
     db.from("narratives").select("domain_id, score_range, body").eq("library_id", libraryId),
     db.from("content_settings").select("narrative_library_id").single(),
     l.based_on ? db.from("narrative_libraries").select("version").eq("id", l.based_on).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    db
+      .from("narrative_changes")
+      .select("domain_id, score_range, changed_by_name, changed_at")
+      .eq("library_id", libraryId)
+      .order("changed_at", { ascending: false })
+      .limit(1000),
   ]);
+  const latest: LibraryDetail["changes"] = {};
+  for (const c of check(changes, "load the record of changes") as {
+    domain_id: string;
+    score_range: number;
+    changed_by_name: string | null;
+    changed_at: string;
+  }[]) {
+    latest[`${c.domain_id}:${c.score_range}`] ??= { by: c.changed_by_name, at: c.changed_at };
+  }
   const byDomain: Record<string, string[]> = {};
   for (const n of check(narratives, "load the narratives") as { domain_id: string; score_range: number; body: string }[]) {
     (byDomain[n.domain_id] ??= ["", "", "", "", ""])[n.score_range - 1] = n.body;
@@ -281,6 +299,7 @@ export async function getLibrary(libraryId: string): Promise<LibraryDetail> {
       ...s,
       narratives: Object.fromEntries(s.domains.map((d) => [d.id, byDomain[d.id] ?? ["", "", "", "", ""]])),
     })),
+    changes: latest,
   };
 }
 

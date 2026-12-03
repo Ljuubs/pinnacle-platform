@@ -132,14 +132,31 @@ describe("builders: questions, narratives and domains", { skip: skipDatabase }, 
     assert.equal(n(as(coach, `select count(*) from public.narratives where library_id = ${q(lib17)}`)), 85);
   });
 
-  test("an Admin edits draft narratives; published ones never change", () => {
+  test("an Admin edits draft narratives; a published library keeps its shape", () => {
     as(admin, `update public.narratives set body = 'A new paragraph.' where library_id = ${q(libDraft)} and domain_id = 'openness' and score_range = 3`);
     assert.equal(psql(`select body from public.narratives where library_id = ${q(libDraft)} and domain_id = 'openness' and score_range = 3`), "A new paragraph.");
-    assert.throws(() => as(admin, `update public.narratives set body = 'x' where library_id = ${q(lib17)} and domain_id = 'openness' and score_range = 3`), /published/);
     assert.throws(() => psql(`delete from public.narratives where library_id = ${q(lib17)}`), /published/);
     assert.throws(() => psql(`update public.narrative_libraries set version = '99' where id = ${q(lib17)}`), /published/);
     assert.throws(() => as(admin, `update public.narratives set body = '' where library_id = ${q(libDraft)} and domain_id = 'openness' and score_range = 3`), /check constraint/);
     assert.throws(() => as(admin, `update public.narratives set score_range = 4 where library_id = ${q(libDraft)} and domain_id = 'openness' and score_range = 3`), /permission denied/);
+  });
+
+  test("an Admin edits any narrative at any time, and every change is recorded (Mike, 3 Dec 2026)", () => {
+    const where = `library_id = ${q(lib17)} and domain_id = 'openness' and score_range = 2`;
+    const before = psql(`select body from public.narratives where ${where}`);
+    assert.equal(as(coach, `update public.narratives set body = 'x' where ${where} returning 1`), "");
+    assert.equal(as(admin, `update public.narratives set body = 'x' where ${where} returning 1`, "aal1"), "");
+    as(admin, `update public.narratives set body = 'Edited in place.' where ${where}`);
+    assert.equal(psql(`select body from public.narratives where ${where}`), "Edited in place.");
+    assert.equal(
+      psql(`select previous_body = ${q(before)} and changed_by_name is not null from public.narrative_changes where ${where}`),
+      "t",
+    );
+    assert.equal(as(coach, "select count(*) from public.narrative_changes"), "0");
+    assert.throws(() => as(admin, "delete from public.narrative_changes"), /permission denied/);
+    assert.throws(() => as(admin, `update public.narratives set score_range = 4 where ${where}`), /permission denied/);
+    assert.throws(() => psql(`insert into public.narratives (library_id, domain_id, score_range, body) values (${q(lib17)}, 'openness', 2, 'x')`), /published|duplicate/);
+    psql(`update public.narratives set body = ${q(before)} where ${where}`);
   });
 
   test("a draft is never used for reports; publishing locks it and puts it into use; Admins can switch back", () => {
@@ -152,7 +169,6 @@ describe("builders: questions, narratives and domains", { skip: skipDatabase }, 
     as(admin, `select public.publish_narrative_library(${q(libDraft)})`);
     assert.equal(psql("select narrative_library_id from public.content_settings"), libDraft);
     assert.equal(psql("select changed_by from public.content_settings"), admin);
-    assert.throws(() => as(admin, `update public.narratives set body = 'x' where library_id = ${q(libDraft)} and domain_id = 'openness' and score_range = 3`), /published/);
     assert.throws(() => as(admin, `select public.delete_narrative_library_draft(${q(libDraft)})`), /published/);
     as(admin, `select public.use_narrative_library(${q(lib17)})`);
     assert.equal(psql("select narrative_library_id from public.content_settings"), lib17);

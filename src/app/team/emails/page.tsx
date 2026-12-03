@@ -158,8 +158,10 @@ function MergeTagSection({ library }: { library: Library }) {
     <section id="merge-tags" className="mb-16 scroll-mt-8">
       <h2 className={heading}>Merge tags</h2>
       <p className="mb-8 text-sm text-muted">
-        A merge tag is a word in curly brackets that is replaced in each email. The platform fills in the first group
-        for each person; the second is text you set once and use in any email, such as a booking link.
+        A merge tag is a name in curly brackets, such as {"{first name}"}, that is swapped for real text when an email
+        is sent. There are two kinds. The platform&rsquo;s own merge tags fill in each person&rsquo;s details from their
+        record, so they differ for every recipient. Your merge tags are shortcuts for text you type once and reuse, such
+        as a booking link; they read the same for everyone.
       </p>
       <details className="group mb-8">
         <summary className="eyebrow mb-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
@@ -181,6 +183,28 @@ function MergeTagSection({ library }: { library: Library }) {
         </ul>
       </details>
       <h3 className="eyebrow mb-2">Your merge tags</h3>
+      <ol className="mb-6 flex max-w-[72ch] list-decimal flex-col gap-1 pl-5 text-sm text-muted">
+        <li>
+          Under <span className="text-ink">New merge tag</span>, type a short name, for example{" "}
+          <span className="text-ink">booking link</span>.
+        </li>
+        <li>
+          Under <span className="text-ink">Stands for</span>, type the text it becomes, for example the web address of
+          your booking page.
+        </li>
+        <li>
+          Press <span className="text-ink">Add</span>. {"{booking link}"} now appears in the list of merge tags beside
+          every email.
+        </li>
+        <li>
+          In an email, put your cursor where the text belongs and click {"{booking link}"}. When the email is sent, the
+          tag is replaced by your text.
+        </li>
+      </ol>
+      <p className="mb-6 max-w-[72ch] text-sm text-muted">
+        To change the text later, edit it below and press Save: every email using the tag picks up the new text. Details
+        that differ for each person (their name, cohort, dates) come only from the platform&rsquo;s merge tags.
+      </p>
       <MergeTags tags={library.tags.map((t) => ({ name: t.name, value: t.value }))} />
     </section>
   );

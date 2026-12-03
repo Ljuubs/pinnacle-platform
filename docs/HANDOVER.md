@@ -855,6 +855,15 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     of its narrative, opening to the whole narrative (or its edit box in
     a draft); previous and next domain at the foot. `?domain=` and
     `?range=` open a given one.
+  - Narratives editable at any time (Mike, 3 Dec 2026). Migration
+    `20261208020000_edit_narratives_any_time.sql`: published libraries
+    accept wording changes (still no adding, removing or moving
+    narratives); `narrative_changes` records each change with the wording
+    it replaced, who and when (Admins read it). The library page shows an
+    edit box for every narrative and "Last changed … by …".
+  - Merge tags: step-by-step instructions on the Emails page; Admins' merge
+    tags are fixed text, the same for everyone (per-person details come
+    only from the platform's merge tags).
   - Recorded emails: one line each (when, email, to, status), opening to
     show the details and the email itself. Each email now keeps the subject
     and text it was sent with (`sent_subject`, `sent_text`, via

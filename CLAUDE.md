@@ -49,6 +49,11 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
   narrative chosen by the post score only.
 - Delivered reports are frozen copies; clients see a report only after a team
   member releases it.
+- Narratives can be edited at any time, even in a published library (Mike,
+  3 Dec 2026): a change to the library in use applies to every report not
+  yet released; released reports never change. Each change is recorded
+  with the wording it replaced. A published library keeps its shape (no
+  narratives added, removed or moved).
 - A cohort's pre and post surveys use the same locked question-set version.
   Starting a campaign locks its set (database rule); one pre and one post
   campaign per cohort.

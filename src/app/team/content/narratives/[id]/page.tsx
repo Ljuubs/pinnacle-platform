@@ -1,8 +1,9 @@
 // Admins only: one narrative library, 17 domains × 5 score ranges, read one
 // domain at a time: the domains listed by section beside it, each score
 // range one line with the start of its narrative, opening to the whole
-// narrative (?domain= and ?range= open a given one). A draft can be edited
-// and published; a published library is shown as it is.
+// narrative and its edit box (?domain= and ?range= open a given one). Any
+// narrative can be changed at any time (Mike, 3 Dec 2026); a draft is
+// published to put it into use.
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -52,7 +53,9 @@ function DomainList({ library, current }: { library: Library; current: string })
                     href={domainLink(library.id, d.id)}
                     aria-current={active ? "page" : undefined}
                     className={`flex items-baseline justify-between gap-3 py-1 lg:border-l-2 lg:pl-3 ${
-                      active ? "font-bold text-ink lg:border-pinnacle-violet" : "text-muted hover:text-ink lg:border-transparent"
+                      active
+                        ? "font-bold text-ink lg:border-pinnacle-violet"
+                        : "text-muted hover:text-ink lg:border-transparent"
                     }`}
                   >
                     <span>{d.name}</span>
@@ -97,7 +100,7 @@ function Narratives({
         </p>
         <h2 className="mb-2 heading-2">{d.name}</h2>
         <p className="mb-6 text-sm text-muted">
-          One narrative for each score range. Open a range to read{library.published ? "" : " or change"} it in full.
+          One narrative for each score range. Open a range to read or change it.
         </p>
         <ul className="border-t border-ink/15">
           {RANGES.map((r) => {
@@ -120,27 +123,29 @@ function Narratives({
                     </span>
                   </summary>
                   <div className="px-2 pb-6 sm:pl-[calc(9rem+1.5rem)]">
-                    {library.published ? (
-                      <p className="max-w-[68ch] text-sm leading-relaxed">{body || "Not written yet."}</p>
-                    ) : (
-                      <ResultForm action={saveNarrative} submit="Save" className="flex flex-col gap-2">
-                        <input type="hidden" name="libraryId" value={library.id} />
-                        <input type="hidden" name="domainId" value={d.id} />
-                        <input type="hidden" name="range" value={r} />
-                        <label className="flex flex-col gap-2">
-                          <span className="sr-only">
-                            {d.name}, score {rangeLabel(r).toLowerCase()}
-                          </span>
-                          <textarea
-                            name="body"
-                            defaultValue={body}
-                            rows={8}
-                            maxLength={LIMITS.narrative}
-                            required
-                            className={`${field} text-sm leading-relaxed`}
-                          />
-                        </label>
-                      </ResultForm>
+                    <ResultForm action={saveNarrative} submit="Save" className="flex flex-col gap-2">
+                      <input type="hidden" name="libraryId" value={library.id} />
+                      <input type="hidden" name="domainId" value={d.id} />
+                      <input type="hidden" name="range" value={r} />
+                      <label className="flex flex-col gap-2">
+                        <span className="sr-only">
+                          {d.name}, score {rangeLabel(r).toLowerCase()}
+                        </span>
+                        <textarea
+                          name="body"
+                          defaultValue={body}
+                          rows={12}
+                          maxLength={LIMITS.narrative}
+                          required
+                          className={`${field} text-sm leading-relaxed`}
+                        />
+                      </label>
+                    </ResultForm>
+                    {library.changes[`${d.id}:${r}`] && (
+                      <p className="mt-2 text-xs text-muted">
+                        Last changed {longDate(library.changes[`${d.id}:${r}`].at.slice(0, 10))}
+                        {library.changes[`${d.id}:${r}`].by ? ` by ${library.changes[`${d.id}:${r}`].by}` : ""}.
+                      </p>
                     )}
                   </div>
                 </details>
@@ -196,27 +201,25 @@ async function Library({ id, domain, range }: { id: string; domain?: string; ran
             : "Draft"}
         {library.basedOnVersion !== null && ` · copied from ${library.basedOnVersion}`}
       </p>
-      {library.published ? (
-        <div className="mb-10 notice text-sm">
-          <p>
-            Published libraries never change. To change wording, make a draft from this one on the Assessment content
-            page.
-          </p>
-          {!library.inUse && (
-            <form action={useForReports} className="mt-3">
-              <input type="hidden" name="libraryId" value={library.id} />
-              <button type="submit" className="button-quiet">
-                Use this library for reports
-              </button>
-            </form>
-          )}
-        </div>
-      ) : (
-        <p className="mb-10 notice text-sm">
-          Changes save one narrative at a time and are not used in any report until you publish this draft (at the foot
-          of the page). Each narrative is one paragraph, written for its score range.
+      <div className="mb-10 notice text-sm">
+        <p>
+          Every narrative can be changed at any time; each one saves on its own.{" "}
+          {library.inUse
+            ? "This library is in use, so a change applies straight away to every report not yet released."
+            : library.published
+              ? "This library is not in use, so changes reach reports only once it is chosen for them."
+              : "This is a draft: changes reach reports only once it is published (at the foot of the page)."}{" "}
+          Released reports are frozen copies and never change. Each change is recorded with the wording it replaced.
         </p>
-      )}
+        {library.published && !library.inUse && (
+          <form action={useForReports} className="mt-3">
+            <input type="hidden" name="libraryId" value={library.id} />
+            <button type="submit" className="button-quiet">
+              Use this library for reports
+            </button>
+          </form>
+        )}
+      </div>
       <Narratives library={library} domainId={domain} open={RANGES.find((r) => String(r) === range) ?? null} />
       {!library.published && (
         <>
