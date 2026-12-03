@@ -1,10 +1,29 @@
-// The wording of every notification email. Pure: no database, no sending.
+// The email template library. Pure: no database, no sending.
 //
 // Rules (CLAUDE.md): emails never contain results, only that something is
 // waiting and a link to sign in. British spelling; Pinnacle's voice.
-// The original wording is below; Admins can change it on the Emails page.
+//
+// Six built-in emails go out automatically when something happens (the
+// original wording is below; Admins can change it on the Emails page).
+// Admins can also add their own emails to the library (Mike, 3 Dec 2026).
+// Each email is a subject and a message written in the formatting editor
+// (see doc.ts), with merge tags filled in for each person: data tags read
+// the platform's records; custom tags hold text an Admin has saved.
 
 import { longDate } from "../campaigns/status.ts";
+import {
+  button,
+  buttonsIn,
+  doc,
+  lines,
+  para,
+  plainText,
+  render,
+  smallPrint,
+  tagsIn,
+  type ButtonTarget,
+  type Doc,
+} from "./doc.ts";
 
 export type EmailKind = "invitation" | "reminder" | "submitted" | "report_ready";
 
@@ -25,328 +44,6 @@ export interface Email {
   html: string;
 }
 
-/** Who receives each kind, in plain words, for the team's emails page. */
-export const RECIPIENTS: Record<EmailKind, string> = {
-  invitation: "The client, when a campaign sends them an assessment",
-  reminder: "The client, when an Admin or their coach presses “Send reminder” (at most once a day)",
-  submitted: "Every Admin and the client’s coaches, when the client submits",
-  report_ready: "The client, when an Admin releases their report",
-};
-
-// ---- Wording. Admins can change the wording of every email on the Emails
-// page (Mike, 3 Dec 2026). What they save is kept in the database (table
-// email_wording); an email without saved wording uses the original wording
-// below. Wording is plain text with a few {placeholders} filled in for each
-// email; nothing about results can ever be filled in.
-
-/** Every email whose wording can be changed. */
-export type WordingKind = EmailKind | LoginEmailKind;
-
-export const WORDING_KINDS: WordingKind[] = [
-  "invitation",
-  "reminder",
-  "report_ready",
-  "submitted",
-  "login_invitation",
-  "password_reset",
-];
-
-export interface Wording {
-  subject: string;
-  /** Paragraphs before the button, separated by a blank line. */
-  body: string;
-  /** The words on the button (the link). */
-  button: string;
-  /** Optional small print after the button. */
-  note: string;
-  /** The closing lines, e.g. "With warm regards," and "The Pinnacle team". */
-  signOff: string;
-}
-
-export const WORDING_LIMITS = {
-  subject: 150,
-  body: 3000,
-  button: 60,
-  note: 600,
-  signOff: 200,
-} as const;
-
-const SIGN_OFF = "With warm regards,\nThe Pinnacle team";
-
-/** The original wording (approved by Mike, 1 and 3 Dec 2026). Subjects are in title case (Mike, 1 Dec 2026). */
-export const DEFAULT_WORDING: Record<WordingKind, Wording> = {
-  invitation: {
-    subject: "Your Summit {Pre-Program} Assessment",
-    body: [
-      "Dear {first name},",
-      "Your Summit {pre-program} assessment is now ready for you. We would be grateful if you could complete it by {due date}.",
-      "Your answers are saved as you go, so you are welcome to pause and return to it at any time.",
-    ].join("\n\n"),
-    button: "Sign in to begin",
-    note: "",
-    signOff: SIGN_OFF,
-  },
-  reminder: {
-    subject: "A Gentle Reminder: Your Summit {Pre-Program} Assessment",
-    body: [
-      "Dear {first name},",
-      "A gentle reminder that your Summit {pre-program} assessment is still awaiting completion. We would be grateful if you could complete it by {due date}.",
-      "Any answers you have already given are saved, so you can continue from where you left off.",
-    ].join("\n\n"),
-    button: "Sign in to continue",
-    note: "",
-    signOff: SIGN_OFF,
-  },
-  report_ready: {
-    subject: "Your Summit {Pre-Program} Report",
-    body: [
-      "Dear {first name},",
-      "Your Summit {pre-program} report has been reviewed by the Pinnacle team and is now ready for you.",
-    ].join("\n\n"),
-    button: "Sign in to read your report",
-    note: "For your privacy, the report itself is never sent by email.",
-    signOff: SIGN_OFF,
-  },
-  submitted: {
-    subject: "{client name} Has Submitted Their {Pre-Program} Assessment",
-    body: [
-      "Dear {first name},",
-      "{client name} has submitted their Summit {pre-program} assessment. The report is ready for review in the team dashboard.",
-    ].join("\n\n"),
-    button: "Open the dashboard",
-    note: "Results are never sent by email.",
-    signOff: SIGN_OFF,
-  },
-  login_invitation: {
-    subject: "Your Invitation to the Pinnacle Platform",
-    body: [
-      "Dear {first name},",
-      "You have been invited to the Pinnacle platform. To begin, please choose your password using the link below.",
-      "The link is personal to you, so please do not forward it.",
-    ].join("\n\n"),
-    button: "Choose your password",
-    note: "If you were not expecting this invitation, you may simply ignore this email.",
-    signOff: SIGN_OFF,
-  },
-  password_reset: {
-    subject: "Reset Your Pinnacle Password",
-    body: [
-      "Dear {first name},",
-      "We received a request to reset the password for your Pinnacle login. You can choose a new one using the link below.",
-      "For your security, the link works once and only for {link lifetime}. If it has expired, you can ask for a new one on the sign-in page.",
-    ].join("\n\n"),
-    button: "Choose a new password",
-    note: "If you did not ask for this, you may ignore this email: your password stays as it is.",
-    signOff: SIGN_OFF,
-  },
-};
-
-/** The placeholders, what each becomes, and which emails may use it. */
-export const PLACEHOLDERS: {
-  tag: string;
-  meaning: string;
-  kinds: WordingKind[];
-}[] = [
-  {
-    tag: "{first name}",
-    meaning:
-      "The recipient’s first name. In a password reset asked for on the sign-in page there is no name, so “Dear {first name},” becomes “Hello,”.",
-    kinds: WORDING_KINDS,
-  },
-  {
-    tag: "{client name}",
-    meaning: "The client’s full name.",
-    kinds: ["submitted"],
-  },
-  {
-    tag: "{pre-program}",
-    meaning: "“pre-program” or “post-program”.",
-    kinds: ["invitation", "reminder", "report_ready", "submitted"],
-  },
-  {
-    tag: "{Pre-Program}",
-    meaning: "“Pre-Program” or “Post-Program”, for subjects in title case.",
-    kinds: ["invitation", "reminder", "report_ready", "submitted"],
-  },
-  {
-    tag: "{due date}",
-    meaning:
-      "The due date in full, such as 11 January 2027. A sentence containing it is left out when there is no due date.",
-    kinds: ["invitation", "reminder"],
-  },
-  {
-    tag: "{link lifetime}",
-    meaning: "How long the reset link works, such as “one hour”.",
-    kinds: ["password_reset"],
-  },
-];
-
-export const WORDING_NAME: Record<WordingKind, string> = {
-  invitation: "Assessment invitation",
-  reminder: "Reminder",
-  report_ready: "Report ready",
-  submitted: "Assessment submitted",
-  login_invitation: "Login invitation",
-  password_reset: "Password reset",
-};
-
-/** Who receives an email, in plain words. */
-export function recipientsOf(kind: WordingKind): string {
-  return kind === "login_invitation" || kind === "password_reset" ? LOGIN_EMAIL_RECIPIENTS[kind] : RECIPIENTS[kind];
-}
-
-/** The emails, grouped by who receives them, for the Emails page. */
-export const WORDING_GROUPS: { title: string; kinds: WordingKind[] }[] = [
-  {
-    title: "To clients, about their assessment",
-    kinds: ["invitation", "reminder", "report_ready"],
-  },
-  { title: "To the team", kinds: ["submitted"] },
-  { title: "Logins", kinds: ["login_invitation", "password_reset"] },
-];
-
-const FORBIDDEN: [RegExp, string][] = [
-  [/\bscores?\b|\bpercentiles?\b|\bnarratives?\b/i, "Emails never mention scores or results."],
-  [/retreat/i, "Summit has “immersions”, never “retreats”."],
-  [/ceremon/i, "The house terms never use “ceremonies”."],
-  [/assisted/i, "The category term is “psychedelic-enhanced”, never “assisted”."],
-  [/therap|treatment/i, "Emails make no therapeutic claims."],
-];
-
-/** Problems with wording an Admin wants to save, in plain words; empty when it can be saved. */
-export function checkWording(kind: WordingKind, w: Wording): string[] {
-  const problems: string[] = [];
-  const named: [keyof Wording, string][] = [
-    ["subject", "Subject"],
-    ["body", "Message"],
-    ["button", "Button"],
-    ["note", "Small print"],
-    ["signOff", "Sign-off"],
-  ];
-  for (const [field, label] of named) {
-    const value = w[field];
-    if (value.length > WORDING_LIMITS[field])
-      problems.push(`${label} is too long (at most ${WORDING_LIMITS[field]} characters).`);
-    if (["subject", "body", "button", "signOff"].includes(field) && !value.trim())
-      problems.push(`${label} cannot be empty.`);
-  }
-  if (/[\r\n]/.test(w.subject) || /[\r\n]/.test(w.button))
-    problems.push("The subject and the button must each be one line.");
-  const allowed = new Set(PLACEHOLDERS.filter((p) => p.kinds.includes(kind)).map((p) => p.tag));
-  const all = [w.subject, w.body, w.button, w.note, w.signOff].join("\n");
-  const unknown = [...new Set(all.match(/\{[^{}]*\}/g) ?? [])].filter((tag) => !allowed.has(tag));
-  if (unknown.length)
-    problems.push(
-      `${unknown.join(", ")} cannot be used in this email. The placeholders it can use are listed beside the form.`,
-    );
-  if (/[{}]/.test(all.replace(/\{[^{}]*\}/g, "")))
-    problems.push("A curly bracket is left on its own; placeholders look like {first name}.");
-  for (const [pattern, why] of FORBIDDEN) if (pattern.test(all)) problems.push(why);
-  return problems;
-}
-
-/** "Avery Fairbrook" → "Avery". A name in brackets (such as "(fake)") is ignored. */
-export function firstName(name: string): string {
-  return (
-    name
-      .replace(/\([^)]*\)/g, "")
-      .trim()
-      .split(/\s+/)[0] || name.trim()
-  );
-}
-
-interface Fill {
-  firstName: string;
-  clientName?: string;
-  assessmentKind?: "pre" | "post";
-  dueOn?: string | null;
-  linkHours?: number | null;
-}
-
-function hours(n: number): string {
-  if (n === 1) return "one hour";
-  if (n === 24) return "one day";
-  return `${n} hours`;
-}
-
-function fillIn(text: string, f: Fill): string {
-  const values: Record<string, string> = {
-    "{first name}": f.firstName,
-    "{client name}": f.clientName ?? "",
-    "{pre-program}": f.assessmentKind === "post" ? "post-program" : "pre-program",
-    "{Pre-Program}": f.assessmentKind === "post" ? "Post-Program" : "Pre-Program",
-    "{due date}": f.dueOn ? longDate(f.dueOn) : "",
-    "{link lifetime}": f.linkHours ? hours(f.linkHours) : "",
-  };
-  return text.replace(/\{[^{}]*\}/g, (tag) => values[tag] ?? "");
-}
-
-/** Paragraphs of a field, with placeholders filled in; a sentence with {due date} is left out when there is none. */
-function paragraphs(text: string, f: Fill): string[] {
-  return text
-    .split(/\n\s*\n/)
-    .map((para) => {
-      let p = para.trim();
-      if (!f.firstName && /^Dear \{first name\},?$/.test(p)) return "Hello,";
-      if (!f.dueOn && p.includes("{due date}")) {
-        p = p
-          .split(/(?<=[.!?])\s+/)
-          .filter((sentence) => !sentence.includes("{due date}"))
-          .join(" ");
-      }
-      return fillIn(p, f).trim();
-    })
-    .filter(Boolean);
-}
-
-const escape = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-
-/** Builds the subject, plain text and HTML of one email from its wording. */
-function build(w: Wording, f: Fill, url: string): Email {
-  const body = paragraphs(w.body, f);
-  const note = paragraphs(w.note, f);
-  const signOff = fillIn(w.signOff.trim(), f);
-  const button = fillIn(w.button.trim(), f);
-  const text = [...body, `${button}: ${url}`, ...note, signOff].join("\n\n");
-  const lines = (s: string) => escape(s).replace(/\n/g, "<br>");
-  const html = [
-    `<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#000;max-width:560px">`,
-    ...body.map((s) => `<p style="margin:0 0 16px">${lines(s)}</p>`),
-    `<p style="margin:24px 0"><a href="${escape(url)}" style="background:#000;color:#fff;padding:10px 18px;text-decoration:none;display:inline-block">${escape(button)}</a></p>`,
-    ...note.map((s) => `<p style="margin:0 0 16px;color:#616b84;font-size:13px">${lines(s)}</p>`),
-    `<p style="margin:24px 0 0">${lines(signOff)}</p>`,
-    `</div>`,
-  ].join("\n");
-  return {
-    subject: fillIn(w.subject, f).replace(/\s+/g, " ").trim(),
-    text,
-    html,
-  };
-}
-
-const LINK_PATH: Record<EmailKind, string> = {
-  invitation: "/sign-in",
-  reminder: "/sign-in",
-  submitted: "/team",
-  report_ready: "/sign-in",
-};
-
-/** Builds the subject, plain-text and HTML versions of one email. siteUrl is the platform's address. */
-export function renderEmail(facts: EmailFacts, siteUrl: string, wording: Wording = DEFAULT_WORDING[facts.kind]): Email {
-  const url = new URL(LINK_PATH[facts.kind], siteUrl).toString();
-  return build(
-    wording,
-    {
-      firstName: firstName(facts.toName),
-      clientName: facts.clientName,
-      assessmentKind: facts.assessmentKind,
-      dueOn: facts.dueOn,
-    },
-    url,
-  );
-}
-
 // ---- Login emails (build step 10): an invitation to set a password, and a
 // password-reset link. Each carries a link to the set-password page. An
 // invitation link works until it is used; a reset link works once, for a
@@ -363,41 +60,395 @@ export interface LoginEmailFacts {
   validForHours: number | null;
 }
 
-export const LOGIN_EMAIL_RECIPIENTS: Record<LoginEmailKind, string> = {
+/** An email the platform sends by itself. */
+export type BuiltInKind = EmailKind | LoginEmailKind;
+
+export const BUILT_IN_KINDS: BuiltInKind[] = [
+  "invitation",
+  "reminder",
+  "report_ready",
+  "submitted",
+  "login_invitation",
+  "password_reset",
+];
+
+export const isBuiltIn = (k: string): k is BuiltInKind => (BUILT_IN_KINDS as string[]).includes(k);
+
+/** Which email merge tags and buttons are checked against: a built-in email, or one an Admin added. */
+export type Context = BuiltInKind | "custom";
+
+export const BUILT_IN_NAME: Record<BuiltInKind, string> = {
+  invitation: "Assessment invitation",
+  reminder: "Reminder",
+  report_ready: "Report ready",
+  submitted: "Assessment submitted",
+  login_invitation: "Login invitation",
+  password_reset: "Password reset",
+};
+
+const RECIPIENTS: Record<BuiltInKind, string> = {
+  invitation: "The client, when a campaign sends them an assessment",
+  reminder: "The client, when an Admin or their coach presses “Send reminder” (at most once a day)",
+  submitted: "Every Admin and the client’s coaches, when the client submits",
+  report_ready: "The client, when an Admin releases their report",
   login_invitation: "A new team member or client, when an Admin creates their login by invitation (or sends it again)",
   password_reset: "Anyone who asks on the sign-in page, or whose password an Admin resets",
 };
 
-/** Builds the subject, plain-text and HTML versions of one login email. */
-export function renderLoginEmail(facts: LoginEmailFacts, wording: Wording = DEFAULT_WORDING[facts.kind]): Email {
-  return build(
-    wording,
-    {
-      firstName: facts.toName ? firstName(facts.toName) : "",
-      linkHours: facts.validForHours,
-    },
-    facts.link,
+/** Who receives an email, in plain words. */
+export function recipientsOf(kind: Context): string {
+  return kind === "custom" ? "Clients an Admin chooses" : RECIPIENTS[kind];
+}
+
+/** The built-in emails, grouped by who receives them, for the Emails page. */
+export const BUILT_IN_GROUPS: { title: string; kinds: BuiltInKind[] }[] = [
+  { title: "To clients, about their assessment", kinds: ["invitation", "reminder", "report_ready"] },
+  { title: "To the team", kinds: ["submitted"] },
+  { title: "Logins", kinds: ["login_invitation", "password_reset"] },
+];
+
+// ---- Templates
+
+export interface Template {
+  subject: string;
+  body: Doc;
+}
+
+export const SUBJECT_LIMIT = 150;
+
+const SIGN_OFF = lines("With warm regards,", "The Pinnacle team");
+
+/** The original wording of the built-in emails (approved by Mike, 1 and 3 Dec 2026). Subjects are in title case. */
+export const DEFAULT_TEMPLATES: Record<BuiltInKind, Template> = {
+  invitation: {
+    subject: "Your Summit {pre-program} Assessment",
+    body: doc(
+      para("Dear {first name},"),
+      para("Your Summit {pre-program} assessment is now ready for you."),
+      para("We would be grateful if you could complete it by {due date}."),
+      para("Your answers are saved as you go, so you are welcome to pause and return to it at any time."),
+      button("Sign in to begin", "sign-in"),
+      SIGN_OFF,
+    ),
+  },
+  reminder: {
+    subject: "A Gentle Reminder: Your Summit {pre-program} Assessment",
+    body: doc(
+      para("Dear {first name},"),
+      para("A gentle reminder that your Summit {pre-program} assessment is still awaiting completion."),
+      para("We would be grateful if you could complete it by {due date}."),
+      para("Any answers you have already given are saved, so you can continue from where you left off."),
+      button("Sign in to continue", "sign-in"),
+      SIGN_OFF,
+    ),
+  },
+  report_ready: {
+    subject: "Your Summit {pre-program} Report",
+    body: doc(
+      para("Dear {first name},"),
+      para("Your Summit {pre-program} report has been reviewed by the Pinnacle team and is now ready for you."),
+      button("Sign in to read your report", "sign-in"),
+      smallPrint("For your privacy, the report itself is never sent by email."),
+      SIGN_OFF,
+    ),
+  },
+  submitted: {
+    subject: "{client name} Has Submitted Their {pre-program} Assessment",
+    body: doc(
+      para("Dear {first name},"),
+      para(
+        "{client name} has submitted their Summit {pre-program} assessment. The report is ready for review in the team dashboard.",
+      ),
+      button("Open the dashboard", "team"),
+      smallPrint("Results are never sent by email."),
+      SIGN_OFF,
+    ),
+  },
+  login_invitation: {
+    subject: "Your Invitation to the Pinnacle Platform",
+    body: doc(
+      para("Dear {first name},"),
+      para(
+        "You have been invited to the Pinnacle platform. To begin, please choose your password using the link below.",
+      ),
+      para("The link is personal to you, so please do not forward it."),
+      button("Choose your password", "login-link"),
+      smallPrint("If you were not expecting this invitation, you may simply ignore this email."),
+      SIGN_OFF,
+    ),
+  },
+  password_reset: {
+    subject: "Reset Your Pinnacle Password",
+    body: doc(
+      para("Dear {first name},"),
+      para(
+        "We received a request to reset the password for your Pinnacle login. You can choose a new one using the link below.",
+      ),
+      para(
+        "For your security, the link works once and only for {link lifetime}. If it has expired, you can ask for a new one on the sign-in page.",
+      ),
+      button("Choose a new password", "login-link"),
+      smallPrint("If you did not ask for this, you may ignore this email: your password stays as it is."),
+      SIGN_OFF,
+    ),
+  },
+};
+
+/** A new email's starting point. */
+export const NEW_TEMPLATE: Template = {
+  subject: "",
+  body: doc(para("Dear {first name},"), { type: "paragraph" }, button("Sign in", "sign-in"), SIGN_OFF),
+};
+
+// ---- Merge tags
+
+/** Merge tags filled in from the platform's records. New ones are added in the code as the platform grows. */
+export const DATA_TAGS: { tag: string; meaning: string; usableIn: Context[] }[] = [
+  {
+    tag: "first name",
+    meaning:
+      "The recipient’s first name. Where there is no name (a password reset asked for on the sign-in page), “Dear {first name},” becomes “Hello,”.",
+    usableIn: [...BUILT_IN_KINDS, "custom"],
+  },
+  { tag: "full name", meaning: "The recipient’s full name.", usableIn: [...BUILT_IN_KINDS, "custom"] },
+  { tag: "client name", meaning: "The full name of the client the email is about.", usableIn: ["submitted"] },
+  {
+    tag: "pre-program",
+    meaning: "“pre-program” or “post-program”. Capitalised in subject lines.",
+    usableIn: ["invitation", "reminder", "report_ready", "submitted"],
+  },
+  {
+    tag: "due date",
+    meaning:
+      "The due date in full, such as 11 January 2027. A paragraph using it is left out when there is no due date.",
+    usableIn: ["invitation", "reminder"],
+  },
+  { tag: "link lifetime", meaning: "How long the reset link works, such as “one hour”.", usableIn: ["password_reset"] },
+  { tag: "cohort name", meaning: "The name of the cohort the email is sent to.", usableIn: ["custom"] },
+  { tag: "cohort dates", meaning: "The cohort’s dates, such as 18 to 24 January 2027.", usableIn: ["custom"] },
+];
+
+/** A merge tag an Admin has made, with the text it stands for. */
+export interface CustomTag {
+  name: string;
+  value: string;
+}
+
+export const CUSTOM_TAG_LIMITS = { name: 30, value: 300 };
+
+/** Problems with a custom merge tag an Admin wants to save. */
+export function checkCustomTag(tag: CustomTag): string[] {
+  const problems: string[] = [];
+  if (!/^[a-z][a-z0-9 -]{0,29}$/.test(tag.name))
+    problems.push(
+      "A merge tag’s name uses lower-case letters, numbers, spaces or hyphens (at most 30), starting with a letter.",
+    );
+  if (DATA_TAGS.some((d) => d.tag === tag.name))
+    problems.push(`{${tag.name}} is already a merge tag the platform fills in.`);
+  if (!tag.value.trim()) problems.push("Give the merge tag the text it stands for.");
+  if (tag.value.length > CUSTOM_TAG_LIMITS.value)
+    problems.push(`The text is at most ${CUSTOM_TAG_LIMITS.value} characters.`);
+  if (/[{}]/.test(tag.value)) problems.push("The text cannot contain curly brackets.");
+  problems.push(...wordingProblems(tag.value));
+  return problems;
+}
+
+/** The merge tags an email may use. */
+export function tagsFor(context: Context, custom: CustomTag[]): string[] {
+  return [...DATA_TAGS.filter((d) => d.usableIn.includes(context)).map((d) => d.tag), ...custom.map((c) => c.name)];
+}
+
+// ---- Checking
+
+const FORBIDDEN: [RegExp, string][] = [
+  [/\bscores?\b|\bpercentiles?\b|\bnarratives?\b/i, "Emails never mention scores or results."],
+  [/retreat/i, "Summit has “immersions”, never “retreats”."],
+  [/ceremon/i, "The house terms never use “ceremonies”."],
+  [/assisted/i, "The category term is “psychedelic-enhanced”, never “assisted”."],
+  [/therap|treatment/i, "Emails make no therapeutic claims."],
+];
+
+function wordingProblems(words: string): string[] {
+  return FORBIDDEN.filter(([pattern]) => pattern.test(words)).map(([, why]) => why);
+}
+
+/** Problems with an email an Admin wants to save, in plain words; empty when it can be saved. The message must already be clean (cleanDoc). */
+export function checkTemplate(context: Context, t: Template, custom: CustomTag[], name?: string): string[] {
+  const problems: string[] = [];
+  if (name !== undefined && !name.trim()) problems.push("Give the email a name.");
+  if (name !== undefined && name.length > 80) problems.push("The name is at most 80 characters.");
+  if (!t.subject.trim()) problems.push("Subject cannot be empty.");
+  if (t.subject.length > SUBJECT_LIMIT) problems.push(`Subject is too long (at most ${SUBJECT_LIMIT} characters).`);
+  if (/[\r\n]/.test(t.subject)) problems.push("The subject must be one line.");
+  const text = plainText(t.body);
+  if (!text.replace(/\{[^{}]*\}/g, "").trim()) problems.push("Write a message.");
+  const allowed = new Set(tagsFor(context, custom));
+  const subjectTags = [...t.subject.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]);
+  const unknown = [...new Set([...subjectTags, ...tagsIn(t.body)])].filter((tag) => !allowed.has(tag));
+  if (unknown.length)
+    problems.push(
+      `${unknown.map((u) => `{${u}}`).join(", ")} cannot be used in this email. The merge tags it can use are listed beside the editor.`,
+    );
+  if (/[{}]/.test(t.subject.replace(/\{[^{}]*\}/g, "")))
+    problems.push("A curly bracket is left on its own in the subject; merge tags look like {first name}.");
+  const buttons = buttonsIn(t.body);
+  const isLogin = context === "login_invitation" || context === "password_reset";
+  if (isLogin && !buttons.some((b) => b.attrs.target === "login-link"))
+    problems.push("A login email needs a button leading to their personal link to choose a password.");
+  if (!isLogin && buttons.some((b) => b.attrs.target === "login-link"))
+    problems.push("Only the login emails can carry a personal password link.");
+  problems.push(...wordingProblems(`${name ?? ""}\n${t.subject}\n${text}`));
+  return [...new Set(problems)];
+}
+
+// ---- Rendering
+
+/** "Avery Fairbrook" → "Avery". A name in brackets (such as "(fake)") is ignored. */
+export function firstName(name: string): string {
+  return (
+    name
+      .replace(/\([^)]*\)/g, "")
+      .trim()
+      .split(/\s+/)[0] || name.trim()
   );
 }
 
-/** One email with an invented person filled in, for the Emails page and the wording preview. */
-export function sampleEmail(
-  kind: WordingKind,
-  wording: Wording,
+function hours(n: number): string {
+  if (n === 1) return "one hour";
+  if (n === 24) return "one day";
+  return `${n} hours`;
+}
+
+/** "pre-program" → "Pre-Program": merge tags in a subject follow its title case. */
+const titleCase = (s: string) =>
+  s.replace(/(^|[\s-])([a-z])/g, (_, before: string, letter: string) => before + letter.toUpperCase());
+
+/** Everything a merge tag can be filled from; what an email does not know is left out. */
+export interface Fill {
+  toName: string;
+  clientName?: string;
+  assessmentKind?: "pre" | "post";
+  dueOn?: string | null;
+  linkHours?: number | null;
+  cohortName?: string;
+  cohortDates?: { startsOn: string; endsOn: string | null };
+}
+
+function cohortDates(d: { startsOn: string; endsOn: string | null }): string {
+  if (!d.endsOn || d.endsOn === d.startsOn) return longDate(d.startsOn);
+  const [a, b] = [longDate(d.startsOn), longDate(d.endsOn)];
+  const [ad, am, ay] = a.split(" ");
+  const [, bm, by] = b.split(" ");
+  if (ay === by && am === bm) return `${ad} to ${b}`;
+  if (ay === by) return `${ad} ${am} to ${b}`;
+  return `${a} to ${b}`;
+}
+
+function values(f: Fill, custom: CustomTag[]): (tag: string) => string {
+  return (tag) => {
+    switch (tag) {
+      case "first name":
+        return f.toName ? firstName(f.toName) : "";
+      case "full name":
+        return f.toName.trim();
+      case "client name":
+        return f.clientName ?? "";
+      case "pre-program":
+        return f.assessmentKind ? `${f.assessmentKind}-program` : "";
+      case "due date":
+        return f.dueOn ? longDate(f.dueOn) : "";
+      case "link lifetime":
+        return f.linkHours ? hours(f.linkHours) : "";
+      case "cohort name":
+        return f.cohortName ?? "";
+      case "cohort dates":
+        return f.cohortDates ? cohortDates(f.cohortDates) : "";
+      default:
+        return custom.find((c) => c.name === tag)?.value ?? "";
+    }
+  };
+}
+
+/** Builds one email from a template. links says where each kind of button leads. */
+export function build(
+  t: Template,
+  f: Fill,
+  custom: CustomTag[],
+  links: (target: ButtonTarget, url: string) => string,
+): Email {
+  const value = values(f, custom);
+  const subject = t.subject
+    .replace(/\{([^{}]*)\}/g, (_, tag: string) => titleCase(value(tag)))
+    .replace(/\s+/g, " ")
+    .trim();
+  return { subject, ...render(t.body, { values: value, link: links }) };
+}
+
+/** Where buttons lead, on the platform at siteUrl. */
+export function siteLinks(siteUrl: string, loginLink = ""): (target: ButtonTarget, url: string) => string {
+  return (target, url) => {
+    switch (target) {
+      case "sign-in":
+        return new URL("/sign-in", siteUrl).toString();
+      case "portal":
+        return new URL("/portal", siteUrl).toString();
+      case "team":
+        return new URL("/team", siteUrl).toString();
+      case "login-link":
+        return loginLink;
+      case "url":
+        return url;
+    }
+  };
+}
+
+/** Builds one of the four assessment emails. siteUrl is the platform's address. */
+export function renderEmail(
+  facts: EmailFacts,
   siteUrl: string,
+  template: Template = DEFAULT_TEMPLATES[facts.kind],
+  custom: CustomTag[] = [],
+): Email {
+  return build(
+    template,
+    { toName: facts.toName, clientName: facts.clientName, assessmentKind: facts.assessmentKind, dueOn: facts.dueOn },
+    custom,
+    siteLinks(siteUrl),
+  );
+}
+
+/** Builds one login email. */
+export function renderLoginEmail(
+  facts: LoginEmailFacts,
+  template: Template = DEFAULT_TEMPLATES[facts.kind],
+  custom: CustomTag[] = [],
+): Email {
+  return build(template, { toName: facts.toName, linkHours: facts.validForHours }, custom, (target, url) =>
+    target === "login-link" ? facts.link : siteLinks(new URL(facts.link).origin)(target, url),
+  );
+}
+
+/** One email with an invented person filled in, for the Emails page and the editor's preview. */
+export function sampleEmail(
+  context: Context,
+  t: Template,
+  siteUrl: string,
+  custom: CustomTag[],
   assessmentKind: "pre" | "post" = "pre",
 ): Email {
-  if (kind === "login_invitation" || kind === "password_reset") {
-    const link = `${siteUrl}/set-password`;
-    return renderLoginEmail(
-      { kind, toName: "Avery Fairbrook", link, validForHours: kind === "password_reset" ? 1 : null },
-      wording,
-    );
-  }
-  const toName = kind === "submitted" ? "Mike Ljubsa" : "Avery Fairbrook";
-  return renderEmail(
-    { kind, toName, clientName: "Avery Fairbrook", assessmentKind, dueOn: "2027-01-11" },
-    siteUrl,
-    wording,
+  const toName = context === "submitted" ? "Mike Ljubsa" : "Avery Fairbrook";
+  return build(
+    t,
+    {
+      toName,
+      clientName: "Avery Fairbrook",
+      assessmentKind,
+      dueOn: "2027-01-11",
+      linkHours: context === "password_reset" ? 1 : null,
+      cohortName: "Summit January 2027",
+      cohortDates: { startsOn: "2027-01-18", endsOn: "2027-01-24" },
+    },
+    custom,
+    siteLinks(siteUrl, `${siteUrl}/set-password`),
   );
 }

@@ -71,9 +71,14 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
   And once a login's access is removed, an Admin may delete that login for
   good; the client profile, answers and reports always stay (Mike, 3 Dec 2026).
 - Analytics: admin-only, group averages, matched pre/post pairs only.
-- Admins can change the wording of every email on the Emails page (Mike,
-  3 Dec 2026); the original wording in the code is the default. Wording may
-  use only the listed placeholders, never results, and the house terms.
+- Emails are a template library (Mike, 3 Dec 2026). Admins change the
+  wording of the six built-in emails (the original wording in the code is
+  the default and can be restored; built-ins cannot be deleted) and add
+  their own, written in a formatting editor. Added emails are sent by hand:
+  an Admin picks a cohort, or some of its members with a login. Wording
+  uses only "merge tags" (the platform's own, plus ones Admins add), never
+  results, and the house terms. The server builds email HTML itself from
+  checked content; HTML typed by anyone is never stored.
 - Notification emails send from mike@pinnaclepsychedelicleaders.com for now
   and never contain sensitive results. Any address can be emailed or invited
   from the dashboard; there is no allowed list (Mike, 3 Dec 2026), so

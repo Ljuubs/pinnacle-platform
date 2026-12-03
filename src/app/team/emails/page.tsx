@@ -1,28 +1,32 @@
 // Admins only: the notification emails. Whether sending is set up, the
-// wording of every email (grouped, each opening to its own page to edit),
-// and every email recorded, one line each, opening to show what it said
-// and what happened.
+// template library (built-in emails and emails Admins add, each opening to
+// its own page), the merge tags, and every email recorded, one line each,
+// opening to show what it said and what happened.
 
 import Link from "next/link";
 import { Suspense } from "react";
 
 import {
+  BUILT_IN_GROUPS,
+  BUILT_IN_NAME,
+  DATA_TAGS,
   renderEmail,
   recipientsOf,
   sampleEmail,
-  WORDING_GROUPS,
-  WORDING_NAME,
+  type BuiltInKind,
   type EmailKind,
 } from "@/lib/email/templates.ts";
 import { listOutbox, type OutboxEmail } from "@/lib/server/email.ts";
+import { loadLibrary, type Library, type LibraryEmail } from "@/lib/server/library.ts";
 import { requireAdmin } from "@/lib/server/session.ts";
-import { loadWording, type CurrentWording } from "@/lib/server/wording.ts";
 
 import { kindLabel, longDate } from "../../format.ts";
 import { Frame, Loading } from "../../frame.tsx";
 import { sendWaitingEmails } from "../actions.ts";
 import { ResultForm } from "../forms.tsx";
 import { teamLinks } from "../nav.ts";
+import { MergeTags } from "./merge-tags.tsx";
+import { RowActions } from "./row-actions.tsx";
 
 export const metadata = { title: "Emails · Pinnacle" };
 
@@ -65,52 +69,101 @@ function StatusMark({ status }: { status: OutboxEmail["status"] }) {
   );
 }
 
-function Wording({ wording, siteUrl }: { wording: Record<string, CurrentWording>; siteUrl: string }) {
+function LibraryRow({ email, siteUrl, custom }: { email: LibraryEmail; siteUrl: string; custom: Library["tags"] }) {
+  const builtIn = email.context !== "custom";
+  let subject: string;
+  try {
+    subject = sampleEmail(email.context, email, siteUrl, custom).subject;
+  } catch {
+    subject = email.subject;
+  }
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-ink/10 py-3 sm:grid-cols-[14rem_minmax(0,1fr)_auto] sm:px-2">
+      <Link href={`/team/emails/${email.id}`} className="link min-w-0 truncate">
+        {email.name}
+      </Link>
+      <span className="order-last col-span-2 min-w-0 text-sm sm:order-none sm:col-span-1">
+        <span className="block truncate">{subject}</span>
+        <span className="block text-xs text-muted">
+          {builtIn ? `To: ${recipientsOf(email.context)}` : "Sent by hand to the cohort members you choose"}
+          {email.edited ? ` · ${builtIn ? "changed" : "saved"} ${shortDay(email.edited.at)}` : ""}
+        </span>
+      </span>
+      <RowActions id={email.id} name={email.name} builtIn={builtIn} edited={!!email.edited} />
+    </li>
+  );
+}
+
+function TemplateLibrary({ library, siteUrl }: { library: Library; siteUrl: string }) {
   return (
     <section className="mb-16">
-      <h2 className={heading}>Wording</h2>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-4 border-b border-ink/15 pb-3">
+        <h2 className="heading-2">Template library</h2>
+        <Link href="/team/emails/new" className="button">
+          New email
+        </Link>
+      </div>
       <p className="mb-8 text-sm text-muted">
-        Open an email to read or change its wording. Names, the assessment and the due date are filled in for each
-        person.
+        The pencil opens an email to change it. The platform sends the built-in emails itself, so they cannot be
+        deleted; once changed, their bin restores the original wording. Emails you add are sent by hand from their own
+        page.
       </p>
       <div className="flex flex-col gap-10">
-        {WORDING_GROUPS.map((group) => (
+        {BUILT_IN_GROUPS.map((group) => (
           <div key={group.title}>
             <h3 className="eyebrow mb-3">{group.title}</h3>
             <ul className="border-t border-ink/10">
-              {group.kinds.map((kind) => {
-                const w = wording[kind];
-                return (
-                  <li key={kind} className="border-b border-ink/10">
-                    <Link
-                      href={`/team/emails/${kind}`}
-                      className="group grid gap-x-6 gap-y-1 py-4 transition-colors hover:bg-ink/[0.03] sm:grid-cols-[14rem_minmax(0,1fr)_auto] sm:items-baseline sm:px-2"
-                    >
-                      <span>
-                        <span className="link">{WORDING_NAME[kind]}</span>
-                      </span>
-                      <span className="min-w-0 text-sm">
-                        <span className="block truncate">{sampleEmail(kind, w, siteUrl).subject}</span>
-                        <span className="block text-xs text-muted">To: {recipientsOf(kind)}</span>
-                      </span>
-                      <span className="text-xs whitespace-nowrap text-muted">
-                        {w.edited ? `Changed ${shortDay(w.edited.at)}` : "Original wording"}
-                        <span
-                          aria-hidden
-                          className="ml-3 inline-block transition-transform group-hover:translate-x-0.5"
-                        >
-                          →
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
+              {group.kinds.map((kind: BuiltInKind) => (
+                <LibraryRow key={kind} email={library.builtIn[kind]} siteUrl={siteUrl} custom={library.tags} />
+              ))}
             </ul>
           </div>
         ))}
+        <div>
+          <h3 className="eyebrow mb-3">Added emails</h3>
+          {library.added.length === 0 ? (
+            <p className="border-t border-ink/10 pt-4 text-sm text-muted">
+              None yet.{" "}
+              <Link href="/team/emails/new" className="link">
+                Write the first one
+              </Link>
+              .
+            </p>
+          ) : (
+            <ul className="border-t border-ink/10">
+              {library.added.map((e) => (
+                <LibraryRow key={e.id} email={e} siteUrl={siteUrl} custom={library.tags} />
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
-      <p className="mt-6 text-xs text-muted">Due dates are written in full, for example {longDate("2027-01-11")}.</p>
+    </section>
+  );
+}
+
+function MergeTagSection({ library }: { library: Library }) {
+  return (
+    <section id="merge-tags" className="mb-16 scroll-mt-8">
+      <h2 className={heading}>Merge tags</h2>
+      <p className="mb-8 text-sm text-muted">
+        A merge tag is a word in curly brackets that is replaced in each email. The platform fills in the first group
+        for each person; the second is text you set once and use in any email, such as a booking link.
+      </p>
+      <h3 className="eyebrow mb-3">Filled in by the platform</h3>
+      <ul className="mb-10 border-t border-ink/10">
+        {DATA_TAGS.map((d) => (
+          <li
+            key={d.tag}
+            className="grid gap-2 border-b border-ink/10 py-3 text-sm sm:grid-cols-[12rem_minmax(0,1fr)] sm:px-2"
+          >
+            <span className="merge-tag-chip self-start justify-self-start">{`{${d.tag}}`}</span>
+            <span className="text-muted">{d.meaning}</span>
+          </li>
+        ))}
+      </ul>
+      <h3 className="eyebrow mb-3">Your merge tags</h3>
+      <MergeTags tags={library.tags.map((t) => ({ name: t.name, value: t.value }))} />
     </section>
   );
 }
@@ -120,13 +173,13 @@ function Recorded({
   all,
   configured,
   siteUrl,
-  wording,
+  library,
 }: {
   emails: OutboxEmail[];
   all: boolean;
   configured: boolean;
   siteUrl: string;
-  wording: Record<string, CurrentWording>;
+  library: Library;
 }) {
   const shown = all ? emails : emails.slice(0, FIRST);
   const counts = (Object.keys(STATUS) as OutboxEmail["status"][])
@@ -151,26 +204,28 @@ function Recorded({
           </div>
           <ul className="border-t border-ink/10 text-sm">
             {shown.map((e) => {
-              const message = e.sentSubject
-                ? {
-                    subject: e.sentSubject,
-                    text: e.sentText ?? "",
-                    exact: true,
-                  }
-                : {
-                    ...renderEmail(
-                      {
-                        kind: e.kind as EmailKind,
-                        toName: e.toName,
-                        clientName: e.clientName,
-                        assessmentKind: e.assessmentKind,
-                        dueOn: e.dueOn,
-                      },
-                      siteUrl,
-                      wording[e.kind],
-                    ),
-                    exact: false,
-                  };
+              const message =
+                e.sentSubject || e.kind === "custom"
+                  ? {
+                      subject: e.sentSubject ?? "",
+                      text: e.sentText ?? "",
+                      exact: true,
+                    }
+                  : {
+                      ...renderEmail(
+                        {
+                          kind: e.kind as EmailKind,
+                          toName: e.toName,
+                          clientName: e.clientName,
+                          assessmentKind: e.assessmentKind ?? "pre",
+                          dueOn: e.dueOn,
+                        },
+                        siteUrl,
+                        library.builtIn[e.kind as EmailKind],
+                        library.tags,
+                      ),
+                      exact: false,
+                    };
               return (
                 <li key={e.id} className="border-b border-ink/10">
                   <details className="group">
@@ -183,7 +238,7 @@ function Recorded({
                         >
                           ›
                         </span>
-                        {WORDING_NAME[e.kind]}
+                        {e.kind === "custom" ? (e.templateName ?? "Added email") : BUILT_IN_NAME[e.kind]}
                         <span className="text-muted"> · {e.clientName}</span>
                       </span>
                       <span className="hidden truncate md:block">{e.toName}</span>
@@ -199,7 +254,8 @@ function Recorded({
                         </dd>
                         <dt className="text-muted">About</dt>
                         <dd>
-                          {e.clientName}, {kindLabel(e.assessmentKind).toLowerCase()}
+                          {e.clientName}
+                          {e.assessmentKind ? `, ${kindLabel(e.assessmentKind).toLowerCase()}` : ""}
                           {e.dueOn ? `, due ${longDate(e.dueOn)}` : ""}
                         </dd>
                         <dt className="text-muted">Status</dt>
@@ -252,10 +308,20 @@ function Recorded({
   );
 }
 
-async function Emails({ all }: { all: boolean }) {
-  const [{ emails, configured, siteUrl }, wording] = await Promise.all([listOutbox(all ? 500 : 100), loadWording()]);
+const DONE: Record<string, string> = {
+  restored: "The original wording is back.",
+  deleted: "The email was deleted from the library. Copies already sent stay below.",
+};
+
+async function Emails({ all, done }: { all: boolean; done?: string }) {
+  const [{ emails, configured, siteUrl }, library] = await Promise.all([listOutbox(all ? 500 : 100), loadLibrary()]);
   return (
     <>
+      {done && DONE[done] && (
+        <p role="status" className="mb-8 notice text-sm">
+          {DONE[done]}
+        </p>
+      )}
       <section className="mb-14 notice text-sm">
         <p>
           {configured
@@ -264,22 +330,23 @@ async function Emails({ all }: { all: boolean }) {
         </p>
         <p className="mt-2 text-muted">Emails never contain scores or results, only a link to sign in at {siteUrl}.</p>
       </section>
-      <Wording wording={wording} siteUrl={siteUrl} />
+      <TemplateLibrary library={library} siteUrl={siteUrl} />
+      <MergeTagSection library={library} />
       <div id="recorded">
-        <Recorded emails={emails} all={all} configured={configured} siteUrl={siteUrl} wording={wording} />
+        <Recorded emails={emails} all={all} configured={configured} siteUrl={siteUrl} library={library} />
       </div>
     </>
   );
 }
 
-async function EmailsFrame({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
+async function EmailsFrame({ searchParams }: { searchParams: Promise<{ all?: string; done?: string }> }) {
   const session = await requireAdmin();
-  const { all } = await searchParams;
+  const { all, done } = await searchParams;
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
       <p className="eyebrow mb-4">Settings</p>
       <h1 className="mb-10 heading-1">Emails</h1>
-      <Emails all={all === "1"} />
+      <Emails all={all === "1"} done={done} />
     </Frame>
   );
 }
@@ -287,7 +354,7 @@ async function EmailsFrame({ searchParams }: { searchParams: Promise<{ all?: str
 export default function EmailsPage({ searchParams }: PageProps<"/team/emails">) {
   return (
     <Suspense fallback={<Loading />}>
-      <EmailsFrame searchParams={searchParams as Promise<{ all?: string }>} />
+      <EmailsFrame searchParams={searchParams as Promise<{ all?: string; done?: string }>} />
     </Suspense>
   );
 }

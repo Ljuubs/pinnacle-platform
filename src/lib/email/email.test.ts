@@ -2,14 +2,17 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import { readEmailSettings } from "./settings.ts";
+import { button, cleanDoc, doc, DocError, para } from "./doc.ts";
 import {
-  checkWording,
-  DEFAULT_WORDING,
+  BUILT_IN_KINDS,
+  checkCustomTag,
+  checkTemplate,
+  DEFAULT_TEMPLATES,
   EMAIL_KINDS,
   firstName,
   renderEmail,
   renderLoginEmail,
-  WORDING_KINDS,
+  sampleEmail,
   type EmailFacts,
   type LoginEmailKind,
 } from "./templates.ts";
@@ -55,7 +58,9 @@ describe("notification emails", () => {
   });
 
   test("subjects are in title case", () => {
-    const subjects = EMAIL_KINDS.map((kind) => renderEmail(facts(kind, { clientName: "Avery Fairbrook" }), "https://example.org").subject);
+    const subjects = EMAIL_KINDS.map(
+      (kind) => renderEmail(facts(kind, { clientName: "Avery Fairbrook" }), "https://example.org").subject,
+    );
     assert.deepEqual(subjects, [
       "Your Summit Pre-Program Assessment",
       "A Gentle Reminder: Your Summit Pre-Program Assessment",
@@ -66,7 +71,10 @@ describe("notification emails", () => {
 
   test("the due date is shown in full when there is one, and left out otherwise", () => {
     assert.match(renderEmail(facts("invitation"), "https://example.org").text, /by 11 January 2027/);
-    assert.doesNotMatch(renderEmail(facts("invitation", { dueOn: null }), "https://example.org").text, /complete it by/);
+    assert.doesNotMatch(
+      renderEmail(facts("invitation", { dueOn: null }), "https://example.org").text,
+      /complete it by/,
+    );
   });
 
   test("names are escaped in the HTML version", () => {
@@ -87,19 +95,30 @@ describe("login emails", () => {
 
   test("each carries its link and no results; only the reset link runs out", () => {
     for (const kind of kinds) {
-      const email = renderLoginEmail({ kind, toName: "Casey Coach (fake)", link, validForHours: kind === "password_reset" ? 1 : null });
+      const email = renderLoginEmail({
+        kind,
+        toName: "Casey Coach (fake)",
+        link,
+        validForHours: kind === "password_reset" ? 1 : null,
+      });
       assert.match(email.text, /^Dear Casey,/);
       assert.ok(email.text.includes(link));
       assert.ok(email.html.includes(link.replace(/&/g, "&amp;")));
       if (kind === "password_reset") assert.match(email.text, /only for one hour/);
       else assert.doesNotMatch(email.text, /hour|expire/);
       assert.match(email.text, /The Pinnacle team$/);
-      assert.doesNotMatch(`${email.subject}\n${email.text}`, /score|range|narrative|percent|retreat|ceremon|assisted|therap|treatment/i);
+      assert.doesNotMatch(
+        `${email.subject}\n${email.text}`,
+        /score|range|narrative|percent|retreat|ceremon|assisted|therap|treatment/i,
+      );
     }
   });
 
   test("subjects are in title case; a reset asked for from the sign-in page has no name", () => {
-    assert.equal(renderLoginEmail({ kind: "login_invitation", toName: "Casey", link, validForHours: null }).subject, "Your Invitation to the Pinnacle Platform");
+    assert.equal(
+      renderLoginEmail({ kind: "login_invitation", toName: "Casey", link, validForHours: null }).subject,
+      "Your Invitation to the Pinnacle Platform",
+    );
     const reset = renderLoginEmail({ kind: "password_reset", toName: "", link, validForHours: 24 });
     assert.equal(reset.subject, "Reset Your Pinnacle Password");
     assert.match(reset.text, /^Hello,/);
@@ -118,43 +137,145 @@ describe("email settings", () => {
   });
 });
 
-describe("edited wording", () => {
+describe("the template library", () => {
+  const custom = [{ name: "immersion venue", value: "the Villa" }];
+
   test("the original wording passes its own checks", () => {
-    for (const kind of WORDING_KINDS) assert.deepEqual(checkWording(kind, DEFAULT_WORDING[kind]), []);
+    for (const kind of BUILT_IN_KINDS) assert.deepEqual(checkTemplate(kind, DEFAULT_TEMPLATES[kind], []), [], kind);
   });
 
-  test("an edit is used, with placeholders filled in and line breaks kept", () => {
-    const wording = {
-      ...DEFAULT_WORDING.invitation,
-      subject: "Welcome, {first name}: Your {Pre-Program} Questions",
-      body: "Hello {first name},\n\nPlease begin your {pre-program} assessment.\nIt is due on {due date}.",
-      signOff: "Warmly,\nSharon",
+  test("an edited message: formatting, lists, links, buttons and merge tags", () => {
+    const template = {
+      subject: "Welcome, {first name}: Your {pre-program} Questions at {immersion venue}",
+      body: cleanDoc({
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "Hello " },
+              { type: "mergeTag", attrs: { tag: "first name" } },
+              { type: "text", text: "," },
+            ],
+          },
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "Please read ", marks: [{ type: "bold" }] },
+              {
+                type: "text",
+                text: "this",
+                marks: [{ type: "link", attrs: { href: "https://example.org/a?b=1&c=2" } }, { type: "italic" }],
+              },
+              { type: "text", text: " <script>", marks: [{ type: "size", attrs: { size: "large" } }] },
+            ],
+          },
+          {
+            type: "bulletList",
+            content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "One" }] }] }],
+          },
+          {
+            type: "orderedList",
+            content: [
+              { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "First" }] }] },
+            ],
+          },
+          { type: "emailButton", attrs: { text: "See the venue", target: "url", url: "https://example.org/venue" } },
+          { type: "emailButton", attrs: { text: "Your portal", target: "portal", url: "ignored" } },
+        ],
+      }),
     };
-    const email = renderEmail(facts("invitation", { assessmentKind: "post" }), "https://example.org", wording);
-    assert.equal(email.subject, "Welcome, Avery: Your Post-Program Questions");
-    assert.match(email.text, /^Hello Avery,\n\nPlease begin your post-program assessment\.\nIt is due on 11 January 2027\./);
-    assert.match(email.text, /Warmly,\nSharon$/);
-    assert.match(email.html, /assessment\.<br>It is due/);
-    const noDue = renderEmail(facts("invitation", { dueOn: null }), "https://example.org", wording);
-    assert.doesNotMatch(noDue.text, /due on/);
-    assert.match(noDue.text, /Please begin/);
+    const email = sampleEmail("custom", template, "https://site.example", custom, "post");
+    assert.equal(email.subject, "Welcome, Avery: Your Post-Program Questions at The Villa");
+    assert.match(email.html, /<strong>Please read <\/strong>/);
+    assert.match(email.html, /<a href="https:\/\/example\.org\/a\?b=1&amp;c=2"[^>]*><em>this<\/em><\/a>/);
+    assert.match(email.html, /font-size:19px">  ?&lt;script&gt;/);
+    assert.doesNotMatch(email.html, /<script/);
+    assert.match(email.html, /<ul[^>]*><li[^>]*>One<\/li><\/ul>/);
+    assert.match(email.html, /<ol[^>]*><li[^>]*>First<\/li><\/ol>/);
+    assert.match(
+      email.text,
+      /^Hello Avery,\n\nPlease read this \(https:\/\/example\.org\/a\?b=1&c=2\) <script>\n\n- One\n\n1\. First\n\nSee the venue: https:\/\/example\.org\/venue\n\nYour portal: https:\/\/site\.example\/portal$/,
+    );
   });
 
-  test("a reset asked for on the sign-in page greets with Hello, whatever the wording", () => {
-    const email = renderLoginEmail({ kind: "password_reset", toName: "", link: "https://example.org/x", validForHours: 1 }, DEFAULT_WORDING.password_reset);
+  test("the editor's output is checked: unknown parts, unsafe links and empty buttons are refused", () => {
+    const bad = (content: unknown[]) => () => cleanDoc({ type: "doc", content });
+    assert.throws(bad([{ type: "image", attrs: { src: "x" } }]), DocError);
+    assert.throws(
+      bad([
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] }],
+        },
+      ]),
+      /full web address/,
+    );
+    assert.throws(
+      bad([{ type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "highlight" }] }] }]),
+      /Unknown text style/,
+    );
+    assert.throws(bad([{ type: "emailButton", attrs: { text: "", target: "sign-in" } }]), /button text/);
+    assert.throws(
+      bad([{ type: "emailButton", attrs: { text: "Go", target: "url", url: "http://insecure.example" } }]),
+      /https/,
+    );
+    assert.throws(
+      bad([{ type: "emailButton", attrs: { text: "Go", target: "elsewhere" } }]),
+      /where each button leads/,
+    );
+    assert.throws(() => cleanDoc("<p>hi</p>"), DocError);
+  });
+
+  test("checks refuse unknown merge tags, results and the forbidden words, and keep login links to login emails", () => {
+    const base = DEFAULT_TEMPLATES.invitation;
+    const withPara = (text: string) => ({ ...base, body: doc(para(text), button("Go", "sign-in")) });
+    assert.match(
+      checkTemplate("invitation", withPara("Your {score} is ready"), []).join(" "),
+      /\{score\} cannot be used/,
+    );
+    assert.match(
+      checkTemplate("invitation", withPara("Dear {client name}"), []).join(" "),
+      /\{client name\} cannot be used/,
+    );
+    assert.deepEqual(checkTemplate("invitation", withPara("At {immersion venue}"), custom), []);
+    assert.match(checkTemplate("invitation", { ...base, subject: " " }, []).join(" "), /Subject cannot be empty/);
+    assert.match(
+      checkTemplate("invitation", withPara("Your scores are inside."), []).join(" "),
+      /never mention scores/,
+    );
+    assert.match(checkTemplate("custom", withPara("Before the retreat"), [], "Note").join(" "), /immersions/);
+    assert.match(checkTemplate("custom", withPara("Psychedelic-assisted"), [], "Note").join(" "), /enhanced/);
+    assert.match(checkTemplate("custom", withPara("Hello"), [], " ").join(" "), /Give the email a name/);
+    assert.match(checkTemplate("password_reset", withPara("Hello"), []).join(" "), /personal link/);
+    assert.match(
+      checkTemplate("custom", { ...withPara("Hi"), body: doc(para("Hi"), button("Go", "login-link")) }, [], "x").join(
+        " ",
+      ),
+      /Only the login emails/,
+    );
+    assert.match(
+      checkTemplate("custom", { ...withPara("Hi"), subject: "Hi {first name" }, [], "x").join(" "),
+      /curly bracket/,
+    );
+  });
+
+  test("custom merge tags: plain names, not the platform's own, no forbidden words", () => {
+    assert.deepEqual(checkCustomTag({ name: "immersion venue", value: "the Villa" }), []);
+    assert.match(checkCustomTag({ name: "First name", value: "x" }).join(" "), /lower-case/);
+    assert.match(checkCustomTag({ name: "due date", value: "x" }).join(" "), /already a merge tag/);
+    assert.match(checkCustomTag({ name: "venue", value: "" }).join(" "), /text it stands for/);
+    assert.match(checkCustomTag({ name: "venue", value: "the retreat" }).join(" "), /immersions/);
+  });
+
+  test("a reset asked for on the sign-in page greets with Hello", () => {
+    const email = renderLoginEmail({
+      kind: "password_reset",
+      toName: "",
+      link: "https://example.org/x",
+      validForHours: 1,
+    });
     assert.match(email.text, /^Hello,/);
-  });
-
-  test("checks refuse unknown placeholders, empty fields, results and the forbidden words", () => {
-    const base = DEFAULT_WORDING.invitation;
-    assert.match(checkWording("invitation", { ...base, body: "Your {score} is ready" }).join(" "), /\{score\} cannot be used/);
-    assert.match(checkWording("invitation", { ...base, body: "Dear {client name}" }).join(" "), /\{client name\} cannot be used/);
-    assert.match(checkWording("invitation", { ...base, subject: " " }).join(" "), /Subject cannot be empty/);
-    assert.match(checkWording("invitation", { ...base, note: "Your scores are inside." }).join(" "), /never mention scores/);
-    assert.match(checkWording("reminder", { ...DEFAULT_WORDING.reminder, body: "Before the retreat" }).join(" "), /immersions/);
-    assert.match(checkWording("submitted", { ...DEFAULT_WORDING.submitted, body: "Psychedelic-assisted" }).join(" "), /enhanced/);
-    assert.match(checkWording("invitation", { ...base, body: "Dear {first name" }).join(" "), /curly bracket/);
-    assert.match(checkWording("invitation", { ...base, subject: "Two\nlines" }).join(" "), /one line/);
-    assert.match(checkWording("invitation", { ...base, body: "x".repeat(3001) }).join(" "), /too long/);
+    assert.match(email.text, /Choose a new password: https:\/\/example\.org\/x/);
   });
 });

@@ -263,20 +263,68 @@ describe("team management", { skip: skipDatabase }, () => {
     refused(() => as(mike, `select public.delete_removed_login(${q(login)})`), /access first/);
   });
 
-  test("email wording: anyone reads it, only Admins change it, and who changed it is recorded", () => {
-    const row = "insert into public.email_wording (kind, subject, body, button, sign_off) values ('reminder', 'S', 'B', 'Go', 'Regards')";
+  test("email library: anyone reads it, only Admins change it, and who changed it is recorded", () => {
+    const body = `'{"type":"doc","content":[]}'`;
+    const row = `insert into public.email_templates (built_in, subject, body) values ('reminder', 'S', ${body})`;
     refused(() => as(coach, row), /row-level security/);
     refused(() => as(mike, row, "aal1"), /row-level security/);
     refused(() => psql(`set role anon; ${row}`), /permission denied/);
     as(mike, row);
-    assert.equal(psql("select updated_by_name from public.email_wording where kind = 'reminder'"), "Mike Ljubsa");
-    as(justin, "update public.email_wording set subject = 'New' where kind = 'reminder'");
-    assert.equal(psql("select subject || ':' || updated_by_name from public.email_wording where kind = 'reminder'"), "New:Justin (fake)");
-    assert.equal(psql("set role anon; select subject from public.email_wording where kind = 'reminder'"), "New");
-    assert.equal(as(coach, "update public.email_wording set subject = 'x' returning 1"), "");
-    refused(() => as(mike, "insert into public.email_wording (kind, subject, body, button, sign_off) values ('other', 'S', 'B', 'Go', 'R')"), /check/);
-    refused(() => as(mike, "update public.email_wording set subject = ' '"), /check/);
-    as(mike, "delete from public.email_wording where kind = 'reminder'");
-    assert.equal(psql("select count(*) from public.email_wording"), "0");
+    assert.equal(psql("select updated_by_name from public.email_templates where built_in = 'reminder'"), "Mike Ljubsa");
+    as(justin, "update public.email_templates set subject = 'New' where built_in = 'reminder'");
+    assert.equal(psql("select subject || ':' || updated_by_name from public.email_templates where built_in = 'reminder'"), "New:Justin (fake)");
+    assert.equal(psql("set role anon; select subject from public.email_templates where built_in = 'reminder'"), "New");
+    assert.equal(as(coach, "update public.email_templates set subject = 'x' returning 1"), "");
+    // Which built-in email a row is cannot be changed, and added emails need a name.
+    refused(() => as(mike, "update public.email_templates set built_in = 'invitation'"), /permission denied/);
+    refused(() => as(mike, `insert into public.email_templates (subject, body) values ('S', ${body})`), /check/);
+    refused(() => as(mike, `insert into public.email_templates (built_in, subject, body) values ('other', 'S', ${body})`), /check/);
+    refused(() => as(mike, "update public.email_templates set subject = ' '"), /check/);
+    as(mike, "delete from public.email_templates where built_in = 'reminder'");
+    assert.equal(psql("select count(*) from public.email_templates"), "0");
+
+    // Merge tags.
+    refused(() => as(coach, "insert into public.email_merge_tags (name, value) values ('booking', 'x')"), /row-level security/);
+    refused(() => as(mike, "insert into public.email_merge_tags (name, value) values ('Booking!', 'x')"), /check/);
+    as(mike, "insert into public.email_merge_tags (name, value) values ('booking link', 'https://example.com')");
+    assert.equal(psql("select updated_by_name from public.email_merge_tags"), "Mike Ljubsa");
+    as(mike, "delete from public.email_merge_tags");
+  });
+
+  test("sending an added email: Admins only, to cohort members with a login only", () => {
+    const body = `'{"type":"doc","content":[]}'`;
+    const template = as(mike, `insert into public.email_templates (name, subject, body) values ('Welcome', 'Welcome', ${body}) returning id`).split("\n")[0];
+    const builtIn = as(mike, `insert into public.email_templates (built_in, subject, body) values ('invitation', 'S', ${body}) returning id`).split("\n")[0];
+    const cohort = psql("insert into public.cohorts (name, starts_on) values ('Send test cohort', '2027-02-01') returning id").split("\n")[0];
+    const member = psql("insert into public.clients (display_name) values ('Sent (fake)') returning id").split("\n")[0];
+    const noLogin = psql("insert into public.clients (display_name) values ('No login (fake)') returning id").split("\n")[0];
+    const outsider = psql("insert into public.clients (display_name) values ('Outsider (fake)') returning id").split("\n")[0];
+    psql(`insert into public.cohort_members (cohort_id, client_id) values (${q(cohort)}, ${q(member)}), (${q(cohort)}, ${q(noLogin)})`);
+    psql(`insert into public.account_invites (email, role, display_name, client_id) values ('sent@example.com', 'client', 'Sent Person', ${q(member)}), ('outsider@example.com', 'client', 'Outsider', ${q(outsider)})`);
+    const login = createLogin("sent@example.com");
+    createLogin("outsider@example.com");
+    const one = (client: string) => q(JSON.stringify([{ client_id: client, subject: "Welcome", text: "Hello", html: "<p>Hello</p>" }]));
+    const send = (client: string, t = template) => `select public.queue_custom_emails(${q(t)}, ${q(cohort)}, ${one(client)}::jsonb)`;
+
+    refused(() => as(coach, send(member)), /Only an Admin/);
+    refused(() => as(mike, send(member), "aal1"), /Only an Admin/);
+    refused(() => psql(`set role anon; ${send(member)}`), /permission denied/);
+    refused(() => as(mike, send(member, builtIn)), /no such email/);
+    refused(() => as(mike, send(noLogin)), /with a login/);
+    refused(() => as(mike, send(outsider)), /with a login/);
+    refused(() => as(mike, `select public.queue_custom_emails(${q(template)}, ${q(cohort)}, '[]'::jsonb)`), /at least one/);
+
+    assert.equal(as(mike, send(member)), "1");
+    assert.equal(
+      psql(`select kind || ':' || to_email || ':' || template_name || ':' || prepared_subject || ':' || status from public.email_outbox where template_id = ${q(template)}`),
+      "custom:sent@example.com:Welcome:Welcome:pending",
+    );
+    // A removed login is not emailed.
+    as(mike, `select public.remove_access(${q(login)})`);
+    refused(() => as(mike, send(member)), /with a login/);
+    // Deleting the email keeps the record of what was sent.
+    as(mike, `delete from public.email_templates where id = ${q(template)}`);
+    assert.equal(psql("select count(*) || ':' || max(template_name) from public.email_outbox where kind = 'custom' and template_id is null"), "1:Welcome");
+    as(mike, `delete from public.email_templates where id = ${q(builtIn)}`);
   });
 });

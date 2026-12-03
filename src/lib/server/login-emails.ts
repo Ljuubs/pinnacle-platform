@@ -26,7 +26,7 @@ import { readEmailSettings } from "../email/settings.ts";
 import { renderLoginEmail } from "../email/templates.ts";
 import { sendWithResend } from "./email.ts";
 import { loginAdmin, openInvitation } from "./supabase.ts";
-import { loadWording } from "./wording.ts";
+import { loadLibrary } from "./library.ts";
 
 /** How long a password-reset link works. Must match Supabase's "Email OTP Expiration" (Authentication, Providers, Email); 1 hour is its default. Invitations never expire. */
 export const LOGIN_LINK_HOURS = 1;
@@ -81,7 +81,7 @@ export async function sendLoginLink(
       link.searchParams.set("type", "recovery");
       link.searchParams.set("token", token);
     }
-    const wording = await loadWording();
+    const library = await loadLibrary();
     const email = renderLoginEmail(
       {
         kind: opts.kind,
@@ -89,7 +89,8 @@ export async function sendLoginLink(
         link: link.toString(),
         validForHours: opts.kind === "password_reset" ? LOGIN_LINK_HOURS : null,
       },
-      wording[opts.kind],
+      library.builtIn[opts.kind],
+      library.tags,
     );
     const key = `pinnacle-login-${opts.recordId ?? crypto.randomUUID()}`;
     await sendWithResend(settings.apiKey, settings.from, opts.email, email, key);

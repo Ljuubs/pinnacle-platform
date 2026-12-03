@@ -33,7 +33,14 @@ import {
 } from "@/lib/server/campaigns.ts";
 import { retryPendingEmails } from "@/lib/server/email.ts";
 import { ReleaseError, releaseReport, sendReminder, withdrawReport } from "@/lib/server/releases.ts";
-import { restoreWording, saveWording, WordingError } from "@/lib/server/wording.ts";
+import {
+  deleteLibraryEmail,
+  deleteMergeTag,
+  LibraryError,
+  saveLibraryEmail,
+  saveMergeTag,
+  sendLibraryEmail,
+} from "@/lib/server/library.ts";
 
 const text = (form: FormData, name: string) => {
   const value = form.get(name);
@@ -48,7 +55,8 @@ async function attempt(run: () => Promise<string | void>): Promise<FormResult> {
     const done = await run();
     return done ? { done } : null;
   } catch (error) {
-    if (error instanceof CampaignError || error instanceof ReleaseError || error instanceof WordingError) return { error: error.message };
+    if (error instanceof CampaignError || error instanceof ReleaseError || error instanceof LibraryError)
+      return { error: error.message };
     throw error;
   }
 }
@@ -73,7 +81,11 @@ export async function deleteClient(_previous: FormResult, form: FormData): Promi
 export async function newCohort(_previous: FormResult, form: FormData): Promise<FormResult> {
   let created = "";
   const result = await attempt(async () => {
-    created = await createCohort({ name: text(form, "name"), startsOn: text(form, "startsOn"), endsOn: text(form, "endsOn") });
+    created = await createCohort({
+      name: text(form, "name"),
+      startsOn: text(form, "startsOn"),
+      endsOn: text(form, "endsOn"),
+    });
   });
   if (result?.error) return result;
   revalidatePath("/team/cohorts");
@@ -259,27 +271,59 @@ export async function sendWaitingEmails(): Promise<FormResult> {
   return { done: `Sent ${r.sent}, held ${r.held}, failed ${r.failed}.` };
 }
 
-export async function saveEmailWording(_previous: FormResult, form: FormData): Promise<FormResult> {
-  const kind = text(form, "kind");
+export async function saveEmail(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const id = text(form, "id");
+  let saved = id;
   const result = await attempt(async () => {
-    await saveWording(kind, {
+    saved = await saveLibraryEmail(id, {
+      name: text(form, "name"),
       subject: text(form, "subject"),
       body: text(form, "body"),
-      button: text(form, "button"),
-      note: text(form, "note"),
-      signOff: text(form, "signOff"),
     });
-    return "Saved. Every email of this kind uses the new wording from now on.";
+    return "Saved. Every email sent from now on uses this wording.";
   });
   revalidatePath("/team/emails");
-  revalidatePath(`/team/emails/${kind}`);
+  if (!result?.error && id === "new") redirect(`/team/emails/${saved}?done=created`);
+  revalidatePath(`/team/emails/${saved}`);
   return result;
 }
 
-export async function restoreEmailWording(_previous: FormResult, form: FormData): Promise<FormResult> {
-  const kind = text(form, "kind");
-  const result = await attempt(() => restoreWording(kind));
+export async function deleteEmail(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const id = text(form, "id");
+  const result = await attempt(() => deleteLibraryEmail(id));
   if (result?.error) return result;
   revalidatePath("/team/emails");
-  redirect(`/team/emails/${kind}?done=restored`);
+  redirect(`/team/emails?done=${/^[a-z_]+$/.test(id) ? "restored" : "deleted"}`);
+}
+
+export async function saveTag(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const result = await attempt(async () => {
+    await saveMergeTag({ name: text(form, "name"), value: text(form, "value") }, text(form, "isNew") === "1");
+    return "Saved.";
+  });
+  revalidatePath("/team/emails");
+  return result;
+}
+
+export async function deleteTag(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const result = await attempt(async () => {
+    await deleteMergeTag(text(form, "name"));
+    return "Deleted.";
+  });
+  revalidatePath("/team/emails");
+  return result;
+}
+
+export async function sendFromLibrary(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const result = await attempt(async () => {
+    const ids = form.getAll("clientId").filter((v): v is string => typeof v === "string");
+    const r = await sendLibraryEmail(text(form, "id"), text(form, "cohortId"), ids);
+    const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+    if (!r.configured) return `Recorded for ${people(r.queued)}. Sending is not set up, so nothing left the platform.`;
+    return r.sent === r.queued
+      ? `Sent to ${people(r.sent)}.`
+      : `Sent to ${r.sent} of ${people(r.queued)}; the rest will be tried again (see Recorded emails).`;
+  });
+  revalidatePath("/team/emails");
+  return result;
 }

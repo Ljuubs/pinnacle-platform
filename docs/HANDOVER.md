@@ -815,15 +815,29 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 
 - Polish before the handover (3 Dec 2026, Mike's sweep of the live site;
   on the branch with the loading symbol, PR #21's work, to go live with
-  step 11). Migration `20261208010000_email_wording_and_deleting_logins.sql`.
-  - Emails page: the wording of all six emails is grouped (to clients, to
-    the team, logins), one line each; each opens its own page
-    (`/team/emails/[kind]`) to edit subject, message, button, small print
-    and sign-off, with a live preview (pre or post) and the placeholders
-    that email may use. Saved wording lives in `email_wording` (readable by
-    anyone, since a password reset is sent while signed out; changed only
-    by Admins); "Restore the original wording" deletes the row. Checks
-    (`checkWording`): known placeholders only, no results, the house terms.
+  step 11). Migration `20261208010000_email_library_and_deleting_logins.sql`.
+  - Emails page is a template library (Mike's second round, 3 Dec 2026):
+    the six built-in emails grouped (to clients, to the team, logins) plus
+    "Added emails", each line with an edit (pencil) and delete (bin) icon.
+    A built-in's bin restores its original wording once changed; it cannot
+    be deleted. "New email" (`/team/emails/new`) adds one. Each email page
+    (`/team/emails/[id]`, a built-in kind or an added email's id) has a
+    Tiptap formatting editor (sizes, bold, italic, underline, lists, links,
+    merge tags, buttons that lead to the sign-in page, the client portal,
+    the team dashboard, a login link (login emails only) or any https
+    address) and a live preview. The message is stored as the editor's
+    document (`src/lib/email/doc.ts`: `cleanDoc` checks it, `render`
+    builds the HTML and text with inline styles; no HTML is stored).
+    Sign-off and small print are now part of the message. Tables:
+    `email_templates` (a built-in has a row only once changed) and
+    `email_merge_tags` (Admins' own merge tags; one still used cannot be
+    deleted). Checks (`checkTemplate`): known merge tags only, no results,
+    the house terms; login emails must keep their login-link button.
+  - Sending an added email (Mike chose "A"): its page has a Send step:
+    choose a cohort, then all or some members with a login (removed logins
+    excluded). The app prepares each copy; `queue_custom_emails` (Admins
+    only) checks membership and logins and queues them; delivery sends the
+    prepared copy. Recorded emails show them by name.
   - Recorded emails: one line each (when, email, to, status), opening to
     show the details and the email itself. Each email now keeps the subject
     and text it was sent with (`sent_subject`, `sent_text`, via
@@ -836,11 +850,12 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     is removed, never your own; the client's profile, answers and reports
     stay (`delete_removed_login`). A team login that edited assessment
     content cannot be deleted (the content keeps its name).
-  - Checked against a full local Supabase in a real browser (18 checks:
-    editing, refusing a bad placeholder, saving, restoring, recorded emails
-    opening, deleting a removed login, no Delete on an active one, phone
-    width). 217 tests pass; build and lint pass. Screenshots:
-    `/mnt/project-files/polish/`.
+  - Checked against a full local Supabase in a real browser (round 1: 18
+    checks; round 2: 23 checks: formatting, merge tags, button targets,
+    creating, sending to part of a cohort, saving and restoring a built-in,
+    refusing to delete a merge tag in use, deleting, phone width). 220
+    tests pass; build and lint pass. Screenshots:
+    `/mnt/project-files/polish/` (round 2 files start `b2-`).
 
 `SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
 
