@@ -779,6 +779,12 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     by keyboard (autosave, resume at statement 42 after leaving), submitted,
     report released, portal shows both cards; phone width checked. Build,
     lint and 130 tests pass. Screenshots: `/mnt/project-files/design-pass/`.
+  - Loading screen (3 Dec 2026, after the merge): Mike's white Pinnacle
+    symbol (`public/brand/pinnacle-symbol-white.png`, his file, cropped to the
+    artwork) used as a CSS mask; the brand violet rises through it from the
+    bottom and fades, every 1.8 seconds (`loader.tsx`, `.loader-*` in
+    `globals.css`). Replaces every "Loading…" text. With reduced motion set,
+    it breathes instead of rising. Recording: `/mnt/project-files/design-pass/loader/`.
   - Not changed: the report PDF (it already matches Mike's Evolve report)
     and the email wording.
 

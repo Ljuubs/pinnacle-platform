@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { getSession, homeFor } from "@/lib/server/session.ts";
+import { Loader } from "./loader.tsx";
 
 async function Route(): Promise<null> {
   redirect(homeFor(await getSession()));
@@ -13,7 +14,7 @@ async function Route(): Promise<null> {
 export default function Home() {
   return (
     <main className="flex flex-1 items-center justify-center">
-      <Suspense fallback={<p className="text-muted">Loading…</p>}>
+      <Suspense fallback={<Loader fullScreen={false} />}>
         <Route />
       </Suspense>
     </main>

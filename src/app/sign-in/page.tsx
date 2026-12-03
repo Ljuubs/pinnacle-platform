@@ -7,6 +7,7 @@ import { publicSettings } from "@/lib/server/supabase.ts";
 
 import { AuthFrame } from "../frame.tsx";
 import { SignInForm } from "./sign-in-form.tsx";
+import { Loader } from "../loader.tsx";
 
 export const metadata = { title: "Sign in · Pinnacle" };
 
@@ -35,7 +36,7 @@ export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
   return (
     <AuthFrame title="Sign in">
       <p className="mb-12 text-muted">Welcome. Your assessments and reports are here.</p>
-      <Suspense fallback={<p className="text-muted">Loading…</p>}>
+      <Suspense fallback={<Loader fullScreen={false} />}>
         <SignIn searchParams={searchParams as Promise<{ idle?: string }>} />
       </Suspense>
     </AuthFrame>

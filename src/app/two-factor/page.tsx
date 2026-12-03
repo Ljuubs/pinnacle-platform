@@ -11,6 +11,7 @@ import { publicSettings } from "@/lib/server/supabase.ts";
 import { signOut } from "../actions.ts";
 import { AuthFrame } from "../frame.tsx";
 import { TwoFactorForm } from "./two-factor-form.tsx";
+import { Loader } from "../loader.tsx";
 
 export const metadata = { title: "Two-factor login · Pinnacle" };
 
@@ -55,7 +56,7 @@ async function TwoFactor() {
 export default function TwoFactorPage() {
   return (
     <AuthFrame title="Two-factor login">
-      <Suspense fallback={<p className="text-muted">Loading…</p>}>
+      <Suspense fallback={<Loader fullScreen={false} />}>
         <TwoFactor />
       </Suspense>
     </AuthFrame>
