@@ -22,7 +22,7 @@ export async function requestReset(_previous: ResetResult, form: FormData): Prom
       const reset = selfServiceReset();
       const record = await reset.request(email);
       if (record) {
-        const outcome = await sendLoginLink({ kind: "password_reset", linkType: "recovery", email, toName: "", recordId: record.id });
+        const outcome = await sendLoginLink({ kind: "password_reset", email, toName: "", recordId: record.id });
         await reset.finish(record.id, outcome.status, outcome.note);
       }
     } catch (error) {

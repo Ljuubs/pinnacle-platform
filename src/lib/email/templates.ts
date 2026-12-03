@@ -122,8 +122,8 @@ export function renderEmail(facts: EmailFacts, siteUrl: string): Email {
 }
 
 // ---- Login emails (build step 10): an invitation to set a password, and a
-// password-reset link. Each carries a one-time link to the set-password page.
-// The link is the only key in the email; it works once, and only for a
+// password-reset link. Each carries a link to the set-password page. An
+// invitation link works until it is used; a reset link works once, for a
 // limited time (Supabase's email link lifetime, one hour by default).
 
 export type LoginEmailKind = "login_invitation" | "password_reset";
@@ -133,8 +133,8 @@ export interface LoginEmailFacts {
   toName: string;
   /** The full one-time link to the set-password page. */
   link: string;
-  /** How long the link works, in hours. */
-  validForHours: number;
+  /** How long the link works, in hours; null for a link that does not run out (invitations). */
+  validForHours: number | null;
 }
 
 export const LOGIN_EMAIL_RECIPIENTS: Record<LoginEmailKind, string> = {
@@ -152,7 +152,10 @@ function hours(n: number): string {
 export function renderLoginEmail(facts: LoginEmailFacts): Email {
   const name = facts.toName ? firstName(facts.toName) : "";
   const greeting = name ? `Dear ${name},` : "Hello,";
-  const lasts = `For your security, the link works once and only for ${hours(facts.validForHours)}. If it has expired, please ask the Pinnacle team for a new one.`;
+  const lasts =
+    facts.validForHours === null
+      ? "The link is personal to you, so please do not forward it."
+      : `For your security, the link works once and only for ${hours(facts.validForHours)}. If it has expired, you can ask for a new one on the sign-in page.`;
   const d =
     facts.kind === "login_invitation"
       ? {

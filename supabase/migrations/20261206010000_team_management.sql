@@ -14,7 +14,8 @@
 -- Every rule is enforced here, in the database, as the signed-in Admin
 -- (two-factor passed): the app's secret key is still not used for any of
 -- it. The only new thing the secret key may do is run the single
--- self-service password-reset function below; it still has no table rights.
+-- self-service password-reset functions and the invitation check below; it
+-- still has no table rights.
 --
 -- Safety rules:
 --   - an Admin never changes, removes or resets their own login here, so
@@ -243,6 +244,7 @@ begin
   delete from public.app_users where user_id = p_user_id;
   -- A date far ahead, rather than 'infinity', which Supabase Auth cannot read.
   update auth.users set banned_until = now() + interval '100 years' where id = p_user_id;
+  delete from public.login_invitations where user_id = p_user_id;
   perform public.end_sessions(p_user_id);
 end;
 $$;
@@ -389,6 +391,68 @@ begin
     );
 end;
 $$;
+
+-- Invitations. Supabase's own email links always run out (one hour by
+-- default), and an invitation should not (Mike, 3 Dec 2026): it is for
+-- someone who has never signed in. So an invitation link carries our own
+-- random key, which never expires. Only its fingerprint (a SHA-256 hash) is
+-- kept here, so the database never holds a working link. The key works
+-- until the person has chosen a password, the invitation is sent again (the
+-- newer link replaces it) or their access is removed. When they open it,
+-- the server checks the key here and only then asks Supabase for a fresh
+-- one-time link, used at once.
+create table public.login_invitations (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  key_hash text not null unique check (key_hash ~ '^[0-9a-f]{64}$'),
+  created_by uuid references auth.users (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.login_invitations enable row level security;
+revoke all on public.login_invitations from anon, authenticated, service_role;
+
+-- An Admin records a new invitation key for a login that has not chosen a
+-- password yet. Any earlier invitation for it stops working.
+create function public.set_invitation_key(p_user_id uuid, p_key_hash text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.check_admin_acting_on(p_user_id);
+  if not exists (select 1 from public.app_users where user_id = p_user_id) then
+    raise exception 'This login has no access at the moment. Give its access back first.';
+  end if;
+  if exists (select 1 from auth.users where id = p_user_id and email_confirmed_at is not null) then
+    raise exception 'They have already chosen a password. Send a password-reset link instead.';
+  end if;
+  insert into public.login_invitations (user_id, key_hash, created_by)
+  values (p_user_id, p_key_hash, auth.uid())
+  on conflict (user_id) do update set key_hash = excluded.key_hash, created_by = excluded.created_by, created_at = now();
+end;
+$$;
+
+-- The server (secret key) checks an invitation key someone has opened.
+-- Returns the login's email address while the invitation is still good;
+-- nothing otherwise.
+create function public.open_invitation(p_key_hash text)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select u.email::text
+  from public.login_invitations i
+  join auth.users u on u.id = i.user_id
+  join public.app_users a on a.user_id = i.user_id
+  where i.key_hash = p_key_hash and u.email_confirmed_at is null;
+$$;
+
+revoke execute on function public.set_invitation_key(uuid, text), public.open_invitation(text) from public, anon, authenticated, service_role;
+grant execute on function public.set_invitation_key(uuid, text) to authenticated;
+grant execute on function public.open_invitation(text) to service_role;
 
 -- Who may run what. Signed-out visitors: nothing. Signed-in users: the
 -- Admin functions (each checks for an Admin itself). The secret key: only

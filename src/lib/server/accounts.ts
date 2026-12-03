@@ -7,7 +7,7 @@
 import "server-only";
 
 import { requireAdmin, type Role } from "./session.ts";
-import { cannotEmail, LOGIN_LINK_HOURS, sendLoginLink, type LoginEmailOutcome } from "./login-emails.ts";
+import { cannotEmail, newInvitationKey, sendLoginLink, type LoginEmailOutcome } from "./login-emails.ts";
 import { loginAdmin, userDatabase } from "./supabase.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -216,7 +216,7 @@ export async function createAccount(input: NewAccount): Promise<string> {
 
   const sent = await emailLink(created.data.user.id, "login_invitation");
   return sent.status === "sent"
-    ? `Login created and an invitation emailed to ${email}. The link works for ${LOGIN_LINK_HOURS === 1 ? "one hour" : `${LOGIN_LINK_HOURS} hours`}; you can send it again from their page.`
+    ? `Login created and an invitation emailed to ${email}. The link works until they have chosen their password; you can send it again from their page.`
     : `Login created, but the invitation was not sent (${sent.note}). You can send it again from their page.`;
 }
 
@@ -233,13 +233,18 @@ async function emailLink(userId: string, kind: "login_invitation" | "password_re
   const recorded = await db.rpc("request_login_email", { p_kind: kind, p_email: row.email });
   if (recorded.error) throw new AccountError(recorded.error.message);
   const record = (recorded.data as { id: string }[])[0];
-  const outcome = await sendLoginLink({
-    kind,
-    linkType: row.state === "invited" ? "invite" : "recovery",
-    email: row.email,
-    toName: row.display_name,
-    recordId: record.id,
-  });
+  const to = { email: row.email, toName: row.display_name, recordId: record.id };
+  let outcome: LoginEmailOutcome;
+  if (kind === "login_invitation") {
+    // A new key replaces any earlier invitation, so only the newest link works.
+    const { key, hash } = newInvitationKey();
+    const saved = await db.rpc("set_invitation_key", { p_user_id: userId, p_key_hash: hash });
+    outcome = saved.error
+      ? { status: "failed", note: saved.error.message }
+      : await sendLoginLink({ ...to, kind, invitationKey: key });
+  } else {
+    outcome = await sendLoginLink({ ...to, kind });
+  }
   const finished = await db.rpc("finish_login_email", { p_id: record.id, p_status: outcome.status, p_note: outcome.note });
   if (finished.error) console.error(`Could not record the result of login email ${record.id}: ${finished.error.message}`);
   return outcome;

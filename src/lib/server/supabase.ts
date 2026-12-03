@@ -13,7 +13,7 @@
 //    has checked the caller is an Admin. The database gives the secret key
 //    no rights on any table; the one exception is selfServiceReset() below,
 //    which may run the two database functions behind "Forgotten your
-//    password?" and nothing else.
+//    password?" and the invitation check, and nothing else.
 //
 // The values live in Netlify's environment variables (and .env.local for
 // local work), never in git. `server-only` makes the build fail if browser
@@ -104,6 +104,17 @@ export function selfServiceReset() {
       if (result.error) console.error(`Could not record the result of login email ${id}: ${result.error.message}`);
     },
   };
+}
+
+/**
+ * The email address of the login an invitation key belongs to, while the
+ * invitation is still good (see the team management migration); null
+ * otherwise. Runs with the secret key, which may run this one function.
+ */
+export async function openInvitation(keyHash: string): Promise<string | null> {
+  const result = await secretKeyClient().rpc("open_invitation", { p_key_hash: keyHash });
+  if (result.error) throw new Error(`Could not check the invitation: ${result.error.message}`);
+  return typeof result.data === "string" && result.data ? result.data : null;
 }
 
 function secretKeyClient(): SupabaseClient {

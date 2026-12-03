@@ -169,4 +169,36 @@ describe("team management", { skip: skipDatabase }, () => {
     refused(() => psqlAsSecretKey("select count(*) from public.login_emails"), /permission denied/);
     refused(() => psqlAsSecretKey(`select public.remove_access(${q(avery)})`), /permission denied/);
   });
+
+  test("invitations: no time limit, but only the newest works, and only until the password is chosen", () => {
+    const keyA = "a".repeat(64), keyB = "b".repeat(64);
+    const opened = (hash: string) => psqlAsSecretKey(`select coalesce(public.open_invitation(${q(hash)}), 'none')`);
+    psql(`update auth.users set email_confirmed_at = null where id = ${q(coach)}`);
+    as(mike, `select public.set_invitation_key(${q(coach)}, ${q(keyA)})`);
+    // Weeks later it still works: nothing about it runs out.
+    psql(`update public.login_invitations set created_at = now() - interval '60 days' where user_id = ${q(coach)}`);
+    assert.equal(opened(keyA), "coach@example.com");
+    // Sending it again replaces the earlier key.
+    as(mike, `select public.set_invitation_key(${q(coach)}, ${q(keyB)})`);
+    assert.equal(opened(keyA), "none");
+    assert.equal(opened(keyB), "coach@example.com");
+    // Removing access ends the invitation, and giving access back does not revive it.
+    as(mike, `select public.remove_access(${q(coach)})`);
+    assert.equal(opened(keyB), "none");
+    as(mike, `select public.restore_access(${q(coach)})`);
+    assert.equal(opened(keyB), "none");
+    as(mike, `select public.set_invitation_key(${q(coach)}, ${q(keyA)})`);
+    // Once the password is chosen, the invitation is spent.
+    psql(`update auth.users set email_confirmed_at = now() where id = ${q(coach)}`);
+    assert.equal(opened(keyA), "none");
+    // Only for logins still waiting, only by another Admin, and only the secret key can open one.
+    refused(() => as(mike, `select public.set_invitation_key(${q(coach)}, ${q(keyB)})`), /already chosen|not waiting|invit/i);
+    psql(`update auth.users set email_confirmed_at = null where id = ${q(coach)}`);
+    refused(() => as(coach, `select public.set_invitation_key(${q(justin)}, ${q(keyB)})`), /Only an Admin/);
+    refused(() => as(mike, `select public.set_invitation_key(${q(coach)}, 'not-a-hash')`), /check|key/i);
+    refused(() => as(mike, `select public.open_invitation(${q(keyA)})`), /permission denied/);
+    refused(() => psql(`set role anon; select public.open_invitation(${q(keyA)})`), /permission denied/);
+    refused(() => as(mike, "select * from public.login_invitations"), /permission denied/);
+    psql(`update auth.users set email_confirmed_at = now() where id = ${q(coach)}`);
+  });
 });

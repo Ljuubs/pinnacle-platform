@@ -131,7 +131,7 @@ function Changes({ a }: { a: Account }) {
       <Section title={a.state === "invited" ? "Invitation" : "Password"}>
         <Note>
           {a.state === "invited"
-            ? "Emails the invitation again, with a new link to choose a password. Any earlier link stops working."
+            ? "Emails the invitation again, with a new link to choose a password. The link works until they have chosen one; any earlier invitation link stops working."
             : "Emails them a link to choose a new password. Their current password keeps working until they do. A team member still needs their authenticator app to finish; if that is lost too, reset two-factor login first."}
         </Note>
         <ResultForm action={emailLoginLink} submit={a.state === "invited" ? "Send the invitation again" : "Email a password-reset link"}>

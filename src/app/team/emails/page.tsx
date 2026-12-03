@@ -120,12 +120,12 @@ async function Emails() {
             );
           })}
           {(["login_invitation", "password_reset"] as LoginEmailKind[]).map((kind) => {
-            const email = renderLoginEmail({ kind, toName: sample.toName, link: `${siteUrl}/set-password?…`, validForHours: LOGIN_LINK_HOURS });
+            const email = renderLoginEmail({ kind, toName: sample.toName, link: `${siteUrl}/set-password?…`, validForHours: kind === "password_reset" ? LOGIN_LINK_HOURS : null });
             return (
               <article key={kind}>
                 <h3 className="mb-1 text-lg">{kind === "login_invitation" ? "Login invitation" : "Password reset"}</h3>
                 <p className="mb-3 text-sm text-pinnacle-gray-blue">
-                  To: {LOGIN_EMAIL_RECIPIENTS[kind]}. Sent straight away (each login&rsquo;s page records it); the one-time link is never stored.
+                  To: {LOGIN_EMAIL_RECIPIENTS[kind]}. Sent straight away (each login&rsquo;s page records it); no working link is ever stored. {kind === "login_invitation" ? "The invitation link works until they have chosen a password." : "The reset link works once, for one hour."}
                 </p>
                 <div className="rounded bg-pinnacle-light p-5 text-sm text-pinnacle-black">
                   <p className="mb-3 font-bold">{email.subject}</p>

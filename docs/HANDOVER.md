@@ -695,8 +695,14 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     makes the one-time link (`generateLink`, secret key); the link goes to
     our own `/set-password` page, which uses it only when the person presses
     "Continue" (email scanners that open links would otherwise use it up).
-    Links work once, for one hour (Supabase's default "Email OTP
-    Expiration"; if that is changed, change `LOGIN_LINK_HOURS` in
+    Invitation links have no time limit (Mike, 3 Dec 2026): the email
+    carries Pinnacle's own random key, and only its SHA-256 fingerprint is
+    kept (`login_invitations`). The key works until the password is chosen;
+    sending the invitation again replaces it, and removing access deletes
+    it. On "Continue" the server checks the key (`open_invitation`, secret
+    key only) and only then asks Supabase for a one-time link, used at once.
+    Password-reset links work once, for one hour (Supabase's default "Email
+    OTP Expiration"; if that is changed, change `LOGIN_LINK_HOURS` in
     `src/lib/server/login-emails.ts` to match). Wording in
     `src/lib/email/templates.ts` (`renderLoginEmail`), shown on the Emails
     page; draft for Mike.
@@ -759,10 +765,10 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 - Inner Leadership question stem (see Content)
 - Survey answer scale: only the end labels are confirmed (1 strongly
   disagree, 5 strongly agree); labels for 2 to 4 are not shown until confirmed.
-- Login links last one hour (Supabase default). An invitation opened the
-  next day needs "Send the invitation again". Raising Supabase's Email OTP
-  Expiration (up to a day) is Pinnacle's choice: longer is easier, shorter
-  is safer.
+- Invitation links never expire (Mike's choice, 3 Dec 2026). The trade-off
+  for the specialist to note: until the person has chosen a password,
+  anyone holding that email could use the link. Sending the invitation
+  again or removing access cancels the old link.
 - For the specialist: the team management functions edit Supabase's
   `auth` tables directly; "Forgotten your password?" takes slightly longer
   when the address has a login (it sends an email), a small timing clue;

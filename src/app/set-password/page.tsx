@@ -1,7 +1,9 @@
-// Where invitation and password-reset emails lead. The one-time token in
-// the link is used only when the person presses "Continue" (some email
-// security scanners open every link in an email, and would otherwise use
-// the link up before the person sees it).
+// Where invitation and password-reset emails lead. The token in the link is
+// used only when the person presses "Continue" (some email security scanners
+// open every link in an email, and would otherwise use the link up before
+// the person sees it). An invitation ("type=invitation") carries Pinnacle's
+// own key, which works until the password is chosen; a password reset
+// carries a one-time Supabase link that works for one hour.
 
 import Link from "next/link";
 import { Suspense } from "react";
@@ -15,7 +17,7 @@ export const metadata = { title: "Choose your password · Pinnacle" };
 
 async function SetPassword({ searchParams }: { searchParams: Promise<{ type?: string; token?: string }> }) {
   const { type, token } = await searchParams;
-  const linkType = type === "invite" || type === "recovery" ? type : null;
+  const linkType = type === "invitation" || type === "recovery" ? type : null;
   if (!linkType || !token || !/^[A-Za-z0-9_-]{10,200}$/.test(token)) {
     return (
       <p className="text-pinnacle-gray-blue">
