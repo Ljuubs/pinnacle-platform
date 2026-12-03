@@ -1,0 +1,204 @@
+// Database tests for team management (build step 10): access levels,
+// removing and giving back access, two-factor resets and login emails.
+// Run with PINNACLE_TEST_DATABASE_URL set (see src/lib/testing/database.ts).
+
+import assert from "node:assert/strict";
+import { before, describe, test } from "node:test";
+
+import { applyAllMigrations, createLogin, psql, psqlAs, psqlAsSecretKey, skipDatabase } from "../testing/database.ts";
+
+const q = (value: string) => `'${value.replace(/'/g, "''")}'`;
+
+describe("team management", { skip: skipDatabase }, () => {
+  let mike: string, justin: string, coach: string, avery: string, averyClient: string;
+  const as = (user: string, sql: string, aal: "aal1" | "aal2" = "aal2") => psqlAs(user, sql, aal);
+  const refused = (run: () => unknown, message: RegExp) => assert.throws(run, message);
+  const roleOf = (user: string) => psql(`select role from public.app_users where user_id = ${q(user)}`);
+
+  before(() => {
+    applyAllMigrations();
+    averyClient = psql("select id from public.clients where display_name like 'Avery%'");
+    psql(`insert into public.account_invites (email, role, display_name, client_id) values
+      ('justin@example.com', 'admin', 'Justin (fake)', null),
+      ('coach@example.com', 'coach', 'Casey Coach (fake)', null),
+      ('avery@example.com', 'client', 'Avery Fairbrook (fake)', ${q(averyClient)})`);
+    mike = createLogin("mike@pinnaclepsychedelicleaders.com");
+    justin = createLogin("justin@example.com");
+    coach = createLogin("coach@example.com");
+    avery = createLogin("avery@example.com");
+  });
+
+  test("Admins see every login with its state; no one else can", () => {
+    psql(`update auth.users set email_confirmed_at = null where id = ${q(coach)}`);
+    psql(`insert into auth.mfa_factors (user_id, status) values (${q(mike)}, 'verified'), (${q(justin)}, 'unverified')`);
+    const rows = as(mike, "select email || ':' || role || ':' || state || ':' || two_factor from public.team_logins()").split("\n");
+    assert.deepEqual(rows.sort(), [
+      "avery@example.com:client:active:false",
+      "coach@example.com:coach:invited:false",
+      "justin@example.com:admin:active:false",
+      "mike@pinnaclepsychedelicleaders.com:admin:active:true",
+    ]);
+    psql(`update auth.users set email_confirmed_at = now() where id = ${q(coach)}`);
+    refused(() => as(coach, "select * from public.team_logins()"), /Only an Admin/);
+    refused(() => as(avery, "select * from public.team_logins()", "aal1"), /Only an Admin/);
+    // An Admin who has not passed two-factor login is no Admin.
+    refused(() => as(mike, "select * from public.team_logins()", "aal1"), /Only an Admin/);
+  });
+
+  test("an Admin moves team members between Admin and coach; the assignments end", () => {
+    as(mike, `insert into public.coach_clients (coach_user_id, client_id, assigned_by) values (${q(coach)}, ${q(averyClient)}, ${q(mike)})`);
+    as(mike, `select public.set_access_level(${q(coach)}, 'admin')`);
+    assert.equal(roleOf(coach), "admin");
+    assert.equal(psql(`select count(*) from public.coach_clients where coach_user_id = ${q(coach)}`), "0");
+    as(mike, `select public.set_access_level(${q(coach)}, 'coach')`);
+    assert.equal(roleOf(coach), "coach");
+  });
+
+  test("access levels: no changing your own, no clients, only Admins", () => {
+    refused(() => as(mike, `select public.set_access_level(${q(mike)}, 'coach')`), /your own login/);
+    refused(() => as(mike, `select public.set_access_level(${q(avery)}, 'coach')`), /client login stays/);
+    refused(() => as(mike, `select public.set_access_level(${q(coach)}, 'client')`), /either an Admin or a coach/);
+    refused(() => as(coach, `select public.set_access_level(${q(justin)}, 'coach')`), /Only an Admin/);
+    refused(() => as(mike, `select public.set_access_level(${q(coach)}, 'admin')`, "aal1"), /Only an Admin/);
+    // The tables themselves cannot be changed directly.
+    refused(() => as(mike, `update public.app_users set role = 'admin' where user_id = ${q(coach)}`), /permission denied/);
+    refused(() => as(coach, `insert into public.removed_access (user_id, role, display_name) values (${q(mike)}, 'admin', 'x')`), /permission denied/);
+  });
+
+  test("removing access: the login sees nothing, its sessions end, and sign-in is refused", () => {
+    psql(`insert into auth.sessions (user_id) values (${q(avery)}), (${q(avery)})`);
+    as(avery, "select 1", "aal1");
+    as(mike, `select public.remove_access(${q(avery)})`);
+    assert.equal(psql(`select count(*) from auth.sessions where user_id = ${q(avery)}`), "0");
+    assert.equal(as(avery, "select count(*) from public.clients", "aal1"), "0");
+    assert.equal(as(avery, "select coalesce(public.my_role(), 'none')", "aal1"), "none");
+    assert.equal(psql(`select banned_until > now() + interval '50 years' from auth.users where id = ${q(avery)}`), "t");
+    assert.equal(as(mike, `select state from public.team_logins() where user_id = ${q(avery)}`), "removed");
+    refused(() => as(mike, `select public.remove_access(${q(avery)})`), /already been removed/);
+    // Their client record and assessments are untouched.
+    assert.equal(psql(`select count(*) from public.clients where id = ${q(averyClient)}`), "1");
+
+    as(mike, `select public.restore_access(${q(avery)})`);
+    assert.equal(roleOf(avery), "client");
+    assert.equal(psql(`select banned_until is null from auth.users where id = ${q(avery)}`), "t");
+    assert.equal(as(avery, "select count(*) from public.clients", "aal1"), "1");
+  });
+
+  test("removing access: never your own, only Admins", () => {
+    refused(() => as(mike, `select public.remove_access(${q(mike)})`), /your own login/);
+    refused(() => as(coach, `select public.remove_access(${q(avery)})`), /Only an Admin/);
+    refused(() => as(avery, `select public.restore_access(${q(avery)})`, "aal1"), /Only an Admin|your own/);
+    // One Admin removes the other; the remaining one cannot remove themselves, so an Admin always remains.
+    as(mike, `select public.remove_access(${q(justin)})`);
+    refused(() => as(justin, `select public.restore_access(${q(justin)})`), /Only an Admin|your own/);
+    as(mike, `select public.restore_access(${q(justin)})`);
+    assert.equal(roleOf(justin), "admin");
+  });
+
+  // The same token as before, without signing in again: the session it names may have been ended.
+  const withOldToken = (user: string, sql: string) =>
+    psql(`set role authenticated; set request.jwt.claims = '${JSON.stringify({ sub: user, role: "authenticated", aal: "aal2", session_id: user })}'; ${sql}`);
+
+  test("an ended session loses access at once, though its token has not run out", () => {
+    assert.equal(withOldToken(justin, "select count(*) > 0 from public.clients"), "f", "no session yet");
+    as(justin, "select 1");
+    assert.equal(withOldToken(justin, "select count(*) > 0 from public.clients"), "t");
+    psql(`delete from auth.sessions where user_id = ${q(justin)}`);
+    assert.equal(withOldToken(justin, "select count(*) from public.clients"), "0");
+    assert.equal(withOldToken(justin, "select coalesce(public.my_role(), 'none')"), "none");
+    assert.equal(withOldToken(justin, "select public.session_is_current()"), "f");
+    as(justin, "select 1");
+    assert.equal(withOldToken(justin, "select public.session_is_current()"), "t");
+  });
+
+  test("a lost two-factor login is reset by another Admin", () => {
+    psql(`insert into auth.mfa_factors (user_id, status) values (${q(justin)}, 'verified')`);
+    as(justin, "select 1");
+    assert.equal(withOldToken(justin, "select public.my_role()"), "admin");
+    refused(() => as(coach, `select public.reset_two_factor(${q(justin)})`), /Only an Admin/);
+    refused(() => as(justin, `select public.reset_two_factor(${q(justin)})`), /your own login/);
+    as(mike, `select public.reset_two_factor(${q(justin)})`);
+    assert.equal(psql(`select count(*) from auth.mfa_factors where user_id = ${q(justin)}`), "0");
+    assert.equal(psql(`select count(*) from auth.sessions where user_id = ${q(justin)}`), "0");
+    // His old two-factor token no longer works...
+    assert.equal(withOldToken(justin, "select coalesce(public.my_role(), 'none')"), "none");
+    // ...and until Justin sets up a new authenticator and passes it, he is no Admin.
+    assert.equal(as(justin, "select coalesce(public.my_role(), 'none')", "aal1"), "none");
+  });
+
+  test("an Admin's login emails are recorded, for active logins of others only", () => {
+    const id = as(mike, "select user_id from public.request_login_email('login_invitation', ' Coach@Example.com ')");
+    assert.equal(id, coach);
+    as(mike, `select public.finish_login_email((select id from public.login_emails order by created_at desc limit 1), 'sent', null)`);
+    assert.equal(psql("select status || ':' || (requested_by is not null) from public.login_emails"), "sent:true");
+    refused(() => as(mike, "select * from public.request_login_email('password_reset', 'mike@pinnaclepsychedelicleaders.com')"), /your own login/);
+    refused(() => as(mike, "select * from public.request_login_email('password_reset', 'nobody@example.com')"), /No login/);
+    refused(() => as(coach, "select * from public.request_login_email('password_reset', 'avery@example.com')"), /Only an Admin/);
+    refused(() => as(avery, "select * from public.request_login_email('password_reset', 'avery@example.com')", "aal1"), /Only an Admin/);
+    as(mike, `select public.remove_access(${q(avery)})`);
+    refused(() => as(mike, "select * from public.request_login_email('password_reset', 'avery@example.com')"), /no access/);
+    as(mike, `select public.restore_access(${q(avery)})`);
+    // The team reads the record; nobody writes it directly.
+    assert.equal(as(coach, "select count(*) from public.login_emails"), "0");
+    refused(() => as(mike, "delete from public.login_emails"), /permission denied/);
+  });
+
+  test("self-service password resets: only through the secret key, a few an hour, and they reveal nothing", () => {
+    // Signed-out visitors and signed-in people cannot run the self-service path.
+    refused(() => psql("set role anon; select * from public.request_login_email('password_reset', 'avery@example.com')"), /permission denied/);
+    const first = psqlAsSecretKey("select user_id from public.request_login_email('password_reset', 'Avery@example.com')");
+    assert.equal(first, avery);
+    // Nothing for an unknown address or a removed login (recorded as not sent).
+    assert.equal(psqlAsSecretKey("select count(*) from public.request_login_email('password_reset', 'nobody@example.com')"), "0");
+    as(mike, `select public.remove_access(${q(avery)})`);
+    assert.equal(psqlAsSecretKey("select count(*) from public.request_login_email('password_reset', 'avery@example.com')"), "0");
+    as(mike, `select public.restore_access(${q(avery)})`);
+    // Three an hour per address: the first and the "removed" one count, so one more is allowed.
+    assert.equal(psqlAsSecretKey("select count(*) from public.request_login_email('password_reset', 'avery@example.com')"), "1");
+    assert.equal(psqlAsSecretKey("select count(*) from public.request_login_email('password_reset', 'avery@example.com')"), "0");
+    // Invitations cannot be asked for this way.
+    refused(() => psqlAsSecretKey("select * from public.request_login_email('login_invitation', 'coach@example.com')"), /Only a password reset/);
+    // The secret key finishes only self-service records, and has no table rights.
+    const own = psql("select id from public.login_emails where requested_by is null and status = 'requested' limit 1");
+    psqlAsSecretKey(`select public.finish_login_email(${q(own)}, 'held', 'test')`);
+    assert.equal(psql(`select status from public.login_emails where id = ${q(own)}`), "held");
+    const admins = psql("select id from public.login_emails where requested_by is not null limit 1");
+    psql(`update public.login_emails set status = 'requested' where id = ${q(admins)}`);
+    psqlAsSecretKey(`select public.finish_login_email(${q(admins)}, 'failed', 'test')`);
+    assert.equal(psql(`select status from public.login_emails where id = ${q(admins)}`), "requested");
+    refused(() => psqlAsSecretKey("select count(*) from public.login_emails"), /permission denied/);
+    refused(() => psqlAsSecretKey(`select public.remove_access(${q(avery)})`), /permission denied/);
+  });
+
+  test("invitations: no time limit, but only the newest works, and only until the password is chosen", () => {
+    const keyA = "a".repeat(64), keyB = "b".repeat(64);
+    const opened = (hash: string) => psqlAsSecretKey(`select coalesce(public.open_invitation(${q(hash)}), 'none')`);
+    psql(`update auth.users set email_confirmed_at = null where id = ${q(coach)}`);
+    as(mike, `select public.set_invitation_key(${q(coach)}, ${q(keyA)})`);
+    // Weeks later it still works: nothing about it runs out.
+    psql(`update public.login_invitations set created_at = now() - interval '60 days' where user_id = ${q(coach)}`);
+    assert.equal(opened(keyA), "coach@example.com");
+    // Sending it again replaces the earlier key.
+    as(mike, `select public.set_invitation_key(${q(coach)}, ${q(keyB)})`);
+    assert.equal(opened(keyA), "none");
+    assert.equal(opened(keyB), "coach@example.com");
+    // Removing access ends the invitation, and giving access back does not revive it.
+    as(mike, `select public.remove_access(${q(coach)})`);
+    assert.equal(opened(keyB), "none");
+    as(mike, `select public.restore_access(${q(coach)})`);
+    assert.equal(opened(keyB), "none");
+    as(mike, `select public.set_invitation_key(${q(coach)}, ${q(keyA)})`);
+    // Once the password is chosen, the invitation is spent.
+    psql(`update auth.users set email_confirmed_at = now() where id = ${q(coach)}`);
+    assert.equal(opened(keyA), "none");
+    // Only for logins still waiting, only by another Admin, and only the secret key can open one.
+    refused(() => as(mike, `select public.set_invitation_key(${q(coach)}, ${q(keyB)})`), /already chosen|not waiting|invit/i);
+    psql(`update auth.users set email_confirmed_at = null where id = ${q(coach)}`);
+    refused(() => as(coach, `select public.set_invitation_key(${q(justin)}, ${q(keyB)})`), /Only an Admin/);
+    refused(() => as(mike, `select public.set_invitation_key(${q(coach)}, 'not-a-hash')`), /check|key/i);
+    refused(() => as(mike, `select public.open_invitation(${q(keyA)})`), /permission denied/);
+    refused(() => psql(`set role anon; select public.open_invitation(${q(keyA)})`), /permission denied/);
+    refused(() => as(mike, "select * from public.login_invitations"), /permission denied/);
+    psql(`update auth.users set email_confirmed_at = now() where id = ${q(coach)}`);
+  });
+});

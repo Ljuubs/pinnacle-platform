@@ -103,7 +103,7 @@ describe("report release and notification emails", { skip: skipDatabase }, () =>
     assert.equal(n(client(avery, "select count(*) from public.claim_emails(10)")), 0);
     assert.throws(() => psql("set role anon; select * from public.claim_emails(10)"), /permission denied/);
     const claimed = psqlJson<{ id: string; to_email: string }[]>(
-      `set role authenticated; set request.jwt.claims = '${JSON.stringify({ sub: admin, role: "authenticated", aal: "aal2" })}'; select json_agg(c) from public.claim_emails(10) c`,
+      `set role authenticated; set request.jwt.claims = '${JSON.stringify({ sub: admin, role: "authenticated", aal: "aal2", session_id: admin })}'; select json_agg(c) from public.claim_emails(10) c`,
     );
     assert.equal(claimed.length, 2);
     assert.equal(n(as(admin, "select count(*) from public.claim_emails(10)")), 0, "a claimed email is not handed out twice");

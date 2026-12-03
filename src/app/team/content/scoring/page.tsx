@@ -14,7 +14,7 @@ import { teamLinks } from "../../nav.ts";
 
 export const metadata = { title: "Scoring settings · Pinnacle" };
 
-const heading = "mb-4 border-b border-pinnacle-gray-blue/40 pb-2 text-2xl font-light";
+const heading = "mb-4 border-b border-ink/15 pb-3 heading-2";
 
 function Scoring() {
   const ranges: ScoreRange[] = [1, 2, 3, 4, 5];
@@ -23,11 +23,11 @@ function Scoring() {
       <section className="mb-12">
         <h2 className={heading}>Formula</h2>
         <p className="mb-2">Domain score = {CURRENT_FORMULA.description}</p>
-        <p className="mb-4 text-sm text-pinnacle-gray-blue">
+        <p className="mb-4 text-sm text-muted">
           Recorded on every stored score as &ldquo;{CURRENT_FORMULA.version}&rdquo;. All {SCALE_MIN}s give 0, all 3s give 50,
           all {SCALE_MAX}s give 100. Evolve used {EVOLVE_LEGACY.description}, where the lowest possible score was 20.
         </p>
-        <p className="text-sm text-pinnacle-gray-blue">
+        <p className="text-sm text-muted">
           Raw answers are kept for good, so every score can be worked out again under another formula if Pinnacle ever
           decides to change it. Changing the formula is a developer step today, by Pinnacle&rsquo;s choice.
         </p>
@@ -35,17 +35,17 @@ function Scoring() {
 
       <section className="mb-12">
         <h2 className={heading}>Score ranges</h2>
-        <table className="mb-4 w-full text-left text-sm">
+        <table className="mb-4 table">
           <tbody>
             {ranges.map((r) => (
-              <tr key={r} className="border-t border-pinnacle-gray-blue/20">
-                <td className="py-2 pr-3 text-pinnacle-gray-blue">Range {r}</td>
+              <tr key={r} className="border-t border-ink/10">
+                <td className="py-2 pr-3 text-muted">Range {r}</td>
                 <td className="py-2">Score {rangeLabel(r).toLowerCase()}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <p className="text-sm text-pinnacle-gray-blue">
+        <p className="text-sm text-muted">
           The range, and so the narrative, is chosen from the exact score. Scores are shown to one decimal place, halves
           rounding up (6.25 shows as 6.3). Each domain has one narrative per range in the library in use.
         </p>
@@ -56,7 +56,7 @@ function Scoring() {
         <p className="mb-2">
           {SCALE_MIN} (strongly disagree) to {SCALE_MAX} (strongly agree). Labels for 2 to 4 are not shown until confirmed.
         </p>
-        <p className="text-sm text-pinnacle-gray-blue">
+        <p className="text-sm text-muted">
           A question marked &ldquo;reverse scored&rdquo; in its question set has its answer flipped before scoring
           ({SCALE_MAX} counts as {SCALE_MIN}, 4 as 2). None are reverse scored in version 1.
         </p>
@@ -70,11 +70,12 @@ async function ScoringFrame() {
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
       <p className="mb-2 text-sm">
-        <Link href="/team/content" className="underline underline-offset-4">
+        <Link href="/team/content" className="link">
           Assessment content
         </Link>
       </p>
-      <h1 className="mb-8 text-3xl font-light">Scoring settings</h1>
+      <p className="eyebrow mb-4">Assessment content</p>
+      <h1 className="mb-10 heading-1">Scoring settings</h1>
       <Scoring />
     </Frame>
   );

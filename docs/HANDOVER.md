@@ -1,6 +1,6 @@
 # Handover: Pinnacle Assessment Platform
 
-Status as of 2 Dec 2026 (build steps 1 to 8 merged; step 9, aggregate analytics, is built on a branch and waiting for Mike's review). Read `CLAUDE.md` first (rules and decisions), then this
+Status as of 3 Dec 2026 (build steps 1 to 9 merged; step 10, team management, and the design refinement pass are built on branches and waiting for Mike's review, to be merged together in one production deploy; then step 11). Read `CLAUDE.md` first (rules and decisions), then this
 file (history, current state, next steps). Update the "Current state" and "Next
 steps" sections at the end of every working session.
 
@@ -664,16 +664,128 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     after the comparison lists were added).
     Screenshots: `/mnt/project-files/step9/` in the project.
 
+- Step 10 (3 Dec 2026, branch `claude/project-thread-g9xdqv`): team
+  management.
+  - `supabase/migrations/20261206010000_team_management.sql`:
+    `removed_access` (a removed login's access level, set aside so it can
+    be given back) and `login_emails` (a record of every invitation and
+    password-reset email: who, when, what happened; never the link).
+    Admin functions, each checked in the database (Admin with two-factor
+    passed; never your own login, so an Admin always remains):
+    `team_logins()` (every login with its state: invited, active, removed;
+    two-factor on or off; last sign-in), `set_access_level` (Admin and
+    Coach / therapist only; client logins stay client logins; the change
+    ends their client assignments), `remove_access` (the login sees nothing,
+    every session ends, Supabase refuses its sign-in; nothing is deleted)
+    and `restore_access`, `reset_two_factor` (forgets the authenticator and
+    ends every session; a team member sets up a new one at the next
+    sign-in), `request_login_email` / `finish_login_email`.
+  - Sessions now really end: `my_role()` also checks that the token's
+    session still exists, so a removed or reset login loses all access at
+    once rather than when its one-hour token runs out, and
+    `session_is_current()` lets the app send that person back to the
+    sign-in page straight away.
+  - These functions change Supabase's own `auth` tables directly
+    (`auth.sessions`, `auth.mfa_factors`, `auth.users.banned_until`) from
+    the database, so the secret key is still not used for them. Checked to
+    work on the local Supabase (same images as the hosted one). For the
+    specialist to review.
+  - Emails: invitations and resets are sent straight away (not through the
+    outbox), through Resend, under the same allowed-address rule. Supabase
+    makes the one-time link (`generateLink`, secret key); the link goes to
+    our own `/set-password` page, which uses it only when the person presses
+    "Continue" (email scanners that open links would otherwise use it up).
+    Invitation links have no time limit (Mike, 3 Dec 2026): the email
+    carries Pinnacle's own random key, and only its SHA-256 fingerprint is
+    kept (`login_invitations`). The key works until the password is chosen;
+    sending the invitation again replaces it, and removing access deletes
+    it. On "Continue" the server checks the key (`open_invitation`, secret
+    key only) and only then asks Supabase for a one-time link, used at once.
+    Password-reset links work once, for one hour (Supabase's default "Email
+    OTP Expiration"; if that is changed, change `LOGIN_LINK_HOURS` in
+    `src/lib/server/login-emails.ts` to match). Wording in
+    `src/lib/email/templates.ts` (`renderLoginEmail`), shown on the Emails
+    page; draft for Mike.
+  - Self-service "Forgotten your password?" on the sign-in page: always the
+    same answer whether or not the address has a login. The database limits
+    it to 3 an hour per address and 30 an hour in all, and refuses removed
+    logins. The server's secret key may run `request_login_email` and
+    `finish_login_email` for this, and nothing else; it still has no table
+    rights. Supabase allows a password change only after two-factor
+    login when it is switched on, so a team member's reset asks for their
+    code first; if the phone is lost too, an Admin resets two-factor first.
+  - Pages: `/team/accounts` ("Team and logins": team, client logins,
+    removed; create a login by emailed invitation, or with a password for
+    invented test logins at addresses email cannot reach during the build),
+    `/team/accounts/[id]` (one login: access level, send the invitation
+    again or a reset link, reset two-factor (tick to confirm it is really
+    them), remove or give back access, the login emails sent to them),
+    `/set-password`, `/forgot-password`. The client hub links to the
+    client's login page.
+  - Tests: 210 with a test database (`team.test.ts`: 9 database tests;
+    login email wording: 2). The test helpers' stand-in auth schema gained
+    sessions; `psqlAs` now signs in with a session. Build and lint pass.
+  - Checked end to end on 3 Dec 2026 against a full local Supabase (all
+    nine migrations applied by Supabase itself), in a real browser, with a
+    stand-in for Resend: invitation emailed and accepted (after a "scanner"
+    opened the link), password rules, new Admin sets up two-factor, a used
+    link refused, refused invitation outside the allowed list, Admin to
+    coach and back (and the coach turned away), your own page offers no
+    changes, two-factor reset signs the person out at once and makes them
+    set up a new authenticator, self-service reset (same answer for an
+    unknown address, no email to it; code asked first; old password stops
+    working), remove access (signed out at once, sign-in refused, listed
+    under "Access removed") and give it back, a reset to an address off the
+    allowed list refused plainly, the record of login emails, no email with
+    results (42 of 42 checks). Screenshots: `/mnt/project-files/step10/`.
+
+- Design refinement pass (3 Dec 2026, branch `claude/project-thread-4hfbw5`,
+  built on step 10's branch; no migration). Mike asked for a whole new look
+  rather than tweaks ("custom designed, not Claude-ish"). He approved four
+  concept screens (`/mnt/project-files/design-pass/`), taken from the
+  pre-program report, with one change: the survey never shows section or
+  domain names.
+  - Surfaces (`globals.css`): every page sits on `surface-dark` (black:
+    sign-in, survey), `surface-light` (light: the team's working area) or
+    `surface-slate` (slate-blue: client portal). Pages use the colour words
+    `ink`, `canvas`, `muted`, `panel` (for example `text-muted`,
+    `border-ink/15`), so one form or table looks right on any surface. Shared
+    styles: `heading-1/2/3` (Nohemi), `eyebrow`, `link`, `button`,
+    `button-quiet`, `field`, `table`, `notice`, `marker` (the report's violet
+    ring).
+  - Frames (`frame.tsx`): team pages have a black side menu (Program /
+    Settings, current page marked with a filled ring; `nav-links.tsx`);
+    the client portal is slate with the report's textured photograph;
+    sign-in, password, two-factor and no-access pages (`AuthFrame`) show the
+    report cover beside a black panel. The logo is the supplied file.
+  - Survey: one statement per page, large Nohemi type, five answer tiles,
+    progress line with the ring marker. Choosing an answer saves it and moves
+    on; Previous/Next; keys 1 to 5 answer. Section and domain names stay on
+    the server (the page receives only the statements). Every statement stays
+    in the form, so submitting still sends every answer; an unanswered one is
+    shown rather than submitted.
+  - Clients page: four headline figures (clients; latest assessment not
+    started, in progress, submitted). Portal: a card per assessment, the
+    released report first.
+  - Checked on 3 Dec 2026 against a full local Supabase in a real browser:
+    Admin sign-in with two-factor, campaign started, client answered all 70
+    by keyboard (autosave, resume at statement 42 after leaving), submitted,
+    report released, portal shows both cards; phone width checked. Build,
+    lint and 130 tests pass. Screenshots: `/mnt/project-files/design-pass/`.
+  - Not changed: the report PDF (it already matches Mike's Evolve report)
+    and the email wording.
+
 `SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
 
 ## Next steps
 
-1. Step 9 (aggregate analytics): Mike reviews the screenshots or the Deploy
-   Preview (no migration, so the preview works against the live database;
-   it shows no averages until a cohort has pre- and
-   post submissions), then approves the merge.
-2. Then step 10, team management (invite team members, set access levels,
-   two-factor and password resets).
+1. Step 10 (team management) and the design pass: Mike reviews the
+   screenshots and the Deploy Preview, then approves one combined merge
+   (the design pass merges into step 10's branch, then step 10's pull
+   request merges to `main`: one production deploy). The preview shows the
+   new team pages but they fail until the merge applies step 10's migration
+   to the live database (previews share it).
+2. Then step 11, the handover pack for the specialist.
 
 ## Open items
 
@@ -690,9 +802,15 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 - Inner Leadership question stem (see Content)
 - Survey answer scale: only the end labels are confirmed (1 strongly
   disagree, 5 strongly agree); labels for 2 to 4 are not shown until confirmed.
-- Lost phone / two-factor reset and password reset: not built yet (team
-  management, step 10; reset emails need the email service, step 6). Until
-  then a lost authenticator is fixed in the Supabase dashboard.
+- Invitation links never expire (Mike's choice, 3 Dec 2026). The trade-off
+  for the specialist to note: until the person has chosen a password,
+  anyone holding that email could use the link. Sending the invitation
+  again or removing access cancels the old link.
+- For the specialist: the team management functions edit Supabase's
+  `auth` tables directly; "Forgotten your password?" takes slightly longer
+  when the address has a login (it sends an email), a small timing clue;
+  Supabase's own minimum password length is still its default (the app
+  asks for 12).
 - Clients' two-factor login is offered, not required (confirmed by Mike,
   30 Nov 2026).
 - For the security specialist: Supabase's sign-in limit is per address

@@ -114,7 +114,7 @@ describe("cohorts, campaigns, progress and autosave", { skip: skipDatabase }, ()
     client(avery, saveCall(mine, [{ question_id: questionId("q01"), answer: 4 }, { question_id: questionId("q02"), answer: 2 }]));
     client(avery, saveCall(mine, [{ question_id: questionId("q02"), answer: 5 }]));
     assert.deepEqual(
-      psqlJson(`set role authenticated; set request.jwt.claims = '${JSON.stringify({ sub: avery, role: "authenticated", aal: "aal1" })}'; select json_agg(answer order by answer) from public.answers`),
+      psqlJson(`set role authenticated; set request.jwt.claims = '${JSON.stringify({ sub: avery, role: "authenticated", aal: "aal1", session_id: avery })}'; select json_agg(answer order by answer) from public.answers`),
       [4, 5],
     );
     assert.equal(client(avery, `select answered || '/' || total from public.assessment_progress() where assignment_id = ${q(mine)}`), "2/70");

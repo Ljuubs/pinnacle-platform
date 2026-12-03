@@ -23,6 +23,7 @@ export function friendlyAuthError(error: { message: string; status?: number; cod
   if (error.status === 429 || error.code === "over_request_rate_limit") {
     return "Too many attempts. Please wait a few minutes and try again.";
   }
+  if (error.code === "user_banned") return "This login no longer has access. Please contact the Pinnacle team.";
   if (error.code === "invalid_credentials") return "That email address and password do not match.";
   if (error.code === "mfa_verification_failed") return "That code was not right. Codes change every 30 seconds; please try the current one.";
   return error.message;

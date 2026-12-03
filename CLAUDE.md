@@ -63,6 +63,9 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
   login but not required to use it. Only Admins create logins (public
   sign-up is off). The secret key has no table rights; all data access runs
   as the signed-in person under row-level security.
+- Team management (step 10): Admins invite, change access levels, reset
+  passwords and two-factor, and remove access, never for their own login.
+  Removing access keeps the login and its history; nothing is deleted.
 - Analytics: admin-only, group averages, matched pre/post pairs only.
 - Notification emails send from mike@pinnaclepsychedelicleaders.com for now
   and never contain sensitive results.

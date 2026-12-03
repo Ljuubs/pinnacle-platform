@@ -4,7 +4,8 @@
 
 import { Suspense } from "react";
 
-import { EMAIL_KINDS, RECIPIENTS, renderEmail, type EmailKind } from "@/lib/email/templates.ts";
+import { EMAIL_KINDS, LOGIN_EMAIL_RECIPIENTS, RECIPIENTS, renderEmail, renderLoginEmail, type EmailKind, type LoginEmailKind } from "@/lib/email/templates.ts";
+import { LOGIN_LINK_HOURS } from "@/lib/server/login-emails.ts";
 import { listOutbox, type OutboxEmail } from "@/lib/server/email.ts";
 import { requireAdmin } from "@/lib/server/session.ts";
 
@@ -16,7 +17,7 @@ import { teamLinks } from "../nav.ts";
 
 export const metadata = { title: "Emails · Pinnacle" };
 
-const heading = "mb-4 border-b border-pinnacle-gray-blue/40 pb-2 text-2xl font-light";
+const heading = "mb-4 border-b border-ink/15 pb-3 heading-2";
 
 const NAME: Record<EmailKind, string> = {
   invitation: "Invitation",
@@ -41,7 +42,7 @@ async function Emails() {
   const sample = { toName: "Avery Fairbrook", clientName: "Avery Fairbrook", assessmentKind: "pre" as const, dueOn: "2027-01-11" };
   return (
     <>
-      <section className="mb-12 border-l-2 border-pinnacle-violet pl-3 text-sm">
+      <section className="mb-12 notice text-sm">
         {configured ? (
           <p>
             Sending is on. During the build, emails go only to{" "}
@@ -54,16 +55,16 @@ async function Emails() {
             within a day expire rather than go out late.
           </p>
         )}
-        <p className="mt-2 text-pinnacle-gray-blue">Emails never contain scores or results, only a link to sign in at {siteUrl}.</p>
+        <p className="mt-2 text-muted">Emails never contain scores or results, only a link to sign in at {siteUrl}.</p>
       </section>
 
       <section className="mb-14">
         <h2 className={heading}>Recorded emails</h2>
         {emails.length === 0 ? (
-          <p className="text-pinnacle-gray-blue">None yet.</p>
+          <p className="text-muted">None yet.</p>
         ) : (
-          <table className="mb-6 w-full text-left text-sm">
-            <thead className="text-pinnacle-gray-blue">
+          <table className="mb-6 table">
+            <thead className="text-muted">
               <tr>
                 <th className="py-2 pr-3 font-normal">When</th>
                 <th className="py-2 pr-3 font-normal">Email</th>
@@ -73,22 +74,22 @@ async function Emails() {
             </thead>
             <tbody>
               {emails.map((e) => (
-                <tr key={e.id} className="border-t border-pinnacle-gray-blue/20 align-top">
+                <tr key={e.id} className="border-t border-ink/10 align-top">
                   <td className="py-2 pr-3 whitespace-nowrap">{when(e.createdAt)}</td>
                   <td className="py-2 pr-3">
                     {NAME[e.kind]}
-                    <span className="block text-xs text-pinnacle-gray-blue">
+                    <span className="block text-xs text-muted">
                       {e.clientName} · {kindLabel(e.assessmentKind).toLowerCase()}
                     </span>
                   </td>
                   <td className="py-2 pr-3">
                     {e.toName}
-                    <span className="block text-xs break-all text-pinnacle-gray-blue">{e.toEmail}</span>
+                    <span className="block text-xs break-all text-muted">{e.toEmail}</span>
                   </td>
                   <td className="py-2">
                     {STATUS[e.status]}
-                    {e.sentAt && <span className="block text-xs text-pinnacle-gray-blue">{when(e.sentAt)}</span>}
-                    {e.note && <span className="block text-xs text-pinnacle-gray-blue">{e.note}</span>}
+                    {e.sentAt && <span className="block text-xs text-muted">{when(e.sentAt)}</span>}
+                    {e.note && <span className="block text-xs text-muted">{e.note}</span>}
                   </td>
                 </tr>
               ))}
@@ -100,7 +101,7 @@ async function Emails() {
 
       <section>
         <h2 className={heading}>Wording</h2>
-        <p className="mb-8 text-sm text-pinnacle-gray-blue">
+        <p className="mb-8 text-sm text-muted">
           Draft wording, shown here with a sample client. Names, the assessment and the due date are filled in for each
           email.
         </p>
@@ -110,8 +111,23 @@ async function Emails() {
             return (
               <article key={kind}>
                 <h3 className="mb-1 text-lg">{NAME[kind]}</h3>
-                <p className="mb-3 text-sm text-pinnacle-gray-blue">To: {RECIPIENTS[kind]}</p>
-                <div className="rounded bg-pinnacle-light p-5 text-sm text-pinnacle-black">
+                <p className="mb-3 text-sm text-muted">To: {RECIPIENTS[kind]}</p>
+                <div className="bg-panel p-5 text-sm text-ink">
+                  <p className="mb-3 font-bold">{email.subject}</p>
+                  <p className="whitespace-pre-line">{email.text}</p>
+                </div>
+              </article>
+            );
+          })}
+          {(["login_invitation", "password_reset"] as LoginEmailKind[]).map((kind) => {
+            const email = renderLoginEmail({ kind, toName: sample.toName, link: `${siteUrl}/set-password?…`, validForHours: kind === "password_reset" ? LOGIN_LINK_HOURS : null });
+            return (
+              <article key={kind}>
+                <h3 className="mb-1 text-lg">{kind === "login_invitation" ? "Login invitation" : "Password reset"}</h3>
+                <p className="mb-3 text-sm text-muted">
+                  To: {LOGIN_EMAIL_RECIPIENTS[kind]}. Sent straight away (each login&rsquo;s page records it); no working link is ever stored. {kind === "login_invitation" ? "The invitation link works until they have chosen a password." : "The reset link works once, for one hour."}
+                </p>
+                <div className="bg-panel p-5 text-sm text-ink">
                   <p className="mb-3 font-bold">{email.subject}</p>
                   <p className="whitespace-pre-line">{email.text}</p>
                 </div>
@@ -119,7 +135,7 @@ async function Emails() {
             );
           })}
         </div>
-        <p className="mt-8 text-xs text-pinnacle-gray-blue">Due dates are written in full, for example {longDate("2027-01-11")}.</p>
+        <p className="mt-8 text-xs text-muted">Due dates are written in full, for example {longDate("2027-01-11")}.</p>
       </section>
     </>
   );
@@ -129,7 +145,8 @@ async function EmailsFrame() {
   const session = await requireAdmin();
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
-      <h1 className="mb-8 text-3xl font-light">Emails</h1>
+      <p className="eyebrow mb-4">Settings</p>
+      <h1 className="mb-10 heading-1">Emails</h1>
       <Emails />
     </Frame>
   );

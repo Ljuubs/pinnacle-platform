@@ -65,17 +65,17 @@ export function TwoFactorForm({ settings, mode }: { settings: PublicSettings; mo
       {mode === "set-up" && enrolment && (
         <div className="flex flex-col gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- a generated QR code, not a site image */}
-          <img src={enrolment.qrCode} alt="QR code to scan with your authenticator app" width={200} height={200} className="rounded bg-white p-2" />
-          <p className="text-sm text-pinnacle-gray-blue">
+          <img src={enrolment.qrCode} alt="QR code to scan with your authenticator app" width={200} height={200} className="bg-white p-2" />
+          <p className="text-sm text-muted">
             Cannot scan it? Enter this key in the app instead:{" "}
-            <code className="break-all text-pinnacle-light">{enrolment.secret}</code>
+            <code className="break-all text-ink">{enrolment.secret}</code>
           </p>
         </div>
       )}
-      {mode === "set-up" && !enrolment && !error && <p className="text-pinnacle-gray-blue">Preparing…</p>}
+      {mode === "set-up" && !enrolment && !error && <p className="text-muted">Preparing…</p>}
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-2">
-          <span className="text-sm text-pinnacle-gray-blue">6-digit code</span>
+          <span className="text-sm text-muted">6-digit code</span>
           <input
             name="code"
             required
@@ -83,7 +83,7 @@ export function TwoFactorForm({ settings, mode }: { settings: PublicSettings; mo
             autoComplete="one-time-code"
             pattern="[0-9 ]{6,7}"
             maxLength={7}
-            className="w-40 rounded border border-pinnacle-gray-blue/50 bg-transparent px-3 py-2 text-lg tracking-widest"
+            className="w-40 field text-lg tracking-widest"
           />
         </label>
         {error && (
@@ -91,7 +91,7 @@ export function TwoFactorForm({ settings, mode }: { settings: PublicSettings; mo
             {error}
           </p>
         )}
-        <button type="submit" disabled={pending || !factorId} className="self-start rounded bg-pinnacle-violet px-5 py-2 text-white disabled:opacity-60">
+        <button type="submit" disabled={pending || !factorId} className="self-start button">
           {pending ? "Checking…" : "Continue"}
         </button>
       </form>

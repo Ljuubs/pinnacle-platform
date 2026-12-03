@@ -1,11 +1,38 @@
-// The plain frame every signed-in page sits in: who is signed in, the way
-// out, and a note that only fake people are in the system.
+// The frames every page sits in (design pass, 3 Dec 2026).
+//
+// - Team pages: a black side menu with the logo, and a light working area.
+// - Client portal: slate-blue, as in the report's content pages.
+// - Sign-in pages: the report cover photograph beside a black panel.
+//
+// Each frame sets a "surface" (see globals.css), so the forms and tables
+// inside pick the right colours on their own.
 
+import Image from "next/image";
 import Link from "next/link";
 
 import { signOut } from "./actions.ts";
+import { NavLinks, type NavLink } from "./nav-links.tsx";
 
-const ROLE_LABEL = { admin: "Admin", coach: "Coach / therapist", client: "Client" } as const;
+const ROLE_LABEL = {
+  admin: "Admin",
+  coach: "Coach / therapist",
+  client: "Client",
+} as const;
+
+export function Logo({ className = "w-[7.5rem]" }: { className?: string }) {
+  return (
+    <Image
+      src="/brand/pinnacle-logo-white.png"
+      alt="Pinnacle"
+      width={1200}
+      height={215}
+      priority
+      className={className}
+    />
+  );
+}
+
+const PREVIEW_NOTE = "Build preview: invented people only.";
 
 export function Frame({
   name,
@@ -16,37 +43,105 @@ export function Frame({
 }: {
   name: string;
   role: keyof typeof ROLE_LABEL;
-  links?: { href: string; label: string }[];
-  /** Wider page, for the designed report. */
+  links?: NavLink[];
+  /** Wider working area, for the designed report and analytics. */
   wide?: boolean;
   children: React.ReactNode;
 }) {
+  if (role === "client") return <PortalFrame name={name}>{children}</PortalFrame>;
   return (
-    <div className={`mx-auto w-full flex-1 px-5 py-10 sm:px-8 ${wide ? "max-w-4xl" : "max-w-3xl"}`}>
-      <header className="mb-10 flex flex-wrap items-baseline justify-between gap-4 border-b border-pinnacle-gray-blue/40 pb-4">
-        <p className="text-sm uppercase tracking-[0.3em] text-pinnacle-gray-blue">Pinnacle</p>
-        <nav className="flex flex-wrap items-baseline gap-x-5 gap-y-2 text-sm">
-          {links.map((l) => (
-            <Link key={l.href} href={l.href} className="underline underline-offset-4">
-              {l.label}
+    <div className="surface-light flex min-h-full flex-1 flex-col md:flex-row">
+      <div className="surface-dark md:w-64 md:shrink-0">
+        <aside className="surface-dark flex flex-col gap-6 px-5 py-6 md:sticky md:top-0 md:h-screen md:gap-14 md:px-8 md:py-10">
+          <div className="flex items-center justify-between">
+            <Link href="/team" aria-label="Pinnacle: clients">
+              <Logo />
             </Link>
-          ))}
-          <span className="text-pinnacle-gray-blue">
-            {name} · {ROLE_LABEL[role]}
-          </span>
+          </div>
+          <NavLinks links={links} />
+          <div className="flex flex-col gap-4 border-t border-ink/15 pt-5 text-sm md:mt-auto">
+            <p className="text-xs text-muted">{PREVIEW_NOTE}</p>
+            <div>
+              <p>{name}</p>
+              <div className="flex items-baseline gap-2 text-xs text-muted">
+                <span>{ROLE_LABEL[role]}</span>
+                <span aria-hidden>·</span>
+                <form action={signOut}>
+                  <button type="submit" className="link">
+                    Sign out
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <main className="min-w-0 flex-1">
+        <div className={`w-full px-5 py-10 sm:px-10 md:py-14 lg:px-16 ${wide ? "max-w-6xl" : "max-w-5xl"}`}>
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+/** The client portal: slate-blue, with the report's textured photograph at the foot. */
+function PortalFrame({ name, children }: { name: string; children: React.ReactNode }) {
+  return (
+    <div className="surface-slate relative flex min-h-full flex-1 flex-col overflow-hidden">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[70vh] bg-[url('/report/attachment.jpg')] bg-[length:1800px_auto] bg-[position:center_88%] bg-no-repeat opacity-90 [mask-image:linear-gradient(to_bottom,transparent,black_45%)]"
+      />
+      <header className="relative flex flex-wrap items-center justify-between gap-4 px-5 py-6 sm:px-10 md:px-[5.5rem] md:py-10">
+        <Link href="/portal" aria-label="Pinnacle: your assessments">
+          <Logo />
+        </Link>
+        <nav className="flex items-center gap-6 text-sm text-muted">
+          <span>{name}</span>
           <form action={signOut}>
-            <button type="submit" className="text-pinnacle-gray-blue underline underline-offset-4">
+            <button type="submit" className="link">
               Sign out
             </button>
           </form>
         </nav>
       </header>
-      <p className="mb-8 border-l-2 border-pinnacle-violet pl-3 text-sm text-pinnacle-gray-blue">
-        Build preview: invented people only.
-      </p>
-      {children}
+      <main className="relative flex-1 px-5 pb-24 pt-8 sm:px-10 md:px-[5.5rem] md:pt-16">
+        <div className="max-w-5xl">{children}</div>
+      </main>
+      <footer className="relative px-5 pb-8 text-xs text-muted sm:px-10 md:px-[5.5rem]">
+        {PREVIEW_NOTE} Information private and confidential. Copyright 2026 Pinnacle.
+      </footer>
     </div>
   );
 }
 
-export const Loading = () => <p className="text-pinnacle-gray-blue">Loading…</p>;
+/** Sign-in, password and two-factor pages: the report cover beside a black panel. */
+export function AuthFrame({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="surface-dark flex min-h-full flex-1 flex-col lg:grid lg:grid-cols-[1fr_minmax(30rem,35rem)]">
+      <div className="relative flex min-h-56 flex-col justify-between bg-pinnacle-gray-blue bg-[url('/report/cover.jpg')] bg-cover bg-[position:center_70%] px-6 py-8 sm:px-10 lg:min-h-full lg:px-16 lg:py-14">
+        <Logo className="w-32 lg:w-[10.5rem]" />
+        <div className="mt-16 lg:mt-0">
+          <p className="font-display text-5xl leading-[1.02] tracking-[-0.01em] text-white lg:text-7xl">
+            Summit
+            <br />
+            Assessment
+          </p>
+          <p className="mt-6 text-sm text-white/75">Psychedelic-enhanced leadership development</p>
+          <p className="mt-10 hidden text-xs text-white/55 lg:block">
+            Information private and confidential. Copyright 2026 Pinnacle.
+          </p>
+        </div>
+      </div>
+      <main className="auth flex flex-1 flex-col justify-center px-6 py-12 sm:px-10 lg:px-20">
+        <div className="w-full max-w-sm">
+          <h1 className="heading-1 mb-6">{title}</h1>
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export const Loading = () => <p className="p-10 text-muted">Loading…</p>;

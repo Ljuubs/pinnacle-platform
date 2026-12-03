@@ -1,4 +1,4 @@
-// Logins and coach access, managed by Admins. Server only.
+// Logins, access levels, resets and coach access, managed by Admins. Server only.
 //
 // Every function checks that the signed-in person is an Admin who has
 // passed two-factor login. The database checks the same thing again on every
@@ -7,6 +7,7 @@
 import "server-only";
 
 import { requireAdmin, type Role } from "./session.ts";
+import { cannotEmail, newInvitationKey, sendLoginLink, type LoginEmailOutcome } from "./login-emails.ts";
 import { loginAdmin, userDatabase } from "./supabase.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -23,12 +24,20 @@ function check<T>(result: { data: T; error: { message: string } | null }, what: 
   return (result.data ?? []) as NonNullable<T>;
 }
 
+export type LoginState = "invited" | "active" | "removed";
+
 export interface Account {
   userId: string;
   name: string;
   email: string;
   role: Role;
   clientId: string | null;
+  /** invited: has not chosen a password yet; removed: an Admin removed their access. */
+  state: LoginState;
+  twoFactor: boolean;
+  invitedAt: string | null;
+  lastSignInAt: string | null;
+  removedAt: string | null;
 }
 
 export interface CoachAccess {
@@ -37,37 +46,65 @@ export interface CoachAccess {
   sections: string[];
 }
 
+export interface LoginEmailRecord {
+  kind: "login_invitation" | "password_reset";
+  toEmail: string;
+  bySelf: boolean;
+  createdAt: string;
+  status: "requested" | "sent" | "held" | "failed" | "not_sent";
+  note: string | null;
+}
+
 export interface AccountsView {
+  /** Everyone, including removed logins. */
   accounts: Account[];
   clients: { id: string; name: string; hasLogin: boolean }[];
   sections: { id: string; name: string }[];
   coachAccess: CoachAccess[];
 }
 
+interface LoginRow {
+  user_id: string;
+  email: string;
+  display_name: string;
+  role: Role;
+  client_id: string | null;
+  state: LoginState;
+  two_factor: boolean;
+  invited_at: string | null;
+  last_sign_in_at: string | null;
+  removed_at: string | null;
+}
+
+const toAccount = (r: LoginRow): Account => ({
+  userId: r.user_id,
+  name: r.display_name,
+  email: r.email,
+  role: r.role,
+  clientId: r.client_id,
+  state: r.state,
+  twoFactor: r.two_factor,
+  invitedAt: r.invited_at,
+  lastSignInAt: r.last_sign_in_at,
+  removedAt: r.removed_at,
+});
+
 export async function listAccounts(): Promise<AccountsView> {
   await requireAdmin();
   const db = await userDatabase();
-  const [users, clients, sections, coachClients, coachSections, logins] = await Promise.all([
-    db.from("app_users").select("user_id, role, display_name, client_id").order("display_name"),
+  const [logins, clients, sections, coachClients, coachSections] = await Promise.all([
+    db.rpc("team_logins"),
     db.from("clients").select("id, display_name").order("display_name"),
     db.from("sections").select("id, name, position").order("position"),
     db.from("coach_clients").select("coach_user_id, client_id"),
     db.from("coach_sections").select("coach_user_id, client_id, section_id"),
-    loginAdmin().listUsers({ perPage: 1000 }),
   ]);
-  if (logins.error) throw new Error(`Could not list the logins: ${logins.error.message}`);
-  const emailOf = new Map(logins.data.users.map((u) => [u.id, u.email ?? ""]));
-  const userRows = check(users, "load the access levels") as { user_id: string; role: Role; display_name: string; client_id: string | null }[];
-  const withLogin = new Set(userRows.map((u) => u.client_id).filter(Boolean));
+  const rows = check(logins, "list the logins") as LoginRow[];
+  // A removed client login no longer holds its client: a new login can be made for that client.
+  const withLogin = new Set(rows.filter((r) => r.state !== "removed").map((r) => r.client_id).filter(Boolean));
   const opened = check(coachSections, "load the opened sections") as { coach_user_id: string; client_id: string; section_id: string }[];
   return {
-    accounts: userRows.map((u) => ({
-      userId: u.user_id,
-      name: u.display_name,
-      email: emailOf.get(u.user_id) ?? "",
-      role: u.role,
-      clientId: u.client_id,
-    })),
+    accounts: rows.map(toAccount),
     clients: (check(clients, "load the clients") as { id: string; display_name: string }[]).map((c) => ({
       id: c.id,
       name: c.display_name,
@@ -82,28 +119,64 @@ export async function listAccounts(): Promise<AccountsView> {
   };
 }
 
+/** One login, with the login emails sent to it (newest first). */
+export async function getAccount(userId: string): Promise<{ account: Account; emails: LoginEmailRecord[]; isSelf: boolean } | null> {
+  const session = await requireAdmin();
+  if (!UUID.test(userId)) return null;
+  const db = await userDatabase();
+  const logins = await db.rpc("team_logins");
+  const row = (check(logins, "list the logins") as LoginRow[]).find((r) => r.user_id === userId);
+  if (!row) return null;
+  const emails = await db
+    .from("login_emails")
+    .select("kind, to_email, requested_by, created_at, status, note")
+    .eq("to_user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  return {
+    account: toAccount(row),
+    isSelf: userId === session.userId,
+    emails: (check(emails, "load the login emails") as { kind: LoginEmailRecord["kind"]; to_email: string; requested_by: string | null; created_at: string; status: LoginEmailRecord["status"]; note: string | null }[]).map((e) => ({
+      kind: e.kind,
+      toEmail: e.to_email,
+      bySelf: e.requested_by === null,
+      createdAt: e.created_at,
+      status: e.status,
+      note: e.note,
+    })),
+  };
+}
+
 export interface NewAccount {
   name: string;
   email: string;
   role: string;
   /** For a client login: an existing client's id, or "new" to add a new fake client with this name. */
   client: string;
+  /** "invite": email them a link to choose their own password; "password": the Admin sets one now (test logins). */
+  method: string;
   password: string;
 }
 
 /**
  * Creates a login. The access level is prepared first (as an invite), then
- * the login is created; the database joins the two up. Fake people only:
- * the database refuses any client not marked as fake.
+ * the login is created; the database joins the two up. With "invite", the
+ * login is created without a password and the person is emailed a link to
+ * choose one. Fake people only: the database refuses any client not marked
+ * as fake.
  */
-export async function createAccount(input: NewAccount): Promise<void> {
+export async function createAccount(input: NewAccount): Promise<string> {
   const session = await requireAdmin();
   const name = input.name.trim();
   const email = input.email.trim().toLowerCase();
+  const byInvitation = input.method !== "password";
   if (!name) throw new AccountError("Please give a name.");
   if (!EMAIL.test(email)) throw new AccountError("Please give a valid email address.");
   if (!["admin", "coach", "client"].includes(input.role)) throw new AccountError("Please choose an access level.");
-  if (input.password.length < MIN_PASSWORD_LENGTH) {
+  if (byInvitation) {
+    const blocked = cannotEmail(email);
+    if (blocked) throw new AccountError(`An invitation cannot be emailed to this address. ${blocked} Choose “Set a password now” instead.`);
+  } else if (input.password.length < MIN_PASSWORD_LENGTH) {
     throw new AccountError(`The password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
   }
 
@@ -129,11 +202,94 @@ export async function createAccount(input: NewAccount): Promise<void> {
     throw new Error(`Could not prepare the login: ${invite.error.message}`);
   }
 
-  const created = await loginAdmin().createUser({ email, password: input.password, email_confirm: true });
+  const created = await loginAdmin().createUser(
+    byInvitation ? { email, email_confirm: false } : { email, password: input.password, email_confirm: true },
+  );
   if (created.error) {
     await db.from("account_invites").delete().eq("email", email);
+    if (/already been registered|already exists/i.test(created.error.message)) {
+      throw new AccountError("That email address already has a login. If its access was removed, give it back from its page below.");
+    }
     throw new AccountError(`Supabase did not create the login: ${created.error.message}`);
   }
+  if (!byInvitation) return "Login created. Share the email address and password with them privately.";
+
+  const sent = await emailLink(created.data.user.id, "login_invitation");
+  return sent.status === "sent"
+    ? `Login created and an invitation emailed to ${email}. The link works until they have chosen their password; you can send it again from their page.`
+    : `Login created, but the invitation was not sent (${sent.note}). You can send it again from their page.`;
+}
+
+/**
+ * Emails a login link to someone else's login, and records it. An
+ * invitation goes to someone who has not chosen a password yet; anyone else
+ * gets a password-reset link.
+ */
+async function emailLink(userId: string, kind: "login_invitation" | "password_reset"): Promise<LoginEmailOutcome> {
+  const db = await userDatabase();
+  const logins = await db.rpc("team_logins");
+  const row = (check(logins, "list the logins") as LoginRow[]).find((r) => r.user_id === userId);
+  if (!row) throw new AccountError("No such login.");
+  const recorded = await db.rpc("request_login_email", { p_kind: kind, p_email: row.email });
+  if (recorded.error) throw new AccountError(recorded.error.message);
+  const record = (recorded.data as { id: string }[])[0];
+  const to = { email: row.email, toName: row.display_name, recordId: record.id };
+  let outcome: LoginEmailOutcome;
+  if (kind === "login_invitation") {
+    // A new key replaces any earlier invitation, so only the newest link works.
+    const { key, hash } = newInvitationKey();
+    const saved = await db.rpc("set_invitation_key", { p_user_id: userId, p_key_hash: hash });
+    outcome = saved.error
+      ? { status: "failed", note: saved.error.message }
+      : await sendLoginLink({ ...to, kind, invitationKey: key });
+  } else {
+    outcome = await sendLoginLink({ ...to, kind });
+  }
+  const finished = await db.rpc("finish_login_email", { p_id: record.id, p_status: outcome.status, p_note: outcome.note });
+  if (finished.error) console.error(`Could not record the result of login email ${record.id}: ${finished.error.message}`);
+  return outcome;
+}
+
+/** Sends the invitation again (not chosen a password yet) or a password-reset link (everyone else). */
+export async function sendLoginLinkTo(userId: string): Promise<string> {
+  await requireAdmin();
+  if (!UUID.test(userId)) throw new AccountError("No such login.");
+  const db = await userDatabase();
+  const row = (check(await db.rpc("team_logins"), "list the logins") as LoginRow[]).find((r) => r.user_id === userId);
+  if (!row) throw new AccountError("No such login.");
+  const kind = row.state === "invited" ? "login_invitation" : "password_reset";
+  const outcome = await emailLink(userId, kind);
+  const what = kind === "login_invitation" ? "The invitation" : "A password-reset link";
+  if (outcome.status === "sent") return `${what} has been emailed to ${row.email}.`;
+  throw new AccountError(`${what} was not sent: ${outcome.note ?? outcome.status}`);
+}
+
+async function runAdminFunction(name: string, args: Record<string, unknown>): Promise<void> {
+  await requireAdmin();
+  const db = await userDatabase();
+  const result = await db.rpc(name, args);
+  // The database's own refusals are written for people; pass them on.
+  if (result.error) throw new AccountError(result.error.message);
+}
+
+export async function setAccessLevel(userId: string, role: string): Promise<void> {
+  if (!UUID.test(userId)) throw new AccountError("No such login.");
+  await runAdminFunction("set_access_level", { p_user_id: userId, p_role: role });
+}
+
+export async function removeAccess(userId: string): Promise<void> {
+  if (!UUID.test(userId)) throw new AccountError("No such login.");
+  await runAdminFunction("remove_access", { p_user_id: userId });
+}
+
+export async function restoreAccess(userId: string): Promise<void> {
+  if (!UUID.test(userId)) throw new AccountError("No such login.");
+  await runAdminFunction("restore_access", { p_user_id: userId });
+}
+
+export async function resetTwoFactor(userId: string): Promise<void> {
+  if (!UUID.test(userId)) throw new AccountError("No such login.");
+  await runAdminFunction("reset_two_factor", { p_user_id: userId });
 }
 
 function ids(coachId: string, clientId: string) {

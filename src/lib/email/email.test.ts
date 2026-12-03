@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import { isAllowed, readEmailSettings } from "./settings.ts";
-import { EMAIL_KINDS, firstName, renderEmail, type EmailFacts } from "./templates.ts";
+import { EMAIL_KINDS, firstName, renderEmail, renderLoginEmail, type EmailFacts, type LoginEmailKind } from "./templates.ts";
 
 const facts = (kind: EmailFacts["kind"], over: Partial<EmailFacts> = {}): EmailFacts => ({
   kind,
@@ -68,6 +68,32 @@ describe("notification emails", () => {
   test("first names", () => {
     assert.equal(firstName("Avery Fairbrook (fake)"), "Avery");
     assert.equal(firstName("Mike"), "Mike");
+  });
+});
+
+describe("login emails", () => {
+  const link = "https://example.org/set-password?type=recovery&token=abc123";
+  const kinds: LoginEmailKind[] = ["login_invitation", "password_reset"];
+
+  test("each carries its link and no results; only the reset link runs out", () => {
+    for (const kind of kinds) {
+      const email = renderLoginEmail({ kind, toName: "Casey Coach (fake)", link, validForHours: kind === "password_reset" ? 1 : null });
+      assert.match(email.text, /^Dear Casey,/);
+      assert.ok(email.text.includes(link));
+      assert.ok(email.html.includes(link.replace(/&/g, "&amp;")));
+      if (kind === "password_reset") assert.match(email.text, /only for one hour/);
+      else assert.doesNotMatch(email.text, /hour|expire/);
+      assert.match(email.text, /The Pinnacle team$/);
+      assert.doesNotMatch(`${email.subject}\n${email.text}`, /score|range|narrative|percent|retreat|ceremon|assisted|therap|treatment/i);
+    }
+  });
+
+  test("subjects are in title case; a reset asked for from the sign-in page has no name", () => {
+    assert.equal(renderLoginEmail({ kind: "login_invitation", toName: "Casey", link, validForHours: null }).subject, "Your Invitation to the Pinnacle Platform");
+    const reset = renderLoginEmail({ kind: "password_reset", toName: "", link, validForHours: 24 });
+    assert.equal(reset.subject, "Reset Your Pinnacle Password");
+    assert.match(reset.text, /^Hello,/);
+    assert.match(reset.text, /only for one day/);
   });
 });
 

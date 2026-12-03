@@ -436,7 +436,7 @@ export interface ClientHub {
   cohorts: { id: string; name: string; startsOn: string; endsOn: string | null }[];
   assessments: (AssessmentStatus & { campaignLabel: string | null; dueOn: string | null })[];
   /** Admins only (null for coaches): the client's login, and the coaches who work with them. */
-  login: { email: string; twoFactor: boolean } | null | undefined;
+  login: { userId: string; email: string; twoFactor: boolean } | null | undefined;
   coaches: { name: string; sections: string[] }[] | undefined;
 }
 
@@ -483,6 +483,7 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
       const [user, factors] = await Promise.all([loginAdmin().getUserById(own.user_id), loginAdmin().mfa.listFactors({ userId: own.user_id })]);
       if (user.error) throw new Error(`Could not load the login: ${user.error.message}`);
       login = {
+        userId: own.user_id,
         email: user.data.user?.email ?? "",
         twoFactor: (factors.data?.factors ?? []).some((f) => f.status === "verified"),
       };
