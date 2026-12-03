@@ -1,9 +1,13 @@
-// Admins only: create logins, and choose which clients each coach or
-// therapist works with and which report sections they can see.
+// Admins only: every login and its state, creating logins (by emailed
+// invitation, or with a password for invented test logins), and which
+// clients each coach or therapist works with and which report sections
+// they can see. Each login's own page (accounts/[id]) holds the changes:
+// access level, password and two-factor resets, removing access.
 
+import Link from "next/link";
 import { Suspense } from "react";
 
-import { listAccounts, MIN_PASSWORD_LENGTH } from "@/lib/server/accounts.ts";
+import { listAccounts, MIN_PASSWORD_LENGTH, type Account } from "@/lib/server/accounts.ts";
 import { requireAdmin } from "@/lib/server/session.ts";
 
 import { Frame, Loading } from "../../frame.tsx";
@@ -11,44 +15,92 @@ import { addCoachClient, removeCoachClient, saveSections } from "../actions.ts";
 import { teamLinks } from "../nav.ts";
 import { NewLoginForm } from "./new-login-form.tsx";
 
-export const metadata = { title: "Logins and coach access · Pinnacle" };
+export const metadata = { title: "Team and logins · Pinnacle" };
 
 const ROLE = { admin: "Admin", coach: "Coach / therapist", client: "Client" } as const;
+
+const when = (iso: string) =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(iso));
+
+function status(a: Account): string {
+  if (a.state === "removed") return `Access removed${a.removedAt ? ` ${when(a.removedAt)}` : ""}`;
+  if (a.state === "invited") return "Invited, no password yet";
+  return a.lastSignInAt ? `Last signed in ${when(a.lastSignInAt)}` : "Never signed in";
+}
+
+function LoginTable({ accounts, caption }: { accounts: Account[]; caption?: string }) {
+  return (
+    <table className="w-full text-left text-sm">
+      {caption && <caption className="mb-2 text-left text-pinnacle-gray-blue">{caption}</caption>}
+      <thead className="text-pinnacle-gray-blue">
+        <tr>
+          <th className="py-2 pr-3 font-normal">Name</th>
+          <th className="py-2 pr-3 font-normal">Access level</th>
+          <th className="py-2 pr-3 font-normal">Two-factor</th>
+          <th className="py-2 font-normal">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {accounts.map((a) => (
+          <tr key={a.userId} className="border-t border-pinnacle-gray-blue/20 align-top">
+            <td className="py-2 pr-3">
+              <Link href={`/team/accounts/${a.userId}`} className="underline underline-offset-4">
+                {a.name}
+              </Link>
+              <span className="block break-all text-pinnacle-gray-blue">{a.email}</span>
+            </td>
+            <td className="py-2 pr-3">{ROLE[a.role]}</td>
+            <td className="py-2 pr-3">{a.twoFactor ? "On" : a.role === "client" ? "Off (optional)" : "Not set up"}</td>
+            <td className="py-2">{status(a)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
 async function Accounts() {
   const view = await listAccounts();
   const clientName = new Map(view.clients.map((c) => [c.id, c.name]));
-  const coaches = view.accounts.filter((a) => a.role === "coach");
+  const active = view.accounts.filter((a) => a.state !== "removed");
+  const team = active.filter((a) => a.role !== "client");
+  const clientLogins = active.filter((a) => a.role === "client");
+  const removed = view.accounts.filter((a) => a.state === "removed");
+  const coaches = active.filter((a) => a.role === "coach");
 
   return (
     <>
       <section className="mb-14">
-        <h2 className="mb-4 border-b border-pinnacle-gray-blue/40 pb-2 text-2xl font-light">Logins</h2>
-        <table className="w-full text-left text-sm">
-          <thead className="text-pinnacle-gray-blue">
-            <tr>
-              <th className="py-2 pr-3 font-normal">Name</th>
-              <th className="py-2 pr-3 font-normal">Email address</th>
-              <th className="py-2 font-normal">Access level</th>
-            </tr>
-          </thead>
-          <tbody>
-            {view.accounts.map((a) => (
-              <tr key={a.userId} className="border-t border-pinnacle-gray-blue/20 align-top">
-                <td className="py-2 pr-3">{a.name}</td>
-                <td className="py-2 pr-3 break-all">{a.email}</td>
-                <td className="py-2">{ROLE[a.role]}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <h2 className="mb-4 border-b border-pinnacle-gray-blue/40 pb-2 text-2xl font-light">Team</h2>
+        <p className="mb-6 text-sm text-pinnacle-gray-blue">
+          Open a name to change their access level, send a new invitation or password-reset link, reset a lost
+          two-factor login, or remove their access.
+        </p>
+        <LoginTable accounts={team} />
       </section>
+
+      <section className="mb-14">
+        <h2 className="mb-4 border-b border-pinnacle-gray-blue/40 pb-2 text-2xl font-light">Client logins</h2>
+        {clientLogins.length === 0 ? <p className="text-pinnacle-gray-blue">No client logins yet.</p> : <LoginTable accounts={clientLogins} />}
+      </section>
+
+      {removed.length > 0 && (
+        <section className="mb-14">
+          <h2 className="mb-4 border-b border-pinnacle-gray-blue/40 pb-2 text-2xl font-light">Access removed</h2>
+          <p className="mb-6 text-sm text-pinnacle-gray-blue">
+            These logins cannot sign in. Everything they did is kept, and an Admin can give their access back.
+          </p>
+          <LoginTable accounts={removed} />
+        </section>
+      )}
 
       <section className="mb-14">
         <h2 className="mb-4 border-b border-pinnacle-gray-blue/40 pb-2 text-2xl font-light">Create a login</h2>
         <p className="mb-6 text-sm text-pinnacle-gray-blue">
-          Invented people only until the security review. Choose a password of at least {MIN_PASSWORD_LENGTH} characters
-          and share it privately; email invitations arrive with notifications in a later step.
+          Invented people only until the security review. An invitation emails them a link to choose their own
+          password; team members then set up two-factor login at their first sign-in. During the build, email goes
+          only to Pinnacle addresses, so for other invented logins set a password of at least {MIN_PASSWORD_LENGTH}{" "}
+          characters yourself and share it privately.
         </p>
         <NewLoginForm clients={view.clients.filter((c) => !c.hasLogin)} minPassword={MIN_PASSWORD_LENGTH} />
       </section>
@@ -123,7 +175,7 @@ async function AccountsFrame() {
   const session = await requireAdmin();
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
-      <h1 className="mb-8 text-3xl font-light">Logins and coach access</h1>
+      <h1 className="mb-8 text-3xl font-light">Team and logins</h1>
       <Accounts />
     </Frame>
   );

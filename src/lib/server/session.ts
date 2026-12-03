@@ -33,11 +33,16 @@ export async function getSession(): Promise<Session | null> {
   const { data, error } = await db.auth.getClaims();
   if (error || !data?.claims?.sub) return null;
   const claims = data.claims;
-  const [profile, factors] = await Promise.all([
+  const [profile, factors, current] = await Promise.all([
     db.from("app_users").select("role, display_name, client_id").eq("user_id", claims.sub).maybeSingle(),
     db.auth.mfa.listFactors(),
+    db.rpc("session_is_current"),
   ]);
   if (profile.error) throw new Error(`Could not load the access level: ${profile.error.message}`);
+  // An Admin ended this session (access removed, two-factor reset): the
+  // token has not run out yet, but the database no longer honours it.
+  if (current.error) throw new Error(`Could not check the session: ${current.error.message}`);
+  if (current.data !== true) return null;
   return {
     userId: claims.sub,
     email: typeof claims.email === "string" ? claims.email : "",

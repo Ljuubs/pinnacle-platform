@@ -25,12 +25,15 @@ export function psqlJson<T>(sql: string): T {
  * A small stand-in for Supabase's auth schema: the logins table, the
  * two-factor table, and the auth.uid() and auth.jwt() functions, which read
  * the signed-in person's token from the request.jwt.claims setting exactly as
- * Supabase does. Recreated empty for every test file.
+ * Supabase does, plus the sessions table and the login columns the team
+ * management functions use. Recreated empty for every test file.
  */
 function createAuthStandIn(): void {
   psql(`drop schema if exists auth cascade; create schema auth;
-    create table auth.users (id uuid primary key default gen_random_uuid(), email text);
-    create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id), status text not null);
+    create table auth.users (id uuid primary key default gen_random_uuid(), email text, email_confirmed_at timestamptz default now(),
+      invited_at timestamptz, last_sign_in_at timestamptz, banned_until timestamptz);
+    create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade, status text not null);
+    create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade);
     create function auth.jwt() returns jsonb language sql stable as $$
       select coalesce(nullif(current_setting('request.jwt.claim', true), ''), nullif(current_setting('request.jwt.claims', true), ''))::jsonb $$;
     create function auth.uid() returns uuid language sql stable as $$
@@ -50,8 +53,19 @@ export function createLogin(email: string): string {
  * aal is "aal2" once they have passed two-factor login, otherwise "aal1".
  */
 export function psqlAs(userId: string, sql: string, aal: "aal1" | "aal2" = "aal2"): string {
-  const claims = JSON.stringify({ sub: userId, role: "authenticated", aal }).replace(/'/g, "''");
-  return psql(`set role authenticated; set request.jwt.claims = '${claims}'; ${sql}`);
+  // Each person has one session, whose id is their own id; signing in again
+  // (here, the next call) starts it again if it was ended.
+  const claims = JSON.stringify({ sub: userId, role: "authenticated", aal, session_id: userId }).replace(/'/g, "''");
+  const session = `insert into auth.sessions (id, user_id) select '${userId}', '${userId}' where exists (select 1 from auth.users where id = '${userId}') on conflict do nothing;`;
+  return psql(`${session} set role authenticated; set request.jwt.claims = '${claims}'; ${sql}`);
+}
+
+/**
+ * Runs SQL the way a request made with the server's secret key runs: as the
+ * service_role, with no signed-in person.
+ */
+export function psqlAsSecretKey(sql: string): string {
+  return psql(`set role service_role; set request.jwt.claims = '{"role":"service_role"}'; ${sql}`);
 }
 
 /**

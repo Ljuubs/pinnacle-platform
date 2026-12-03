@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -20,6 +21,11 @@ async function SignIn({ searchParams }: { searchParams: Promise<{ idle?: string 
         </p>
       )}
       <SignInForm settings={publicSettings()} />
+      <p className="mt-10 text-sm">
+        <Link href="/forgot-password" className="text-pinnacle-gray-blue underline underline-offset-4">
+          Forgotten your password?
+        </Link>
+      </p>
     </>
   );
 }

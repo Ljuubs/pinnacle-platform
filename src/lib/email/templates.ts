@@ -120,3 +120,66 @@ export function renderEmail(facts: EmailFacts, siteUrl: string): Email {
   ].join("\n");
   return { subject: d.subject, text, html };
 }
+
+// ---- Login emails (build step 10): an invitation to set a password, and a
+// password-reset link. Each carries a one-time link to the set-password page.
+// The link is the only key in the email; it works once, and only for a
+// limited time (Supabase's email link lifetime, one hour by default).
+
+export type LoginEmailKind = "login_invitation" | "password_reset";
+
+export interface LoginEmailFacts {
+  kind: LoginEmailKind;
+  toName: string;
+  /** The full one-time link to the set-password page. */
+  link: string;
+  /** How long the link works, in hours. */
+  validForHours: number;
+}
+
+export const LOGIN_EMAIL_RECIPIENTS: Record<LoginEmailKind, string> = {
+  login_invitation: "A new team member or client, when an Admin creates their login by invitation (or sends it again)",
+  password_reset: "Anyone who asks on the sign-in page, or whose password an Admin resets",
+};
+
+function hours(n: number): string {
+  if (n === 1) return "one hour";
+  if (n === 24) return "one day";
+  return `${n} hours`;
+}
+
+/** Builds the subject, plain-text and HTML versions of one login email. */
+export function renderLoginEmail(facts: LoginEmailFacts): Email {
+  const name = facts.toName ? firstName(facts.toName) : "";
+  const greeting = name ? `Dear ${name},` : "Hello,";
+  const lasts = `For your security, the link works once and only for ${hours(facts.validForHours)}. If it has expired, please ask the Pinnacle team for a new one.`;
+  const d =
+    facts.kind === "login_invitation"
+      ? {
+          subject: "Your Invitation to the Pinnacle Platform",
+          paragraphs: [
+            greeting,
+            "You have been invited to the Pinnacle platform. To begin, please choose your password using the link below.",
+            lasts,
+          ],
+          label: "Choose your password",
+          after: ["If you were not expecting this invitation, you may simply ignore this email."],
+        }
+      : {
+          subject: "Reset Your Pinnacle Password",
+          paragraphs: [greeting, "We received a request to reset the password for your Pinnacle login. You can choose a new one using the link below.", lasts],
+          label: "Choose a new password",
+          after: ["If you did not ask for this, you may ignore this email: your password stays as it is."],
+        };
+  const text = [...d.paragraphs, `${d.label}: ${facts.link}`, ...d.after, `${SIGN_OFF[0]}\n${SIGN_OFF[1]}`].join("\n\n");
+  const p = (s: string) => `<p style="margin:0 0 16px">${escape(s)}</p>`;
+  const html = [
+    `<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#000;max-width:560px">`,
+    ...d.paragraphs.map(p),
+    `<p style="margin:24px 0"><a href="${escape(facts.link)}" style="background:#000;color:#fff;padding:10px 18px;text-decoration:none;display:inline-block">${escape(d.label)}</a></p>`,
+    ...d.after.map((s) => `<p style="margin:0 0 16px;color:#616b84;font-size:13px">${escape(s)}</p>`),
+    `<p style="margin:24px 0 0">${escape(SIGN_OFF[0])}<br>${escape(SIGN_OFF[1])}</p>`,
+    `</div>`,
+  ].join("\n");
+  return { subject: d.subject, text, html };
+}

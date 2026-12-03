@@ -97,7 +97,10 @@ async function Hub({ id }: { id: string }) {
               {hub.login.email}
               <span className="text-sm text-pinnacle-gray-blue">
                 {" "}
-                · two-factor login {hub.login.twoFactor ? "on" : "not set up (offered, not required)"}
+                · two-factor login {hub.login.twoFactor ? "on" : "not set up (offered, not required)"} ·{" "}
+                <Link href={`/team/accounts/${hub.login.userId}`} className="underline underline-offset-4">
+                  manage login
+                </Link>
               </span>
             </p>
           ) : (

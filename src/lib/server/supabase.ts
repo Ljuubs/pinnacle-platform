@@ -9,8 +9,11 @@
 //    is not secret.
 //
 //  - loginAdmin(): uses Supabase's secret key, and is used for one thing
-//    only: creating logins, after the app has checked the caller is an
-//    Admin. The database gives the secret key no rights on any table.
+//    only: creating logins and their one-time email links, after the app
+//    has checked the caller is an Admin. The database gives the secret key
+//    no rights on any table; the one exception is selfServiceReset() below,
+//    which may run the two database functions behind "Forgotten your
+//    password?" and nothing else.
 //
 // The values live in Netlify's environment variables (and .env.local for
 // local work), never in git. `server-only` makes the build fail if browser
@@ -73,10 +76,37 @@ export async function userDatabase(): Promise<SupabaseClient> {
 let admin: SupabaseClient | undefined;
 
 /**
- * The secret-key connection, for creating logins only. Callers must check
- * that the signed-in person is an Admin first (see accounts.ts).
+ * The secret-key connection, for creating logins and login links only.
+ * Callers must check that the signed-in person is an Admin first (see
+ * accounts.ts), except for a self-service password reset.
  */
 export function loginAdmin(): SupabaseClient["auth"]["admin"] {
+  return secretKeyClient().auth.admin;
+}
+
+/**
+ * The two database functions a signed-out visitor's password-reset request
+ * runs, with the secret key (the database allows it these and nothing else;
+ * see the team management migration).
+ */
+export function selfServiceReset() {
+  const db = secretKeyClient();
+  return {
+    /** The login to send a reset link to, and the record's id; null when nothing should be sent. */
+    async request(email: string): Promise<{ id: string; userId: string } | null> {
+      const result = await db.rpc("request_login_email", { p_kind: "password_reset", p_email: email });
+      if (result.error) throw new Error(`Could not record the reset request: ${result.error.message}`);
+      const row = (result.data as { id: string; user_id: string }[] | null)?.[0];
+      return row ? { id: row.id, userId: row.user_id } : null;
+    },
+    async finish(id: string, status: "sent" | "held" | "failed" | "not_sent", note: string | null): Promise<void> {
+      const result = await db.rpc("finish_login_email", { p_id: id, p_status: status, p_note: note });
+      if (result.error) console.error(`Could not record the result of login email ${id}: ${result.error.message}`);
+    },
+  };
+}
+
+function secretKeyClient(): SupabaseClient {
   if (!admin) {
     const cleaned = cleanSecretKey(setting("SUPABASE_SECRET_KEY"));
     const about = describeSecretKey(cleaned);
@@ -96,5 +126,5 @@ export function loginAdmin(): SupabaseClient["auth"]["admin"] {
       },
     });
   }
-  return admin.auth.admin;
+  return admin;
 }

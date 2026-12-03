@@ -4,7 +4,8 @@
 
 import { Suspense } from "react";
 
-import { EMAIL_KINDS, RECIPIENTS, renderEmail, type EmailKind } from "@/lib/email/templates.ts";
+import { EMAIL_KINDS, LOGIN_EMAIL_RECIPIENTS, RECIPIENTS, renderEmail, renderLoginEmail, type EmailKind, type LoginEmailKind } from "@/lib/email/templates.ts";
+import { LOGIN_LINK_HOURS } from "@/lib/server/login-emails.ts";
 import { listOutbox, type OutboxEmail } from "@/lib/server/email.ts";
 import { requireAdmin } from "@/lib/server/session.ts";
 
@@ -111,6 +112,21 @@ async function Emails() {
               <article key={kind}>
                 <h3 className="mb-1 text-lg">{NAME[kind]}</h3>
                 <p className="mb-3 text-sm text-pinnacle-gray-blue">To: {RECIPIENTS[kind]}</p>
+                <div className="rounded bg-pinnacle-light p-5 text-sm text-pinnacle-black">
+                  <p className="mb-3 font-bold">{email.subject}</p>
+                  <p className="whitespace-pre-line">{email.text}</p>
+                </div>
+              </article>
+            );
+          })}
+          {(["login_invitation", "password_reset"] as LoginEmailKind[]).map((kind) => {
+            const email = renderLoginEmail({ kind, toName: sample.toName, link: `${siteUrl}/set-password?…`, validForHours: LOGIN_LINK_HOURS });
+            return (
+              <article key={kind}>
+                <h3 className="mb-1 text-lg">{kind === "login_invitation" ? "Login invitation" : "Password reset"}</h3>
+                <p className="mb-3 text-sm text-pinnacle-gray-blue">
+                  To: {LOGIN_EMAIL_RECIPIENTS[kind]}. Sent straight away (each login&rsquo;s page records it); the one-time link is never stored.
+                </p>
                 <div className="rounded bg-pinnacle-light p-5 text-sm text-pinnacle-black">
                   <p className="mb-3 font-bold">{email.subject}</p>
                   <p className="whitespace-pre-line">{email.text}</p>

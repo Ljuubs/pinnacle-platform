@@ -7,7 +7,18 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { AccountError, assignCoach, createAccount, setOpenSections, unassignCoach } from "@/lib/server/accounts.ts";
+import {
+  AccountError,
+  assignCoach,
+  createAccount,
+  removeAccess,
+  resetTwoFactor,
+  restoreAccess,
+  sendLoginLinkTo,
+  setAccessLevel,
+  setOpenSections,
+  unassignCoach,
+} from "@/lib/server/accounts.ts";
 import {
   addClient,
   addMember,
@@ -101,12 +112,14 @@ export async function changeDueDate(_previous: FormResult, form: FormData): Prom
 }
 
 export async function addAccount(_previous: FormResult, form: FormData): Promise<FormResult> {
+  let done: string;
   try {
-    await createAccount({
+    done = await createAccount({
       name: text(form, "name"),
       email: text(form, "email"),
       role: text(form, "role"),
       client: text(form, "client"),
+      method: text(form, "method"),
       password: text(form, "password"),
     });
   } catch (error) {
@@ -114,7 +127,58 @@ export async function addAccount(_previous: FormResult, form: FormData): Promise
     throw error;
   }
   revalidatePath("/team/accounts");
-  return { done: "Login created. Share the email address and password with them privately." };
+  return { done };
+}
+
+/** The changes on one login's page. Each says what it did, or why it could not. */
+async function onLogin(form: FormData, run: (userId: string) => Promise<string>): Promise<FormResult> {
+  const userId = text(form, "userId");
+  try {
+    const done = await run(userId);
+    revalidatePath("/team/accounts");
+    revalidatePath(`/team/accounts/${userId}`);
+    return { done };
+  } catch (error) {
+    if (error instanceof AccountError) return { error: error.message };
+    throw error;
+  }
+}
+
+export async function changeAccessLevel(_previous: FormResult, form: FormData): Promise<FormResult> {
+  return onLogin(form, async (id) => {
+    await setAccessLevel(id, text(form, "role"));
+    return text(form, "role") === "admin" ? "Now an Admin." : "Now a coach / therapist, with no clients assigned yet.";
+  });
+}
+
+export async function emailLoginLink(_previous: FormResult, form: FormData): Promise<FormResult> {
+  return onLogin(form, (id) => sendLoginLinkTo(id));
+}
+
+export async function resetLostTwoFactor(_previous: FormResult, form: FormData): Promise<FormResult> {
+  return onLogin(form, async (id) => {
+    await resetTwoFactor(id);
+    return "Two-factor login reset, and every session ended. At their next sign-in they set up their authenticator app again.";
+  });
+}
+
+export async function takeAwayAccess(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const result = await onLogin(form, async (id) => {
+    await removeAccess(id);
+    return "removed";
+  });
+  // The page changes to "Give access back"; it shows what happened at the top.
+  if (result?.error) return result;
+  redirect(`/team/accounts/${text(form, "userId")}?done=removed`);
+}
+
+export async function giveBackAccess(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const result = await onLogin(form, async (id) => {
+    await restoreAccess(id);
+    return "restored";
+  });
+  if (result?.error) return result;
+  redirect(`/team/accounts/${text(form, "userId")}?done=restored`);
 }
 
 export async function addCoachClient(form: FormData): Promise<void> {

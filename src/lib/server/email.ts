@@ -41,7 +41,7 @@ export interface DeliveryResult {
 }
 
 /** Sends one email through Resend's API. Returns Resend's id for it. */
-async function sendWithResend(apiKey: string, from: string, to: string, email: ReturnType<typeof renderEmail>, idempotencyKey: string): Promise<string> {
+export async function sendWithResend(apiKey: string, from: string, to: string, email: { subject: string; text: string; html: string }, idempotencyKey: string): Promise<string> {
   // RESEND_API_URL exists only so tests can point at a stand-in service.
   const base = process.env.RESEND_API_URL?.trim() || "https://api.resend.com";
   const response = await fetch(`${base}/emails`, {

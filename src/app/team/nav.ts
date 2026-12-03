@@ -7,7 +7,7 @@ export const teamLinks = (isAdmin: boolean) => [
     ? [
         { href: "/team/analytics", label: "Analytics" },
         { href: "/team/content", label: "Assessment content" },
-        { href: "/team/accounts", label: "Logins and coach access" },
+        { href: "/team/accounts", label: "Team and logins" },
         { href: "/team/emails", label: "Emails" },
       ]
     : []),
