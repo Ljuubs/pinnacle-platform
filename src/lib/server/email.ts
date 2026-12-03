@@ -10,13 +10,14 @@
 // makes that action fail: a problem is recorded on the email and tried again
 // later (an Admin can also press "Send waiting emails" on the emails page).
 //
-// Safety during the build: without RESEND_API_KEY nothing is sent (emails
-// wait, and expire after a day); with it, only addresses on
-// EMAIL_ALLOWED_RECIPIENTS receive anything, and the rest are held.
+// Without RESEND_API_KEY nothing is sent (emails wait, and expire after a
+// day). With it, email goes to any address the team has entered: there is no
+// allowed list (Mike, 3 Dec 2026). Keeping to invented people until the
+// security review is a rule for the team, not something this code enforces.
 
 import "server-only";
 
-import { isAllowed, readEmailSettings } from "../email/settings.ts";
+import { readEmailSettings } from "../email/settings.ts";
 import { renderEmail, type EmailKind } from "../email/templates.ts";
 import { requireAdmin } from "./session.ts";
 import { userDatabase } from "./supabase.ts";
@@ -78,11 +79,6 @@ export async function deliverPendingEmails(): Promise<DeliveryResult> {
     const claimed = await db.rpc("claim_emails", { p_limit: 20 });
     if (claimed.error) throw new Error(claimed.error.message);
     for (const e of (claimed.data ?? []) as ClaimedEmail[]) {
-      if (!isAllowed(e.to_email, settings.allowed)) {
-        await finish(db, e.id, "held", null, "Not sent: the address is not on the allowed list (EMAIL_ALLOWED_RECIPIENTS).");
-        result.held++;
-        continue;
-      }
       try {
         const email = renderEmail(
           { kind: e.kind, toName: e.to_name, clientName: e.client_name, assessmentKind: e.assessment_kind, dueOn: e.due_on },
@@ -118,7 +114,7 @@ export interface OutboxEmail {
 }
 
 /** Admins: the latest emails, newest first, and whether sending is set up. */
-export async function listOutbox(limit = 100): Promise<{ emails: OutboxEmail[]; configured: boolean; allowed: string[]; siteUrl: string }> {
+export async function listOutbox(limit = 100): Promise<{ emails: OutboxEmail[]; configured: boolean; siteUrl: string }> {
   await requireAdmin();
   const settings = readEmailSettings(process.env);
   const db = await userDatabase();
@@ -130,7 +126,6 @@ export async function listOutbox(limit = 100): Promise<{ emails: OutboxEmail[]; 
   if (rows.error) throw new Error(`Could not load the emails: ${rows.error.message}`);
   return {
     configured: settings.apiKey !== null,
-    allowed: settings.allowed,
     siteUrl: settings.siteUrl,
     emails: (rows.data ?? []).map((r) => ({
       id: r.id,

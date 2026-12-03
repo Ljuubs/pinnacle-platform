@@ -6,8 +6,6 @@ export interface EmailSettings {
   apiKey: string | null;
   from: string;
   siteUrl: string;
-  /** Who may receive email during the build. See isAllowed. */
-  allowed: string[];
 }
 
 export const DEFAULT_FROM = "Pinnacle <mike@pinnaclepsychedelicleaders.com>";
@@ -21,22 +19,5 @@ export function readEmailSettings(env: Record<string, string | undefined>): Emai
     apiKey,
     from: env.EMAIL_FROM?.trim() || DEFAULT_FROM,
     siteUrl,
-    allowed: (env.EMAIL_ALLOWED_RECIPIENTS ?? "")
-      .split(/[,\s]+/)
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean),
   };
-}
-
-/**
- * During the build only fake data exists, so email may go only to addresses
- * on the allowed list: whole addresses ("mike@example.com") or whole domains
- * ("@example.com"). "*" allows everyone; set it only once real clients are
- * approved. An empty list allows no one.
- */
-export function isAllowed(email: string, allowed: string[]): boolean {
-  const address = email.trim().toLowerCase();
-  const at = address.lastIndexOf("@");
-  if (at < 1) return false;
-  return allowed.some((rule) => rule === "*" || rule === address || (rule.startsWith("@") && address.endsWith(rule) && rule === address.slice(at)));
 }

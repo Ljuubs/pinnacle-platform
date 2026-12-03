@@ -9,8 +9,10 @@ import { requireTeam } from "@/lib/server/session.ts";
 
 import { kindLabel, longDate } from "../../../format.ts";
 import { Frame, Loading } from "../../../frame.tsx";
+import { deleteClient } from "../../actions.ts";
+import { ResultForm } from "../../forms.tsx";
 import { teamLinks } from "../../nav.ts";
-import { ReminderButton } from "../../notify.tsx";
+import { ReleaseButton, ReminderButton } from "../../notify.tsx";
 import { StatusText } from "../../status.tsx";
 
 export const metadata = { title: "Client · Pinnacle" };
@@ -57,7 +59,7 @@ async function Hub({ id }: { id: string }) {
               </p>
               {a.submitted ? (
                 <p className="mt-2 text-sm">
-                  <Link href={`/team/report/${a.id}`} className="link">
+                  <Link href={`/team/report/${a.id}`} className="link" target="_blank" rel="noopener">
                     View report
                   </Link>
                   <span className="text-muted">
@@ -65,7 +67,12 @@ async function Hub({ id }: { id: string }) {
                     · {a.releasedAt ? `released to the client ${longDate(a.releasedAt)}` : "not yet released to the client"}
                   </span>
                 </p>
-              ) : (
+              ) : null}
+              {a.submitted && !a.releasedAt && hub.login !== undefined ? (
+                <div className="mt-3">
+                  <ReleaseButton assessmentId={a.id} back={`/team/clients/${hub.id}`} />
+                </div>
+              ) : a.submitted ? null : (
                 <div className="mt-2">
                   <ReminderButton assessmentId={a.id} lastInvitedAt={a.lastInvitedAt} lastRemindedAt={a.lastRemindedAt} back={`/team/clients/${hub.id}`} />
                 </div>
@@ -136,6 +143,23 @@ async function Hub({ id }: { id: string }) {
               Change coach access
             </Link>
           </p>
+        </section>
+      )}
+
+      {hub.login !== undefined && hub.assessments.every((a) => a.stage === "not-started") && (
+        <section className="mb-12">
+          <h2 className={heading}>Delete this client</h2>
+          <p className="mb-4 text-sm text-muted">
+            For a profile made by mistake. Possible only while no answer has been saved and no report released; after
+            that the profile is kept for good. Deleting also removes{" "}
+            {hub.login ? "their login, " : ""}their place in any cohort and any unanswered assessment. It cannot be undone.
+          </p>
+          <ResultForm action={deleteClient} submit="Delete this client">
+            <input type="hidden" name="clientId" value={hub.id} />
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="confirm" required /> Delete {hub.name} for good
+            </label>
+          </ResultForm>
         </section>
       )}
     </>

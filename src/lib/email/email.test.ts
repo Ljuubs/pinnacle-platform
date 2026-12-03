@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { isAllowed, readEmailSettings } from "./settings.ts";
+import { readEmailSettings } from "./settings.ts";
 import { EMAIL_KINDS, firstName, renderEmail, renderLoginEmail, type EmailFacts, type LoginEmailKind } from "./templates.ts";
 
 const facts = (kind: EmailFacts["kind"], over: Partial<EmailFacts> = {}): EmailFacts => ({
@@ -102,20 +102,8 @@ describe("email settings", () => {
     const s = readEmailSettings({});
     assert.equal(s.apiKey, null);
     assert.match(s.from, /mike@pinnaclepsychedelicleaders\.com/);
-    assert.deepEqual(s.allowed, []);
     assert.equal(readEmailSettings({ SITE_URL: "https://x.org/" }).siteUrl, "https://x.org");
     assert.equal(readEmailSettings({ RESEND_API_KEY: " re_abc\n" }).apiKey, "re_abc");
     assert.throws(() => readEmailSettings({ SITE_URL: "not a site" }));
-  });
-
-  test("only allowed addresses receive email during the build", () => {
-    const allowed = readEmailSettings({ EMAIL_ALLOWED_RECIPIENTS: "@PinnaclePsychedelicLeaders.com, sharon@example.org" }).allowed;
-    assert.ok(isAllowed("mike+avery@pinnaclepsychedelicleaders.com", allowed));
-    assert.ok(isAllowed("Sharon@Example.org", allowed));
-    assert.ok(!isAllowed("someone@example.org", allowed));
-    assert.ok(!isAllowed("x@evil-pinnaclepsychedelicleaders.com", allowed));
-    assert.ok(!isAllowed("x@pinnaclepsychedelicleaders.com.evil.org", allowed));
-    assert.ok(!isAllowed("anyone@example.org", []), "an empty list allows no one");
-    assert.ok(isAllowed("anyone@example.org", ["*"]));
   });
 });

@@ -428,6 +428,22 @@ export async function addClient(name: string): Promise<string> {
   return created.data.id as string;
 }
 
+/**
+ * Admins only: deletes a client profile made by mistake, with its login.
+ * The database refuses once any answer has been saved or a report released.
+ */
+export async function deleteEmptyClient(clientId: string): Promise<void> {
+  const session = await requireTeam();
+  if (session.role !== "admin") throw new CampaignError("Only an Admin can delete a client.");
+  id(clientId, "client");
+  const db = await userDatabase();
+  const { error } = await db.rpc("delete_empty_client", { p_client_id: clientId });
+  if (error) {
+    if (error.code === "P0001") throw new CampaignError(error.message);
+    throw new Error(`Could not delete the client: ${error.message}`);
+  }
+}
+
 export interface ClientHub {
   id: string;
   name: string;

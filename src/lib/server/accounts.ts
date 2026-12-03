@@ -174,7 +174,7 @@ export async function createAccount(input: NewAccount): Promise<string> {
   if (!EMAIL.test(email)) throw new AccountError("Please give a valid email address.");
   if (!["admin", "coach", "client"].includes(input.role)) throw new AccountError("Please choose an access level.");
   if (byInvitation) {
-    const blocked = cannotEmail(email);
+    const blocked = cannotEmail();
     if (blocked) throw new AccountError(`An invitation cannot be emailed to this address. ${blocked} Choose “Set a password now” instead.`);
   } else if (input.password.length < MIN_PASSWORD_LENGTH) {
     throw new AccountError(`The password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
