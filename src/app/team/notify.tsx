@@ -13,11 +13,13 @@ function SmallForm({
   label,
   fields,
   note,
+  look = "link",
 }: {
   action: (previous: FormResult, form: FormData) => Promise<FormResult>;
   label: string;
   fields: Record<string, string>;
   note?: string | null;
+  look?: "link" | "button";
 }) {
   const [result, run, pending] = useActionState(action, null);
   return (
@@ -25,7 +27,7 @@ function SmallForm({
       {Object.entries(fields).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <button type="submit" disabled={pending} className="self-start text-sm link disabled:opacity-60">
+      <button type="submit" disabled={pending} className={look === "button" ? "button self-start" : "self-start text-sm link disabled:opacity-60"}>
         {pending ? "Working…" : label}
       </button>
       {result?.error && (
@@ -49,7 +51,7 @@ export function ReminderButton({ assessmentId, lastInvitedAt, lastRemindedAt, ba
   return <SmallForm action={remindClient} label="Send reminder" fields={{ assessmentId, back }} note={note} />;
 }
 
-/** Admins: "Release to client". */
+/** Admins: "Release the report", as a full button wherever it appears. */
 export function ReleaseButton({ assessmentId, back }: { assessmentId: string; back: string }) {
-  return <SmallForm action={releaseToClient} label="Release to client" fields={{ assessmentId, back }} />;
+  return <SmallForm action={releaseToClient} label="Release the report" fields={{ assessmentId, back }} look="button" />;
 }

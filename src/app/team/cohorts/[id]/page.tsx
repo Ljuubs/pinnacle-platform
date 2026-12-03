@@ -13,7 +13,7 @@ import { Frame, Loading } from "../../../frame.tsx";
 import { addCohortMember, changeDueDate, newCampaign, removeCohortMember, sendToNewMembers } from "../../actions.ts";
 import { field, ResultForm } from "../../forms.tsx";
 import { teamLinks } from "../../nav.ts";
-import { ReminderButton } from "../../notify.tsx";
+import { ReleaseButton, ReminderButton } from "../../notify.tsx";
 import { StatusText } from "../../status.tsx";
 
 export const metadata = { title: "Cohort · Pinnacle" };
@@ -61,12 +61,17 @@ function Campaigns({ cohort, isAdmin }: { cohort: CohortView; isAdmin: boolean }
                   <td className="py-2">
                     {a.submitted ? (
                       <span className="flex flex-col gap-1">
-                        <Link href={`/team/report/${a.id}`} className="link">
+                        <Link href={`/team/report/${a.id}`} className="link" target="_blank" rel="noopener">
                           Report
                         </Link>
                         <span className="text-xs text-muted">
                           {a.releasedAt ? `Released ${longDate(a.releasedAt)}` : "Not yet released"}
                         </span>
+                        {isAdmin && !a.releasedAt && (
+                          <span className="mt-1">
+                            <ReleaseButton assessmentId={a.id} back={`/team/cohorts/${cohort.id}`} />
+                          </span>
+                        )}
                       </span>
                     ) : (
                       <ReminderButton assessmentId={a.id} lastInvitedAt={a.lastInvitedAt} lastRemindedAt={a.lastRemindedAt} back={`/team/cohorts/${cohort.id}`} />

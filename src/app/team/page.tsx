@@ -79,13 +79,19 @@ async function Clients({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
-async function TeamHome() {
+async function TeamHome({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
   const session: Session = await requireTeam();
+  const { done } = await searchParams;
   const isAdmin = session.role === "admin";
   return (
     <Frame name={session.displayName ?? session.email} role={session.role!} links={teamLinks(isAdmin)}>
       <p className="eyebrow mb-4">Summit</p>
       <h1 className="heading-1 mb-10">{isAdmin ? "Clients" : "Your clients"}</h1>
+      {done === "client-deleted" && (
+        <p role="status" className="mb-8 notice text-sm">
+          Client deleted, with their login.
+        </p>
+      )}
       <Clients isAdmin={isAdmin} />
       {isAdmin && (
         <section className="mt-14">
@@ -106,10 +112,10 @@ async function TeamHome() {
   );
 }
 
-export default function TeamPage() {
+export default function TeamPage({ searchParams }: PageProps<"/team">) {
   return (
     <Suspense fallback={<Loading />}>
-      <TeamHome />
+      <TeamHome searchParams={searchParams as Promise<{ done?: string }>} />
     </Suspense>
   );
 }

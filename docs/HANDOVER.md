@@ -775,17 +775,34 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   - Not changed: the report PDF (it already matches Mike's Evolve report)
     and the email wording.
 
+- Step 10 and the design pass merged together to `main` on 3 Dec 2026
+  (PR #18, one production deploy).
+- Follow-ups from Mike, 3 Dec 2026 (one pull request, to merge with step 11):
+  - Delete a client profile made by mistake: Admins only, and only while
+    the profile is empty (no answer ever saved, no report released).
+    Database function `delete_empty_client` (migration
+    `20261207010000_delete_empty_client.sql`) removes the profile with its
+    login, cohort places, unanswered assessments and their notification
+    records, coach assignments and any prepared login. Anything with real
+    content is still kept for good. Button: client hub, "Delete this client"
+    (tick box to confirm).
+  - "Release the report" is a full button wherever it appears (report page,
+    client hub; cohort page for campaign assessments). "View the released
+    copy" and "Withdraw" are outlined buttons.
+  - Reports open in a new browser tab (team links to a report, the released
+    copy, and the client's "Read your report").
+  - Checked against a full local Supabase in a real browser: profile with a
+    login deleted (both gone, tick box required); no Delete for a client
+    with answers; release from the client hub. 212 tests pass. Screenshots:
+    `/mnt/project-files/delete-and-release/`.
+
 `SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
 
 ## Next steps
 
-1. Step 10 (team management) and the design pass: Mike reviews the
-   screenshots and the Deploy Preview, then approves one combined merge
-   (the design pass merges into step 10's branch, then step 10's pull
-   request merges to `main`: one production deploy). The preview shows the
-   new team pages but they fail until the merge applies step 10's migration
-   to the live database (previews share it).
-2. Then step 11, the handover pack for the specialist.
+1. Step 11, the handover pack for the specialist. Merge it together with
+   the pull request for the follow-ups above, so they go live in one
+   production deploy.
 
 ## Open items
 

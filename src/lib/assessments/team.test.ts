@@ -201,4 +201,40 @@ describe("team management", { skip: skipDatabase }, () => {
     refused(() => as(mike, "select * from public.login_invitations"), /permission denied/);
     psql(`update auth.users set email_confirmed_at = now() where id = ${q(coach)}`);
   });
+
+  test("deleting a client profile made by mistake: Admins only, and only while it is empty", () => {
+    const mistake = psql("insert into public.clients (display_name) values ('Mistake (fake)') returning id").split("\n")[0];
+    psql(`insert into public.account_invites (email, role, display_name, client_id) values ('mistake@example.com', 'client', 'Mistake (fake)', ${q(mistake)})`);
+    const login = createLogin("mistake@example.com");
+    psql(`insert into auth.sessions (user_id) values (${q(login)})`);
+    const cohort = psql("insert into public.cohorts (name, starts_on) values ('Delete test cohort', '2027-01-01') returning id").split("\n")[0];
+    psql(`insert into public.cohort_members (cohort_id, client_id) values (${q(cohort)}, ${q(mistake)})`);
+    const set = psql("select id from public.question_sets limit 1");
+    const assignment = psql(`insert into public.assignments (subject_client_id, respondent_client_id, question_set_id, kind) values (${q(mistake)}, ${q(mistake)}, ${q(set)}, 'pre') returning id`).split("\n")[0];
+
+    refused(() => as(coach, `select public.delete_empty_client(${q(mistake)})`), /Only an Admin/);
+    refused(() => as(login, `select public.delete_empty_client(${q(mistake)})`, "aal1"), /Only an Admin/);
+    refused(() => as(mike, `select public.delete_empty_client(${q(mistake)})`, "aal1"), /Only an Admin/);
+    refused(() => as(mike, "delete from public.clients"), /permission denied/);
+
+    // One saved answer, even an unfinished one, keeps the profile.
+    const question = psql(`select id from public.questions where question_set_id = ${q(set)} limit 1`);
+    psql(`insert into public.answers (assignment_id, question_id, answer) values (${q(assignment)}, ${q(question)}, 3)`);
+    refused(() => as(mike, `select public.delete_empty_client(${q(mistake)})`), /has answers or reports/);
+    psql(`delete from public.answers where assignment_id = ${q(assignment)}`);
+
+    as(mike, `select public.delete_empty_client(${q(mistake)})`);
+    for (const [table, where] of [
+      ["public.clients", `id = ${q(mistake)}`],
+      ["public.assignments", `subject_client_id = ${q(mistake)}`],
+      ["public.cohort_members", `client_id = ${q(mistake)}`],
+      ["public.app_users", `user_id = ${q(login)}`],
+      ["auth.users", `id = ${q(login)}`],
+      ["auth.sessions", `user_id = ${q(login)}`],
+    ]) assert.equal(psql(`select count(*) from ${table} where ${where}`), "0", table);
+    // The cohort itself and everyone else are untouched.
+    assert.equal(psql(`select count(*) from public.cohorts where id = ${q(cohort)}`), "1");
+    assert.equal(psql(`select count(*) from public.clients where id = ${q(averyClient)}`), "1");
+    refused(() => as(mike, `select public.delete_empty_client(${q(mistake)})`), /no such client/i);
+  });
 });

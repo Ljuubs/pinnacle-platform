@@ -23,19 +23,19 @@ async function ReleasePanel({ id, clientName, isAdmin }: { id: string; clientNam
   return (
     <section className="mb-6 notice text-sm">
       {current ? (
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <span>
             Released to {clientName} on {longDate(current.releasedAt)}. They see the frozen copy made at release.
           </span>
           {isAdmin && (
             <>
-              <a href={`/released/${current.id}`} className="link">
+              <a href={`/released/${current.id}`} className="button-quiet" target="_blank" rel="noopener">
                 View the released copy
               </a>
               <form action={withdrawRelease}>
                 <input type="hidden" name="releaseId" value={current.id} />
                 <input type="hidden" name="back" value={`/team/report/${id}`} />
-                <button type="submit" className="text-muted link">
+                <button type="submit" className="button-quiet">
                   Withdraw from the client
                 </button>
               </form>
@@ -43,7 +43,7 @@ async function ReleasePanel({ id, clientName, isAdmin }: { id: string; clientNam
           )}
         </div>
       ) : isAdmin ? (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-4">
           <span>
             Not yet released. {clientName} sees this report only once it is released, as a frozen copy of it as it
             stands now, and is told by email.

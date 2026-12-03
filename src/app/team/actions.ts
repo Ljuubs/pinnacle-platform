@@ -24,6 +24,7 @@ import {
   addMember,
   CampaignError,
   createCohort,
+  deleteEmptyClient,
   removeMember,
   sendCampaign,
   setDueDate,
@@ -58,6 +59,13 @@ export async function newClient(_previous: FormResult, form: FormData): Promise<
   if (result?.error) return result;
   revalidatePath("/team");
   redirect(`/team/clients/${created}`);
+}
+
+export async function deleteClient(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const result = await attempt(() => deleteEmptyClient(text(form, "clientId")));
+  if (result?.error) return result;
+  revalidatePath("/team");
+  redirect("/team?done=client-deleted");
 }
 
 export async function newCohort(_previous: FormResult, form: FormData): Promise<FormResult> {
