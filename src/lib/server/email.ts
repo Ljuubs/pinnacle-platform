@@ -17,7 +17,7 @@
 
 import "server-only";
 
-import { readEmailSettings } from "../email/settings.ts";
+import { isTestAddress, readEmailSettings, TEST_ADDRESS_NOTE } from "../email/settings.ts";
 import { renderEmail, type EmailKind } from "../email/templates.ts";
 import { requireAdmin } from "./session.ts";
 import { userDatabase } from "./supabase.ts";
@@ -105,6 +105,11 @@ export async function deliverPendingEmails(): Promise<DeliveryResult> {
     const emails = (claimed.data ?? []) as ClaimedEmail[];
     const library = emails.length ? await loadLibrary(db) : null;
     for (const e of emails) {
+      if (isTestAddress(e.to_email)) {
+        await finish(db, e.id, "held", null, TEST_ADDRESS_NOTE);
+        result.held++;
+        continue;
+      }
       try {
         // An email from the library was prepared when it was sent; the others are built now.
         const email =

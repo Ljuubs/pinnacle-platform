@@ -838,6 +838,12 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     excluded). The app prepares each copy; `queue_custom_emails` (Admins
     only) checks membership and logins and queues them; delivery sends the
     prepared copy. Recorded emails show them by name.
+  - Test addresses are never emailed (asked for once the live database had
+    the fake test data, 3 Dec 2026): example.com/.org/.net and anything
+    ending .test, .example, .invalid or .localhost are recorded as held,
+    never handed to Resend, so they cannot bounce or use up the daily
+    limit (`isTestAddress`, in all delivery and login emails). The Send
+    step labels them.
   - Recorded emails: one line each (when, email, to, status), opening to
     show the details and the email itself. Each email now keeps the subject
     and text it was sent with (`sent_subject`, `sent_text`, via

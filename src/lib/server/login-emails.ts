@@ -22,7 +22,7 @@ import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
 
-import { readEmailSettings } from "../email/settings.ts";
+import { isTestAddress, readEmailSettings, TEST_ADDRESS_NOTE } from "../email/settings.ts";
 import { renderLoginEmail } from "../email/templates.ts";
 import { sendWithResend } from "./email.ts";
 import { loginAdmin, openInvitation } from "./supabase.ts";
@@ -69,7 +69,9 @@ export async function sendLoginLink(
   try {
     const settings = readEmailSettings(process.env);
     const blocked = cannotEmail();
-    if (blocked || !settings.apiKey) return { status: settings.apiKey ? "held" : "not_sent", note: `Not sent. ${blocked}` };
+    if (blocked || !settings.apiKey)
+      return { status: settings.apiKey ? "held" : "not_sent", note: `Not sent. ${blocked}` };
+    if (isTestAddress(opts.email)) return { status: "held", note: TEST_ADDRESS_NOTE };
     const link = new URL("/set-password", settings.siteUrl);
     if (opts.kind === "login_invitation") {
       link.searchParams.set("type", "invitation");
@@ -77,7 +79,8 @@ export async function sendLoginLink(
     } else {
       const made = await loginAdmin().generateLink({ type: "recovery", email: opts.email });
       const token = made.data?.properties?.hashed_token;
-      if (made.error || !token) return { status: "failed", note: `Supabase did not make the link: ${made.error?.message ?? "no token"}` };
+      if (made.error || !token)
+        return { status: "failed", note: `Supabase did not make the link: ${made.error?.message ?? "no token"}` };
       link.searchParams.set("type", "recovery");
       link.searchParams.set("token", token);
     }

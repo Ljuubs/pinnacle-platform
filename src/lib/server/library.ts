@@ -5,7 +5,7 @@
 import "server-only";
 
 import { cleanDoc, DocError, type Doc } from "../email/doc.ts";
-import { readEmailSettings } from "../email/settings.ts";
+import { isTestAddress, readEmailSettings } from "../email/settings.ts";
 import {
   build,
   BUILT_IN_KINDS,
@@ -275,7 +275,7 @@ export async function sendLibraryEmail(
   templateId: string,
   cohortId: string,
   clientIds: string[],
-): Promise<{ queued: number; sent: number; configured: boolean }> {
+): Promise<{ queued: number; sent: number; held: number; configured: boolean }> {
   await requireAdmin();
   if (!UUID.test(templateId) || !UUID.test(cohortId)) throw new LibraryError("Choose an email and a cohort.");
   const ids = [...new Set(clientIds)].filter((id) => UUID.test(id));
@@ -312,5 +312,13 @@ export async function sendLibraryEmail(
   });
   if (queued.error) throw new LibraryError(queued.error.message);
   const delivered = await deliverPendingEmails();
-  return { queued: queued.data as number, sent: delivered.sent, configured: delivered.configured };
+  // Counted for this send only: delivery may also clear other waiting emails.
+  const queuedCount = queued.data as number;
+  const held = ids.filter((id) => isTestAddress(cohort.members.find((m) => m.clientId === id)?.email ?? "")).length;
+  return {
+    queued: queuedCount,
+    sent: Math.min(delivered.sent, queuedCount - held),
+    held,
+    configured: delivered.configured,
+  };
 }

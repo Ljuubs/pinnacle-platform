@@ -320,9 +320,13 @@ export async function sendFromLibrary(_previous: FormResult, form: FormData): Pr
     const r = await sendLibraryEmail(text(form, "id"), text(form, "cohortId"), ids);
     const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
     if (!r.configured) return `Recorded for ${people(r.queued)}. Sending is not set up, so nothing left the platform.`;
-    return r.sent === r.queued
-      ? `Sent to ${people(r.sent)}.`
-      : `Sent to ${r.sent} of ${people(r.queued)}; the rest will be tried again (see Recorded emails).`;
+    const held = r.held
+      ? ` ${people(r.held)} with a test address (such as example.com) were recorded but not sent.`
+      : "";
+    if (r.held === r.queued)
+      return `Recorded for ${people(r.held)}, but not sent: test addresses (such as example.com) cannot receive email.`;
+    if (r.sent + r.held === r.queued) return `Sent to ${people(r.sent)}.${held}`;
+    return `Sent to ${r.sent} of ${people(r.queued)}.${held} The rest will be tried again (see Recorded emails).`;
   });
   revalidatePath("/team/emails");
   return result;

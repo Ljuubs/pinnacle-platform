@@ -5,6 +5,7 @@
 
 import { useActionState, useState } from "react";
 
+import { isTestAddress } from "@/lib/email/settings.ts";
 import type { SendChoice } from "@/lib/server/library.ts";
 
 import { sendFromLibrary } from "../../actions.ts";
@@ -78,7 +79,10 @@ export function SendForm({ id, cohorts }: { id: string; cohorts: SendChoice["coh
                 onChange={() => toggle(m.clientId)}
               />
               {m.name}
-              <span className="text-xs text-muted">{m.email ?? "no login, so no email"}</span>
+              <span className="text-xs text-muted">
+                {m.email ?? "no login, so no email"}
+                {m.email && isTestAddress(m.email) ? " · test address, recorded but not sent" : ""}
+              </span>
             </label>
           ))}
         </fieldset>

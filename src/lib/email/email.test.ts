@@ -279,3 +279,20 @@ describe("the template library", () => {
     assert.match(email.text, /Choose a new password: https:\/\/example\.org\/x/);
   });
 });
+
+describe("test addresses", () => {
+  test("example and test domains are never emailed; real ones are", async () => {
+    const { isTestAddress } = await import("./settings.ts");
+    for (const a of [
+      "avery@example.com",
+      "x@mail.example.org",
+      "y@EXAMPLE.NET",
+      "z@pinnacle.test",
+      "q@foo.invalid",
+      "w@a.localhost",
+    ])
+      assert.equal(isTestAddress(a), true, a);
+    for (const a of ["mike@pinnaclepsychedelicleaders.com", "someone@gmail.com", "a@example.co.uk", "b@myexample.com"])
+      assert.equal(isTestAddress(a), false, a);
+  });
+});
