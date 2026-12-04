@@ -932,9 +932,17 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     "More" for settings and Sign out; tables become cards.
   - Portal header text is full brightness; tap targets at least 44 px on
     phones; sign-in errors are marked; "Show" on every password box.
-  - Waiting on Mike: item 1 ("Needs your attention": four proposed rules)
-    and item 2 (change shown as "+12.5 pts" or kept as "%").
-  - Checked: 136 tests pass (database tests not re-run: no database change
+  - "Needs your attention" at the top of the Clients page, for Admins
+    (`src/app/team/attention.tsx`, `needsAttention()` in campaigns.ts).
+    Rules agreed by Mike, 4 Dec 2026: a report submitted but not released;
+    an assessment past its due date and not submitted; a login invitation
+    not accepted after 7 days; a client in a started campaign who has not
+    been sent it.
+  - Analytics change stays as a percentage (Mike, 4 Dec 2026: "not every
+    domain has a 100-point scale"). Each domain score is already a share of
+    that domain's own scale, so the change is too; a test proves it for
+    domains with different numbers of questions.
+  - Checked: 137 tests pass (database tests not re-run: no database change
     in this work), build and lint pass, checked in a browser at desktop and
     phone width (restore and undo, delete and cancel, menu, search and sort).
 

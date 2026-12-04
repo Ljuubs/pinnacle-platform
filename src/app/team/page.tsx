@@ -7,6 +7,7 @@ import { Frame, Loading } from "../frame.tsx";
 import { newClient } from "./actions.ts";
 import { field, ResultForm } from "./forms.tsx";
 import { teamLinks } from "./nav.ts";
+import { Attention } from "./attention.tsx";
 import { ClientsTable } from "./clients-table.tsx";
 import { DialogButton } from "./dialog-button.tsx";
 
@@ -77,6 +78,7 @@ async function TeamHome({ searchParams }: { searchParams: Promise<{ done?: strin
           Client deleted, with their login.
         </p>
       )}
+      {isAdmin && <Attention />}
       <Clients isAdmin={isAdmin} />
     </Frame>
   );
