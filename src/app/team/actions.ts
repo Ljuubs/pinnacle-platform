@@ -5,6 +5,8 @@
 // directly, not only from our forms; the database checks again.
 
 import { revalidatePath } from "next/cache";
+
+import type { Template } from "@/lib/email/templates.ts";
 import { redirect } from "next/navigation";
 
 import {
@@ -12,6 +14,7 @@ import {
   assignCoach,
   createAccount,
   deleteRemovedLogin,
+  listAccounts,
   removeAccess,
   resetTwoFactor,
   restoreAccess,
@@ -36,6 +39,8 @@ import { ReleaseError, releaseReport, sendReminder, withdrawReport } from "@/lib
 import {
   deleteLibraryEmail,
   LibraryError,
+  putBuiltInEmailBack,
+  restoreBuiltInEmail,
   saveLibraryEmail,
   uploadEmailFile,
   sendLibraryEmail,
@@ -97,11 +102,6 @@ export async function addCohortMember(form: FormData): Promise<void> {
   revalidatePath(`/team/cohorts/${cohortId}`);
 }
 
-export async function removeCohortMember(form: FormData): Promise<void> {
-  const cohortId = text(form, "cohortId");
-  await removeMember(cohortId, text(form, "clientId"));
-  revalidatePath(`/team/cohorts/${cohortId}`);
-}
 
 export async function newCampaign(_previous: FormResult, form: FormData): Promise<FormResult> {
   const cohortId = text(form, "cohortId");
@@ -183,15 +183,6 @@ export async function resetLostTwoFactor(_previous: FormResult, form: FormData):
   });
 }
 
-export async function takeAwayAccess(_previous: FormResult, form: FormData): Promise<FormResult> {
-  const result = await onLogin(form, async (id) => {
-    await removeAccess(id);
-    return "removed";
-  });
-  // The page changes to "Give access back"; it shows what happened at the top.
-  if (result?.error) return result;
-  redirect(`/team/accounts/${text(form, "userId")}?done=removed`);
-}
 
 export async function giveBackAccess(_previous: FormResult, form: FormData): Promise<FormResult> {
   const result = await onLogin(form, async (id) => {
@@ -212,21 +203,8 @@ export async function deleteLoginForGood(_previous: FormResult, form: FormData):
   redirect("/team/accounts?done=login-deleted");
 }
 
-export async function addCoachClient(form: FormData): Promise<void> {
-  await assignCoach(text(form, "coachId"), text(form, "clientId"));
-  revalidatePath("/team/accounts");
-}
 
-export async function removeCoachClient(form: FormData): Promise<void> {
-  await unassignCoach(text(form, "coachId"), text(form, "clientId"));
-  revalidatePath("/team/accounts");
-}
 
-export async function saveSections(form: FormData): Promise<void> {
-  await setOpenSections(text(form, "coachId"), text(form, "clientId"), form.getAll("section").map(String));
-  revalidatePath("/team/accounts");
-  redirect("/team/accounts");
-}
 
 // ---------------------------------------------------------------- release and notifications (step 6)
 
@@ -258,10 +236,6 @@ export async function releaseToClient(_previous: FormResult, form: FormData): Pr
   return result;
 }
 
-export async function withdrawRelease(form: FormData): Promise<void> {
-  await withdrawReport(text(form, "releaseId"));
-  refreshStatusPages(form);
-}
 
 export async function sendWaitingEmails(): Promise<FormResult> {
   const r = await retryPendingEmails();
@@ -324,4 +298,125 @@ export async function sendFromLibrary(_previous: FormResult, form: FormData): Pr
   });
   revalidatePath("/team/emails");
   return result;
+}
+
+// ---------------------------------------------------------------- changes with Undo (Mike, 4 Dec 2026)
+// Called from the undo bar's buttons (undoable.tsx), not from forms. Each
+// checks access itself, as every action here does; the database checks again.
+
+type Done = { error?: string } | null;
+
+async function tryChange(run: () => Promise<void>, refresh: () => void): Promise<Done> {
+  try {
+    await run();
+  } catch (error) {
+    if (error instanceof CampaignError || error instanceof ReleaseError || error instanceof LibraryError || error instanceof AccountError)
+      return { error: error.message };
+    console.error(error);
+    return { error: "That change could not be made. Refresh the page and try again." };
+  } finally {
+    refresh();
+  }
+  return null;
+}
+
+const statusPages = () => {
+  revalidatePath("/team");
+  revalidatePath("/team/cohorts", "layout");
+  revalidatePath("/team/clients", "layout");
+  revalidatePath("/team/report", "layout");
+};
+
+const emailPages = () => revalidatePath("/team/emails", "layout");
+
+/** Deletes an email an Admin added, once its 30 seconds with Undo are up. */
+export async function deleteEmailNow(id: string): Promise<Done> {
+  return tryChange(() => deleteLibraryEmail(id), emailPages);
+}
+
+/** Puts a built-in email back to its original wording; returns the wording it replaced, for Undo. */
+export async function restoreEmailNow(kind: string): Promise<{ error?: string; before?: Template | null }> {
+  let before: Template | null = null;
+  const done = await tryChange(async () => {
+    before = await restoreBuiltInEmail(kind);
+  }, emailPages);
+  return done ?? { before };
+}
+
+/** Undo for restoring: saves the changed wording again. */
+export async function putEmailWordingBack(kind: string, wording: Template): Promise<Done> {
+  return tryChange(() => putBuiltInEmailBack(kind, wording), emailPages);
+}
+
+/** Withdraws a released report, once its 30 seconds with Undo are up. */
+export async function withdrawNow(releaseId: string): Promise<Done> {
+  return tryChange(() => withdrawReport(releaseId), statusPages);
+}
+
+export async function removeMemberNow(cohortId: string, clientId: string): Promise<Done> {
+  return tryChange(() => removeMember(cohortId, clientId), () => revalidatePath(`/team/cohorts/${cohortId}`));
+}
+
+/** Undo for removing a client from a cohort: puts them back. */
+export async function putMemberBack(cohortId: string, clientId: string): Promise<Done> {
+  return tryChange(() => addMember(cohortId, clientId), () => revalidatePath(`/team/cohorts/${cohortId}`));
+}
+
+const accountsPage = () => revalidatePath("/team/accounts");
+
+/** Sets the report sections open to a coach, for each of their clients at once. */
+export async function saveCoachSections(coachId: string, grid: Record<string, string[]>): Promise<Done> {
+  return tryChange(async () => {
+    for (const [clientId, sections] of Object.entries(grid)) await setOpenSections(coachId, clientId, sections);
+  }, accountsPage);
+}
+
+export async function assignCoachClient(coachId: string, clientId: string): Promise<Done> {
+  return tryChange(() => assignCoach(coachId, clientId), accountsPage);
+}
+
+export async function removeCoachClientNow(coachId: string, clientId: string): Promise<Done> {
+  return tryChange(() => unassignCoach(coachId, clientId), accountsPage);
+}
+
+/** Undo for removing a client from a coach: assigns them again, with the sections that were open. */
+export async function putCoachClientBack(coachId: string, clientId: string, sections: string[]): Promise<Done> {
+  return tryChange(async () => {
+    await assignCoach(coachId, clientId);
+    if (sections.length) await setOpenSections(coachId, clientId, sections);
+  }, accountsPage);
+}
+
+/** Removes a login's access; returns a coach's client assignments, so Undo can put them back. */
+export async function removeAccessNow(userId: string): Promise<Done & { assignments?: { clientId: string; sections: string[] }[] }> {
+  let assignments: { clientId: string; sections: string[] }[] = [];
+  const outcome = await tryChange(
+    async () => {
+      const view = await listAccounts();
+      assignments = view.coachAccess.filter((c) => c.coachId === userId).map((c) => ({ clientId: c.clientId, sections: c.sections }));
+      await removeAccess(userId);
+    },
+    () => {
+      accountsPage();
+      revalidatePath(`/team/accounts/${userId}`);
+    },
+  );
+  return outcome ?? { assignments };
+}
+
+/** Undo for removing access: gives it back, with a coach's clients and open sections. */
+export async function giveAccessBack(userId: string, assignments: { clientId: string; sections: string[] }[]): Promise<Done> {
+  return tryChange(
+    async () => {
+      await restoreAccess(userId);
+      for (const a of assignments) {
+        await assignCoach(userId, a.clientId);
+        if (a.sections.length) await setOpenSections(userId, a.clientId, a.sections);
+      }
+    },
+    () => {
+      accountsPage();
+      revalidatePath(`/team/accounts/${userId}`);
+    },
+  );
 }

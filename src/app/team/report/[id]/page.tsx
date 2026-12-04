@@ -10,9 +10,9 @@ import { requireTeam } from "@/lib/server/session.ts";
 
 import { longDate } from "../../../format.ts";
 import { Frame, Loading } from "../../../frame.tsx";
-import { withdrawRelease } from "../../actions.ts";
 import { teamLinks } from "../../nav.ts";
 import { ReleaseButton } from "../../notify.tsx";
+import { WithdrawButton } from "../../undoable.tsx";
 
 export const metadata = { title: "Report · Pinnacle" };
 
@@ -23,23 +23,17 @@ async function ReleasePanel({ id, clientName, isAdmin }: { id: string; clientNam
   return (
     <section className="mb-6 notice text-sm">
       {current ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <span>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <span className="min-w-0 flex-1 basis-72">
             Released to {clientName} on {longDate(current.releasedAt)}. They see the frozen copy made at release.
           </span>
           {isAdmin && (
-            <>
+            <span className="flex flex-wrap gap-3">
               <a href={`/released/${current.id}`} className="button-quiet" target="_blank" rel="noopener">
                 View the released copy
               </a>
-              <form action={withdrawRelease}>
-                <input type="hidden" name="releaseId" value={current.id} />
-                <input type="hidden" name="back" value={`/team/report/${id}`} />
-                <button type="submit" className="button-quiet">
-                  Withdraw from the client
-                </button>
-              </form>
-            </>
+              <WithdrawButton releaseId={current.id} clientName={clientName} />
+            </span>
           )}
         </div>
       ) : isAdmin ? (
@@ -91,7 +85,7 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
         </p>
         <a
           href={`/team/report/${id}/pdf`}
-          className="border border-ink/40 px-4 py-2 text-sm hover:bg-ink hover:text-canvas"
+          className="button-quiet"
         >
           Download PDF
         </a>

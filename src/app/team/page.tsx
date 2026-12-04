@@ -1,15 +1,15 @@
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { listClients } from "@/lib/server/campaigns.ts";
 import { requireTeam, type Session } from "@/lib/server/session.ts";
 
-import { kindLabel } from "../format.ts";
 import { Frame, Loading } from "../frame.tsx";
 import { newClient } from "./actions.ts";
 import { field, ResultForm } from "./forms.tsx";
 import { teamLinks } from "./nav.ts";
-import { StatusText } from "./status.tsx";
+import { Attention } from "./attention.tsx";
+import { ClientsTable } from "./clients-table.tsx";
+import { DialogButton } from "./dialog-button.tsx";
 
 export const metadata = { title: "Clients · Pinnacle" };
 
@@ -44,37 +44,7 @@ async function Clients({ isAdmin }: { isAdmin: boolean }) {
           </div>
         ))}
       </dl>
-      <h2 className="heading-2 mb-5">All clients</h2>
-      <table className="table">
-        <thead className="text-muted">
-          <tr>
-            <th className="py-2 pr-3 font-normal">Client</th>
-            <th className="py-2 pr-3 font-normal">Cohort</th>
-            <th className="py-2 font-normal">Latest assessment</th>
-          </tr>
-        </thead>
-        <tbody>
-          {clients.map((c) => (
-            <tr key={c.id} className="border-t border-ink/10 align-top">
-              <td className="py-3 pr-3">
-                <Link href={`/team/clients/${c.id}`} className="link">
-                  {c.name}
-                </Link>
-              </td>
-              <td className="py-3 pr-3 text-muted">{c.cohorts.join(", ") || "None"}</td>
-              <td className="py-3">
-                {c.latest ? (
-                  <>
-                    {kindLabel(c.latest.kind)}: <StatusText stage={c.latest} />
-                  </>
-                ) : (
-                  <span className="text-muted">None yet</span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ClientsTable clients={clients} />
     </>
   );
 }
@@ -86,28 +56,30 @@ async function TeamHome({ searchParams }: { searchParams: Promise<{ done?: strin
   return (
     <Frame name={session.displayName ?? session.email} role={session.role!} links={teamLinks(isAdmin)}>
       <p className="eyebrow mb-4">Summit</p>
-      <h1 className="heading-1 mb-10">{isAdmin ? "Clients" : "Your clients"}</h1>
+      <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+        <h1 className="heading-1">{isAdmin ? "Clients" : "Your clients"}</h1>
+        {isAdmin && (
+          <DialogButton label="Add a client" title="Add a client">
+            <p className="mb-6 text-sm text-muted">
+              Invented people only until the security review. Add them to a cohort to send assessments, and create
+              their login under User access.
+            </p>
+            <ResultForm action={newClient} submit="Add client">
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-muted">Name</span>
+                <input name="name" required className={field} />
+              </label>
+            </ResultForm>
+          </DialogButton>
+        )}
+      </div>
       {done === "client-deleted" && (
         <p role="status" className="mb-8 notice text-sm">
           Client deleted, with their login.
         </p>
       )}
+      {isAdmin && <Attention />}
       <Clients isAdmin={isAdmin} />
-      {isAdmin && (
-        <section className="mt-14">
-          <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">Add a client</h2>
-          <p className="mb-6 text-sm text-muted">
-            Invented people only until the security review. Add them to a cohort to send assessments, and create their
-            login on the logins page.
-          </p>
-          <ResultForm action={newClient} submit="Add client">
-            <label className="flex flex-col gap-2">
-              <span className="text-sm text-muted">Name</span>
-              <input name="name" required className={field} />
-            </label>
-          </ResultForm>
-        </section>
-      )}
     </Frame>
   );
 }

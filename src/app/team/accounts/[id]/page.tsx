@@ -3,6 +3,8 @@
 // client logins stay client logins); see the team management migration.
 
 import Link from "next/link";
+
+import { LocalTime } from "../../../local-time.tsx";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -16,9 +18,9 @@ import {
   emailLoginLink,
   giveBackAccess,
   resetLostTwoFactor,
-  takeAwayAccess,
 } from "../../actions.ts";
 import { field, ResultForm } from "../../forms.tsx";
+import { RemoveAccessForm } from "../../undoable.tsx";
 import { teamLinks } from "../../nav.ts";
 
 export const metadata = { title: "Login · Pinnacle" };
@@ -29,15 +31,7 @@ const ROLE = {
   client: "Client",
 } as const;
 
-const when = (iso: string) =>
-  new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  }).format(new Date(iso)) + " UTC";
+const when = (iso: string) => <LocalTime iso={iso} />;
 
 const EMAIL_KIND = {
   login_invitation: "Invitation",
@@ -63,13 +57,13 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 const Note = ({ children }: { children: React.ReactNode }) => <p className="mb-4 text-sm text-muted">{children}</p>;
 
 function Facts({ a }: { a: Account }) {
-  const rows: [string, string][] = [
+  const rows: [string, React.ReactNode][] = [
     ["Email address", a.email],
     ["Access level", ROLE[a.role]],
     [
       "Status",
       a.state === "removed"
-        ? `Access removed${a.removedAt ? ` ${when(a.removedAt)}` : ""}`
+        ? a.removedAt ? <>Access removed {when(a.removedAt)}</> : "Access removed"
         : a.state === "invited"
           ? "Invited; has not chosen a password yet"
           : "Active",
@@ -149,7 +143,7 @@ function Changes({ a }: { a: Account }) {
               : "Everything they did on the platform is kept."}{" "}
             The record of emails sent to this address stays on the Emails page.
           </Note>
-          <ResultForm action={deleteLoginForGood} submit="Delete this login">
+          <ResultForm action={deleteLoginForGood} submit="Delete this login" look="risky">
             <Hidden id={a.userId} />
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="confirm" required /> Delete {a.name}
@@ -206,7 +200,7 @@ function Changes({ a }: { a: Account }) {
             : "At their next sign-in they set up their authenticator app again before they can see anything."}{" "}
           Check that the request really comes from them, for example by phone, before you reset it.
         </Note>
-        <ResultForm action={resetLostTwoFactor} submit="Reset two-factor login">
+        <ResultForm action={resetLostTwoFactor} submit="Reset two-factor login" look="risky">
           <Hidden id={a.userId} />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="confirm" required /> I have confirmed it is really them
@@ -222,12 +216,7 @@ function Changes({ a }: { a: Account }) {
             : "Everything they did is kept, and their client assignments end."}{" "}
           You can give their access back later.
         </Note>
-        <ResultForm action={takeAwayAccess} submit="Remove access">
-          <Hidden id={a.userId} />
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="confirm" required /> Remove {a.name}’s access
-          </label>
-        </ResultForm>
+        <RemoveAccessForm userId={a.userId} name={a.name} />
       </Section>
     </>
   );

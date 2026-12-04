@@ -139,7 +139,7 @@ async function Hub({ id }: { id: string }) {
             ))}
           </ul>
           <p className="mt-4 text-sm">
-            <Link href="/team/accounts" className="link">
+            <Link href="/team/accounts?tab=coaches" className="link">
               Change coach access
             </Link>
           </p>

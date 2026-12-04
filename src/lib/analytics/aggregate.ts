@@ -252,8 +252,9 @@ export function summarise(domains: Domain[], pairs: ScoredPair[], formula: Scori
 
 /**
  * "+12.5%", "−3.0%" (with a true minus sign) or "0.0%", for showing a change.
- * Scores run from 0 to 100, so a change in points is a change in percentage
- * points; the % sign is Mike's choice (2 Dec 2026).
+ * Every domain score is a percentage of that domain's own scale (0 to 100,
+ * whatever its number of questions), so a change is a change in percentage
+ * of the scale. Shown with % (Mike, 2 and 4 Dec 2026), never as points.
  */
 export function formatChange(change: number): string {
   if (change === 0) return "0.0%";

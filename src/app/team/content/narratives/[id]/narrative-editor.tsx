@@ -1,14 +1,15 @@
 "use client";
 
 // One narrative: read as text, with an Edit button that opens the edit box.
-// Save keeps the change (the server checks it again); Cancel puts the
-// wording back as it was.
+// Save keeps the change (the server checks it again), with Undo in the bar
+// for 30 seconds; Cancel puts the wording back as it was.
 
 import { useActionState, useState } from "react";
 
 import { LIMITS } from "@/lib/content/builder.ts";
 
-import { saveNarrative } from "../../actions.ts";
+import { useUndo } from "../../../undo.tsx";
+import { putNarrativeBack, saveNarrative } from "../../actions.ts";
 
 export function NarrativeEditor({
   libraryId,
@@ -23,12 +24,24 @@ export function NarrativeEditor({
   label: string;
   body: string;
 }) {
+  const undo = useUndo();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(body);
+  // Fresh wording from the server (after a save or an undo) replaces the text.
+  const [base, setBase] = useState(body);
+  if (base !== body) {
+    setBase(body);
+    if (!editing) setText(body);
+  }
   const [result, run, pending] = useActionState(
     async (previous: Awaited<ReturnType<typeof saveNarrative>>, form: FormData) => {
+      const before = body;
       const r = await saveNarrative(previous, form);
-      if (!r?.error) setEditing(false);
+      if (!r?.error) {
+        setEditing(false);
+        if (before.trim() !== String(form.get("body") ?? "").trim()) undo.done(`${label} saved`, () => putNarrativeBack(libraryId, domainId, range, before));
+        return null;
+      }
       return r;
     },
     null,

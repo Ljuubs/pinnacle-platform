@@ -8,6 +8,7 @@ import { kindLabel, longDate } from "../../format.ts";
 import { Frame, Loading } from "../../frame.tsx";
 import { newCohort } from "../actions.ts";
 import { field, ResultForm } from "../forms.tsx";
+import { DialogButton } from "../dialog-button.tsx";
 import { teamLinks } from "../nav.ts";
 
 export const metadata = { title: "Cohorts · Pinnacle" };
@@ -55,29 +56,30 @@ async function CohortsHome() {
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(isAdmin)}>
       <p className="eyebrow mb-4">Summit</p>
-      <h1 className="mb-10 heading-1">Cohorts</h1>
+      <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+        <h1 className="heading-1">Cohorts</h1>
+        {isAdmin && (
+          <DialogButton label="Add a cohort" title="Add a cohort">
+            <ResultForm action={newCohort} submit="Add cohort">
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-muted">Name, for example Summit March 2027</span>
+                <input name="name" required className={field} />
+              </label>
+              <div className="flex flex-wrap gap-4">
+                <label className="flex flex-col gap-2">
+                  <span className="text-sm text-muted">Starts</span>
+                  <input type="date" name="startsOn" required className={field} />
+                </label>
+                <label className="flex flex-col gap-2">
+                  <span className="text-sm text-muted">Ends (optional)</span>
+                  <input type="date" name="endsOn" className={field} />
+                </label>
+              </div>
+            </ResultForm>
+          </DialogButton>
+        )}
+      </div>
       <Cohorts isAdmin={isAdmin} />
-      {isAdmin && (
-        <section className="mt-14">
-          <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">Add a cohort</h2>
-          <ResultForm action={newCohort} submit="Add cohort">
-            <label className="flex flex-col gap-2">
-              <span className="text-sm text-muted">Name, for example Summit March 2027</span>
-              <input name="name" required className={field} />
-            </label>
-            <div className="flex flex-wrap gap-4">
-              <label className="flex flex-col gap-2">
-                <span className="text-sm text-muted">Starts</span>
-                <input type="date" name="startsOn" required className={field} />
-              </label>
-              <label className="flex flex-col gap-2">
-                <span className="text-sm text-muted">Ends (optional)</span>
-                <input type="date" name="endsOn" className={field} />
-              </label>
-            </div>
-          </ResultForm>
-        </section>
-      )}
     </Frame>
   );
 }

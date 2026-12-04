@@ -112,6 +112,13 @@ export async function saveNarrative(_previous: FormResult, form: FormData): Prom
   return result;
 }
 
+/** Undo after saving a narrative: saves the wording it replaced. */
+export async function putNarrativeBack(libraryId: string, domainId: string, range: number, body: string): Promise<FormResult> {
+  const result = await attempt(() => updateNarrative(libraryId, domainId, range, body));
+  refresh();
+  return result;
+}
+
 export async function publishAndUse(_previous: FormResult, form: FormData): Promise<FormResult> {
   const result = await attempt(async () => {
     await publishLibrary(text(form, "libraryId"));

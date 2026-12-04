@@ -7,7 +7,7 @@
 
 import "server-only";
 
-import { parseDate, stageOf, tally, type Progress, type Stage, type Tally } from "../campaigns/status.ts";
+import { longDate, parseDate, stageOf, tally, type Progress, type Stage, type Tally } from "../campaigns/status.ts";
 import { deliverPendingEmails } from "./email.ts";
 import { requireAdmin, requireTeam, type Role } from "./session.ts";
 import { loginAdmin, userDatabase } from "./supabase.ts";
@@ -442,13 +442,15 @@ export interface ClientListItem {
   cohorts: string[];
   /** The most recent assessment's status, if any. */
   latest: AssessmentStatus | null;
+  /** The most recent assessment's report: released to the client, or submitted and waiting for release. */
+  report: "released" | "waiting" | null;
 }
 
 /** Clients this team member may see (all for an Admin, assigned ones for a coach), with where each stands. */
 export async function listClients(): Promise<ClientListItem[]> {
   await requireTeam();
   const db = await userDatabase();
-  const [clients, assignments, progress, campaigns] = await Promise.all([
+  const [clients, assignments, progress, campaigns, releases] = await Promise.all([
     db.from("clients").select("id, display_name, cohort_members(cohorts(name))").order("display_name"),
     db
       .from("assignments")
@@ -456,7 +458,11 @@ export async function listClients(): Promise<ClientListItem[]> {
       .order("created_at", { ascending: false }),
     progressById(db),
     db.from("campaigns").select("id, due_on"),
+    db.from("report_releases").select("assignment_id").is("withdrawn_at", null),
   ]);
+  const released = new Set(
+    (check(releases, "load the releases") as { assignment_id: string }[]).map((r) => r.assignment_id),
+  );
   const dueOf = new Map(
     (check(campaigns, "load the campaigns") as { id: string; due_on: string | null }[]).map((k) => [k.id, k.due_on]),
   );
@@ -476,6 +482,7 @@ export async function listClients(): Promise<ClientListItem[]> {
       latest: latest
         ? status(latest, progress.get(latest.id), latest.campaign_id ? (dueOf.get(latest.campaign_id) ?? null) : null)
         : null,
+      report: !latest ? null : released.has(latest.id) ? "released" : latest.completed_at ? "waiting" : null,
     };
   });
 }
@@ -630,4 +637,90 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
     login,
     coaches,
   };
+}
+
+// ---------------------------------------------------------------- needs attention
+
+export interface AttentionItem {
+  kind: "release" | "overdue" | "not-sent";
+  clientId: string;
+  clientName: string;
+  /** The cohort and assessment it is about, such as "Summit March 2027 (fake), pre-program". */
+  about: string;
+  /** Where to act on it. */
+  href: string;
+}
+
+/**
+ * Admins: assessments that wait on the team (review item 1, rules agreed by
+ * Mike on 4 Dec 2026): a report submitted but not released; an assessment
+ * past its due date and not submitted; a client in a started campaign who
+ * has not been sent it. (Invitations not accepted come from the logins.)
+ */
+export async function needsAttention(): Promise<AttentionItem[]> {
+  await requireAdmin();
+  const db = await userDatabase();
+  const [clients, campaigns, members, assignments, releases] = await Promise.all([
+    db.from("clients").select("id, display_name"),
+    db.from("campaigns").select("id, cohort_id, kind, due_on, cohorts(name)"),
+    db.from("cohort_members").select("cohort_id, client_id"),
+    db.from("assignments").select("id, kind, subject_client_id, respondent_client_id, campaign_id, completed_at"),
+    db.from("report_releases").select("assignment_id").is("withdrawn_at", null),
+  ]);
+  const nameOf = new Map(
+    (check(clients, "load the clients") as { id: string; display_name: string }[]).map((c) => [c.id, c.display_name]),
+  );
+  const campaignRows = check(campaigns, "load the campaigns") as unknown as {
+    id: string;
+    cohort_id: string;
+    kind: Kind;
+    due_on: string | null;
+    cohorts: { name: string };
+  }[];
+  const campaignOf = new Map(campaignRows.map((k) => [k.id, k]));
+  const memberRows = check(members, "load the cohort members") as { cohort_id: string; client_id: string }[];
+  const rows = check(assignments, "load the assessments") as {
+    id: string;
+    kind: Kind;
+    subject_client_id: string;
+    respondent_client_id: string;
+    campaign_id: string | null;
+    completed_at: string | null;
+  }[];
+  const released = new Set((check(releases, "load the releases") as { assignment_id: string }[]).map((r) => r.assignment_id));
+  const label = (kind: Kind) => (kind === "pre" ? "pre-program" : "post-program");
+  const items: AttentionItem[] = [];
+
+  for (const a of rows) {
+    const campaign = a.campaign_id ? campaignOf.get(a.campaign_id) : undefined;
+    const clientName = nameOf.get(a.subject_client_id) ?? "Client";
+    const about = campaign ? `${campaign.cohorts.name}, ${label(a.kind)}` : `${label(a.kind)} assessment`;
+    if (a.completed_at && !released.has(a.id) && a.respondent_client_id === a.subject_client_id)
+      items.push({ kind: "release", clientId: a.subject_client_id, clientName, about, href: `/team/report/${a.id}` });
+    else if (
+      !a.completed_at &&
+      stageOf({ completedAt: null, answered: 0, total: 0, lastSavedAt: null }, campaign?.due_on ?? null).overdue
+    )
+      items.push({
+        kind: "overdue",
+        clientId: a.subject_client_id,
+        clientName,
+        about: `${about}, due ${longDate(campaign!.due_on!)}`,
+        href: campaign ? `/team/cohorts/${campaign.cohort_id}` : `/team/clients/${a.subject_client_id}`,
+      });
+  }
+
+  for (const campaign of campaignRows) {
+    for (const m of memberRows.filter((x) => x.cohort_id === campaign.cohort_id)) {
+      if (rows.some((a) => a.campaign_id === campaign.id && a.subject_client_id === m.client_id)) continue;
+      items.push({
+        kind: "not-sent",
+        clientId: m.client_id,
+        clientName: nameOf.get(m.client_id) ?? "Client",
+        about: `${campaign.cohorts.name}, ${label(campaign.kind)}`,
+        href: `/team/cohorts/${campaign.cohort_id}`,
+      });
+    }
+  }
+  return items;
 }
