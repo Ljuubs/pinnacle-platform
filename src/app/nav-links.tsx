@@ -53,9 +53,8 @@ export function NavLinks({ links, account }: { links: NavLink[]; account?: React
                     <Link
                       href={l.href}
                       aria-current={current(l.href) ? "page" : undefined}
-                      className={`flex min-h-11 items-center gap-3 text-sm ${current(l.href) ? "text-ink" : "text-muted"}`}
+                      className={`flex min-h-11 items-center text-sm ${current(l.href) ? "text-ink underline decoration-pinnacle-violet decoration-2 underline-offset-8" : "text-muted"}`}
                     >
-                      <span className={`marker !h-2 !w-2 ${current(l.href) ? "marker-filled" : "!border-transparent"}`} aria-hidden />
                       {l.label}
                     </Link>
                   </li>
