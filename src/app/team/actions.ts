@@ -325,3 +325,44 @@ export async function sendFromLibrary(_previous: FormResult, form: FormData): Pr
   revalidatePath("/team/emails");
   return result;
 }
+
+// ---------------------------------------------------------------- changes with Undo (Mike, 4 Dec 2026)
+// Called from the undo bar's buttons (undoable.tsx), not from forms. Each
+// checks access itself, as every action here does; the database checks again.
+
+type Done = { error?: string } | null;
+
+async function tryChange(run: () => Promise<void>, refresh: () => void): Promise<Done> {
+  try {
+    await run();
+  } catch (error) {
+    if (error instanceof CampaignError || error instanceof ReleaseError || error instanceof LibraryError || error instanceof AccountError)
+      return { error: error.message };
+    console.error(error);
+    return { error: "That change could not be made. Refresh the page and try again." };
+  } finally {
+    refresh();
+  }
+  return null;
+}
+
+const statusPages = () => {
+  revalidatePath("/team");
+  revalidatePath("/team/cohorts", "layout");
+  revalidatePath("/team/clients", "layout");
+  revalidatePath("/team/report", "layout");
+};
+
+/** Withdraws a released report, once its 30 seconds with Undo are up. */
+export async function withdrawNow(releaseId: string): Promise<Done> {
+  return tryChange(() => withdrawReport(releaseId), statusPages);
+}
+
+export async function removeMemberNow(cohortId: string, clientId: string): Promise<Done> {
+  return tryChange(() => removeMember(cohortId, clientId), () => revalidatePath(`/team/cohorts/${cohortId}`));
+}
+
+/** Undo for removing a client from a cohort: puts them back. */
+export async function putMemberBack(cohortId: string, clientId: string): Promise<Done> {
+  return tryChange(() => addMember(cohortId, clientId), () => revalidatePath(`/team/cohorts/${cohortId}`));
+}

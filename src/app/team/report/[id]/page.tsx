@@ -10,9 +10,9 @@ import { requireTeam } from "@/lib/server/session.ts";
 
 import { longDate } from "../../../format.ts";
 import { Frame, Loading } from "../../../frame.tsx";
-import { withdrawRelease } from "../../actions.ts";
 import { teamLinks } from "../../nav.ts";
 import { ReleaseButton } from "../../notify.tsx";
+import { WithdrawButton } from "../../undoable.tsx";
 
 export const metadata = { title: "Report · Pinnacle" };
 
@@ -32,13 +32,7 @@ async function ReleasePanel({ id, clientName, isAdmin }: { id: string; clientNam
               <a href={`/released/${current.id}`} className="button-quiet" target="_blank" rel="noopener">
                 View the released copy
               </a>
-              <form action={withdrawRelease}>
-                <input type="hidden" name="releaseId" value={current.id} />
-                <input type="hidden" name="back" value={`/team/report/${id}`} />
-                <button type="submit" className="button-quiet">
-                  Withdraw from the client
-                </button>
-              </form>
+              <WithdrawButton releaseId={current.id} clientName={clientName} />
             </>
           )}
         </div>
