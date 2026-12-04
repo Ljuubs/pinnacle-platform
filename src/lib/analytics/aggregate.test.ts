@@ -89,6 +89,21 @@ describe("group averages", () => {
     assert.deepEqual([neuroticism.rangeUp, neuroticism.rangeHeld, neuroticism.rangeDown], [0, 1, 1]);
   });
 
+  test("the change is a percentage of each domain's own scale, whatever its number of questions", () => {
+    // Purposeful has 4 questions (raw 4 to 20), Neuroticism 10 (raw 10 to 50).
+    // Each moves halfway up its scale: 50% of the scale, not 8 or 20 raw points.
+    const pair = (p: number, n: number): RawDomainScore[] => [
+      { domainId: "purposeful", rawSum: p, questionCount: 4 },
+      { domainId: "neuroticism", rawSum: n, questionCount: 10 },
+    ];
+    const summary = summarise(domains, [{ pre: pair(4, 10), post: pair(12, 30) }], RESCALED_V1);
+    const [purposeful] = summary.sections[0].domains;
+    const [neuroticism] = summary.sections[1].domains;
+    assert.equal(purposeful.change, 50);
+    assert.equal(neuroticism.change, 50);
+    assert.equal(formatChange(neuroticism.change), "+50.0%");
+  });
+
   test("a score exactly on a range limit stays in the lower range, as on the reports", () => {
     // 5 questions: a sum of 9 scores (9/5 − 1) ÷ 4 × 100 = 20 exactly, which is range 1.
     const five = (sum: number): RawDomainScore[] => [
