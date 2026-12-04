@@ -15,12 +15,21 @@ import { addCoachClient, removeCoachClient, saveSections } from "../actions.ts";
 import { teamLinks } from "../nav.ts";
 import { NewLoginForm } from "./new-login-form.tsx";
 
-export const metadata = { title: "Team and logins · Pinnacle" };
+export const metadata = { title: "User access · Pinnacle" };
 
-const ROLE = { admin: "Admin", coach: "Coach / therapist", client: "Client" } as const;
+const ROLE = {
+  admin: "Admin",
+  coach: "Coach / therapist",
+  client: "Client",
+} as const;
 
 const when = (iso: string) =>
-  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(iso));
+  new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(iso));
 
 function status(a: Account): string {
   if (a.state === "removed") return `Access removed${a.removedAt ? ` ${when(a.removedAt)}` : ""}`;
@@ -28,7 +37,15 @@ function status(a: Account): string {
   return a.lastSignInAt ? `Last signed in ${when(a.lastSignInAt)}` : "Never signed in";
 }
 
-function LoginTable({ accounts, caption }: { accounts: Account[]; caption?: string }) {
+function LoginTable({
+  accounts,
+  clientName,
+  caption,
+}: {
+  accounts: Account[];
+  clientName: Map<string, string>;
+  caption?: string;
+}) {
   return (
     <table className="table">
       {caption && <caption className="mb-2 text-left text-muted">{caption}</caption>}
@@ -48,6 +65,14 @@ function LoginTable({ accounts, caption }: { accounts: Account[]; caption?: stri
                 {a.name}
               </Link>
               <span className="block break-all text-muted">{a.email}</span>
+              {a.clientId && clientName.has(a.clientId) && (
+                <span className="block text-muted">
+                  Login for{" "}
+                  <Link href={`/team/clients/${a.clientId}`} className="link">
+                    {clientName.get(a.clientId)}
+                  </Link>
+                </span>
+              )}
             </td>
             <td className="py-2 pr-3">{ROLE[a.role]}</td>
             <td className="py-2 pr-3">{a.twoFactor ? "On" : a.role === "client" ? "Off (optional)" : "Not set up"}</td>
@@ -59,7 +84,7 @@ function LoginTable({ accounts, caption }: { accounts: Account[]; caption?: stri
   );
 }
 
-async function Accounts() {
+async function Accounts({ done }: { done?: string }) {
   const view = await listAccounts();
   const clientName = new Map(view.clients.map((c) => [c.id, c.name]));
   const active = view.accounts.filter((a) => a.state !== "removed");
@@ -70,37 +95,47 @@ async function Accounts() {
 
   return (
     <>
+      {done === "login-deleted" && (
+        <p role="status" className="mb-10 notice text-sm">
+          The login has been deleted for good. The client&rsquo;s profile, answers and reports are kept.
+        </p>
+      )}
       <section className="mb-14">
         <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">Team</h2>
         <p className="mb-6 text-sm text-muted">
           Open a name to change their access level, send a new invitation or password-reset link, reset a lost
           two-factor login, or remove their access.
         </p>
-        <LoginTable accounts={team} />
+        <LoginTable accounts={team} clientName={clientName} />
       </section>
 
       <section className="mb-14">
         <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">Client logins</h2>
-        {clientLogins.length === 0 ? <p className="text-muted">No client logins yet.</p> : <LoginTable accounts={clientLogins} />}
+        {clientLogins.length === 0 ? (
+          <p className="text-sm text-muted">No client logins yet.</p>
+        ) : (
+          <LoginTable accounts={clientLogins} clientName={clientName} />
+        )}
       </section>
 
       {removed.length > 0 && (
         <section className="mb-14">
           <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">Access removed</h2>
           <p className="mb-6 text-sm text-muted">
-            These logins cannot sign in. Everything they did is kept, and an Admin can give their access back.
+            These logins cannot sign in. Everything they did is kept. Open a name to give their access back, or to
+            delete a login made for testing for good (the client&rsquo;s profile, answers and reports always stay).
           </p>
-          <LoginTable accounts={removed} />
+          <LoginTable accounts={removed} clientName={clientName} />
         </section>
       )}
 
       <section className="mb-14">
         <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">Create a login</h2>
         <p className="mb-6 text-sm text-muted">
-          Invented people only until the security review. An invitation can go to any email address and carries
-          a link to choose their own password; team members then set up two-factor login at their first sign-in. For a
-          test login without an inbox, set a password of at least {MIN_PASSWORD_LENGTH} characters yourself and share
-          it privately.
+          Invented people only until the security review. An invitation can go to any email address and carries a link
+          to choose their own password; team members then set up two-factor login at their first sign-in. For a test
+          login without an inbox, set a password of at least {MIN_PASSWORD_LENGTH} characters yourself and share it
+          privately.
         </p>
         <NewLoginForm clients={view.clients.filter((c) => !c.hasLogin)} minPassword={MIN_PASSWORD_LENGTH} />
       </section>
@@ -108,10 +143,15 @@ async function Accounts() {
       <section className="mb-14">
         <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">Coach and therapist access</h2>
         <p className="mb-6 text-sm text-muted">
-          A coach or therapist sees only the clients assigned to them, and for each client only the report sections
-          ticked here. Nothing is ticked until you tick it.
+          Choose which clients each coach or therapist works with, and which sections of those clients&rsquo; reports
+          they may read. They see only the clients assigned to them here, and no report section until you tick it.
         </p>
-        {coaches.length === 0 && <p className="text-muted">No coach or therapist logins yet.</p>}
+        {coaches.length === 0 && (
+          <p className="text-sm text-muted">
+            Each coach and therapist will appear here once they have a login. To add one, use Create a login above with
+            the access level Coach / therapist; you can then assign their clients here.
+          </p>
+        )}
         <div className="flex flex-col gap-10">
           {coaches.map((coach) => {
             const assigned = view.coachAccess.filter((c) => c.coachId === coach.userId);
@@ -129,7 +169,12 @@ async function Accounts() {
                         <input type="hidden" name="clientId" value={a.clientId} />
                         {view.sections.map((s) => (
                           <label key={s.id} className="flex items-center gap-2 text-sm">
-                            <input type="checkbox" name="section" value={s.id} defaultChecked={a.sections.includes(s.id)} />
+                            <input
+                              type="checkbox"
+                              name="section"
+                              value={s.id}
+                              defaultChecked={a.sections.includes(s.id)}
+                            />
                             {s.name}
                           </label>
                         ))}
@@ -171,21 +216,22 @@ async function Accounts() {
   );
 }
 
-async function AccountsFrame() {
+async function AccountsFrame({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
   const session = await requireAdmin();
+  const { done } = await searchParams;
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
       <p className="eyebrow mb-4">Settings</p>
-      <h1 className="mb-10 heading-1">Team and logins</h1>
-      <Accounts />
+      <h1 className="mb-10 heading-1">User access</h1>
+      <Accounts done={done} />
     </Frame>
   );
 }
 
-export default function AccountsPage() {
+export default function AccountsPage({ searchParams }: PageProps<"/team/accounts">) {
   return (
     <Suspense fallback={<Loading />}>
-      <AccountsFrame />
+      <AccountsFrame searchParams={searchParams as Promise<{ done?: string }>} />
     </Suspense>
   );
 }

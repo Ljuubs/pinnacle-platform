@@ -42,13 +42,20 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
 - 17 domains in 4 sections (Outer Leadership, Inner Leadership, Attachment,
   Psychological Health). Names follow the pre-program report: "Creative
   Problem Solving" (not "Breakthrough Thinking"), "Well-being".
-- Each domain stores which end is healthy (Neuroticism: high = watch).
+- Each domain stores which end is healthy (Neuroticism: high = watch). It
+  changes no score or report; screens do not show it (Mike, 3 Dec 2026),
+  except "Lower is healthier" in Analytics.
 - Each question has a reverse-scored on/off setting (all off today).
 - Narrative library: Appendix 3 of Pinnacle Leadership Frameworks v17.0.
 - Two report templates: pre-program and post-program. Post shows both scores,
   narrative chosen by the post score only.
 - Delivered reports are frozen copies; clients see a report only after a team
   member releases it.
+- Narratives can be edited at any time, even in a published library (Mike,
+  3 Dec 2026): a change to the library in use applies to every report not
+  yet released; released reports never change. Each change is recorded
+  with the wording it replaced. A published library keeps its shape (no
+  narratives added, removed or moved).
 - A cohort's pre and post surveys use the same locked question-set version.
   Starting a campaign locks its set (database rule); one pre and one post
   campaign per cohort.
@@ -68,7 +75,20 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
   Removing access keeps the login and its history; nothing is deleted.
   The one exception: an Admin may delete a client profile made by mistake
   while it is empty (no answer saved, no report released), with its login.
+  And once a login's access is removed, an Admin may delete that login for
+  good; the client profile, answers and reports always stay (Mike, 3 Dec 2026).
 - Analytics: admin-only, group averages, matched pre/post pairs only.
+- Emails are a template library (Mike, 3 Dec 2026). Admins change the
+  wording of the six built-in emails (the original wording in the code is
+  the default and can be restored; built-ins cannot be deleted) and add
+  their own, written in a formatting editor. Added emails are sent by hand:
+  an Admin picks a cohort, or some of its members with a login. Wording
+  uses only the platform's merge tags ("Client details" such as
+  {first name}; Admins add none of their own, Mike 3 Dec 2026), never
+  results, and the house terms. Files are attached in the editor as a
+  link (up to 4 MB; anyone with the email can open it, so shareable
+  material only). The server builds email HTML itself from
+  checked content; HTML typed by anyone is never stored.
 - Notification emails send from mike@pinnaclepsychedelicleaders.com for now
   and never contain sensitive results. Any address can be emailed or invited
   from the dashboard; there is no allowed list (Mike, 3 Dec 2026), so

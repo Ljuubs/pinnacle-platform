@@ -114,7 +114,12 @@ export async function myReports(): Promise<MyReport[]> {
     .is("withdrawn_at", null)
     .order("released_at", { ascending: false });
   if (rows.error) throw new Error(`Could not load your reports: ${rows.error.message}`);
-  return (rows.data ?? []).map((r) => ({ id: r.id, assignmentId: r.assignment_id, kind: r.kind, releasedAt: r.released_at }));
+  return (rows.data ?? []).map((r) => ({
+    id: r.id,
+    assignmentId: r.assignment_id,
+    kind: r.kind,
+    releasedAt: r.released_at,
+  }));
 }
 
 /**

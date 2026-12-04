@@ -101,8 +101,17 @@ export async function listAccounts(): Promise<AccountsView> {
   ]);
   const rows = check(logins, "list the logins") as LoginRow[];
   // A removed client login no longer holds its client: a new login can be made for that client.
-  const withLogin = new Set(rows.filter((r) => r.state !== "removed").map((r) => r.client_id).filter(Boolean));
-  const opened = check(coachSections, "load the opened sections") as { coach_user_id: string; client_id: string; section_id: string }[];
+  const withLogin = new Set(
+    rows
+      .filter((r) => r.state !== "removed")
+      .map((r) => r.client_id)
+      .filter(Boolean),
+  );
+  const opened = check(coachSections, "load the opened sections") as {
+    coach_user_id: string;
+    client_id: string;
+    section_id: string;
+  }[];
   return {
     accounts: rows.map(toAccount),
     clients: (check(clients, "load the clients") as { id: string; display_name: string }[]).map((c) => ({
@@ -111,16 +120,22 @@ export async function listAccounts(): Promise<AccountsView> {
       hasLogin: withLogin.has(c.id),
     })),
     sections: check(sections, "load the sections") as { id: string; name: string }[],
-    coachAccess: (check(coachClients, "load the coach assignments") as { coach_user_id: string; client_id: string }[]).map((c) => ({
+    coachAccess: (
+      check(coachClients, "load the coach assignments") as { coach_user_id: string; client_id: string }[]
+    ).map((c) => ({
       coachId: c.coach_user_id,
       clientId: c.client_id,
-      sections: opened.filter((s) => s.coach_user_id === c.coach_user_id && s.client_id === c.client_id).map((s) => s.section_id),
+      sections: opened
+        .filter((s) => s.coach_user_id === c.coach_user_id && s.client_id === c.client_id)
+        .map((s) => s.section_id),
     })),
   };
 }
 
 /** One login, with the login emails sent to it (newest first). */
-export async function getAccount(userId: string): Promise<{ account: Account; emails: LoginEmailRecord[]; isSelf: boolean } | null> {
+export async function getAccount(
+  userId: string,
+): Promise<{ account: Account; emails: LoginEmailRecord[]; isSelf: boolean } | null> {
   const session = await requireAdmin();
   if (!UUID.test(userId)) return null;
   const db = await userDatabase();
@@ -136,7 +151,16 @@ export async function getAccount(userId: string): Promise<{ account: Account; em
   return {
     account: toAccount(row),
     isSelf: userId === session.userId,
-    emails: (check(emails, "load the login emails") as { kind: LoginEmailRecord["kind"]; to_email: string; requested_by: string | null; created_at: string; status: LoginEmailRecord["status"]; note: string | null }[]).map((e) => ({
+    emails: (
+      check(emails, "load the login emails") as {
+        kind: LoginEmailRecord["kind"];
+        to_email: string;
+        requested_by: string | null;
+        created_at: string;
+        status: LoginEmailRecord["status"];
+        note: string | null;
+      }[]
+    ).map((e) => ({
       kind: e.kind,
       toEmail: e.to_email,
       bySelf: e.requested_by === null,
@@ -175,7 +199,10 @@ export async function createAccount(input: NewAccount): Promise<string> {
   if (!["admin", "coach", "client"].includes(input.role)) throw new AccountError("Please choose an access level.");
   if (byInvitation) {
     const blocked = cannotEmail();
-    if (blocked) throw new AccountError(`An invitation cannot be emailed to this address. ${blocked} Choose “Set a password now” instead.`);
+    if (blocked)
+      throw new AccountError(
+        `An invitation cannot be emailed to this address. ${blocked} Choose “Set a password now” instead.`,
+      );
   } else if (input.password.length < MIN_PASSWORD_LENGTH) {
     throw new AccountError(`The password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
   }
@@ -198,7 +225,8 @@ export async function createAccount(input: NewAccount): Promise<string> {
     .from("account_invites")
     .insert({ email, role: input.role, display_name: name, client_id: clientId, created_by: session.userId });
   if (invite.error) {
-    if (invite.error.code === "23505") throw new AccountError("That email address or client already has a login being set up.");
+    if (invite.error.code === "23505")
+      throw new AccountError("That email address or client already has a login being set up.");
     throw new Error(`Could not prepare the login: ${invite.error.message}`);
   }
 
@@ -208,7 +236,9 @@ export async function createAccount(input: NewAccount): Promise<string> {
   if (created.error) {
     await db.from("account_invites").delete().eq("email", email);
     if (/already been registered|already exists/i.test(created.error.message)) {
-      throw new AccountError("That email address already has a login. If its access was removed, give it back from its page below.");
+      throw new AccountError(
+        "That email address already has a login. If its access was removed, give it back from its page below.",
+      );
     }
     throw new AccountError(`Supabase did not create the login: ${created.error.message}`);
   }
@@ -245,8 +275,13 @@ async function emailLink(userId: string, kind: "login_invitation" | "password_re
   } else {
     outcome = await sendLoginLink({ ...to, kind });
   }
-  const finished = await db.rpc("finish_login_email", { p_id: record.id, p_status: outcome.status, p_note: outcome.note });
-  if (finished.error) console.error(`Could not record the result of login email ${record.id}: ${finished.error.message}`);
+  const finished = await db.rpc("finish_login_email", {
+    p_id: record.id,
+    p_status: outcome.status,
+    p_note: outcome.note,
+  });
+  if (finished.error)
+    console.error(`Could not record the result of login email ${record.id}: ${finished.error.message}`);
   return outcome;
 }
 
@@ -282,6 +317,12 @@ export async function removeAccess(userId: string): Promise<void> {
   await runAdminFunction("remove_access", { p_user_id: userId });
 }
 
+/** Deletes a login for good, once its access has been removed (Mike, 3 Dec 2026). The client profile, answers and reports stay. */
+export async function deleteRemovedLogin(userId: string): Promise<void> {
+  if (!UUID.test(userId)) throw new AccountError("No such login.");
+  await runAdminFunction("delete_removed_login", { p_user_id: userId });
+}
+
 export async function restoreAccess(userId: string): Promise<void> {
   if (!UUID.test(userId)) throw new AccountError("No such login.");
   await runAdminFunction("restore_access", { p_user_id: userId });
@@ -300,8 +341,11 @@ export async function assignCoach(coachId: string, clientId: string): Promise<vo
   const session = await requireAdmin();
   ids(coachId, clientId);
   const db = await userDatabase();
-  const result = await db.from("coach_clients").insert({ coach_user_id: coachId, client_id: clientId, assigned_by: session.userId });
-  if (result.error && result.error.code !== "23505") throw new Error(`Could not assign the client: ${result.error.message}`);
+  const result = await db
+    .from("coach_clients")
+    .insert({ coach_user_id: coachId, client_id: clientId, assigned_by: session.userId });
+  if (result.error && result.error.code !== "23505")
+    throw new Error(`Could not assign the client: ${result.error.message}`);
 }
 
 /** Takes the client away from the coach; the sections opened to them for that client close too. */
@@ -328,7 +372,12 @@ export async function setOpenSections(coachId: string, clientId: string, section
   if (closing.error) throw new Error(`Could not close sections: ${closing.error.message}`);
   if (wanted.length) {
     const opening = await db.from("coach_sections").upsert(
-      wanted.map((section_id) => ({ coach_user_id: coachId, client_id: clientId, section_id, opened_by: session.userId })),
+      wanted.map((section_id) => ({
+        coach_user_id: coachId,
+        client_id: clientId,
+        section_id,
+        opened_by: session.userId,
+      })),
       { onConflict: "coach_user_id,client_id,section_id", ignoreDuplicates: true },
     );
     if (opening.error) throw new Error(`Could not open sections: ${opening.error.message}`);

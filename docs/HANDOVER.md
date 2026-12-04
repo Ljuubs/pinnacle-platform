@@ -721,7 +721,7 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     rights. Supabase allows a password change only after two-factor
     login when it is switched on, so a team member's reset asks for their
     code first; if the phone is lost too, an Admin resets two-factor first.
-  - Pages: `/team/accounts` ("Team and logins": team, client logins,
+  - Pages: `/team/accounts` ("User access", formerly "Team and logins": team, client logins,
     removed; create a login by emailed invitation, or with a password for
     invented test logins at addresses email cannot reach during the build),
     `/team/accounts/[id]` (one login: access level, send the invitation
@@ -812,6 +812,96 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     login deleted (both gone, tick box required); no Delete for a client
     with answers; release from the client hub. 212 tests pass. Screenshots:
     `/mnt/project-files/delete-and-release/`.
+
+- Polish before the handover (3 Dec 2026, Mike's sweep of the live site;
+  on the branch with the loading symbol, PR #21's work, to go live with
+  step 11). Migration `20261208010000_email_library_and_deleting_logins.sql`.
+  - Emails page is a template library (Mike's second round, 3 Dec 2026):
+    the six built-in emails grouped (to clients, to the team, logins) plus
+    "Added emails", each line with an edit (pencil) and delete (bin) icon.
+    A built-in's bin restores its original wording once changed; it cannot
+    be deleted. "New email" (`/team/emails/new`) adds one. Each email page
+    (`/team/emails/[id]`, a built-in kind or an added email's id) has a
+    Tiptap formatting editor (sizes, bold, italic, underline, lists, links,
+    merge tags, buttons that lead to the sign-in page, the client portal,
+    the team dashboard, a login link (login emails only) or any https
+    address) and a live preview. The message is stored as the editor's
+    document (`src/lib/email/doc.ts`: `cleanDoc` checks it, `render`
+    builds the HTML and text with inline styles; no HTML is stored).
+    Sign-off and small print are now part of the message. Tables:
+    `email_templates` (a built-in has a row only once changed) and
+    `email_merge_tags` (Admins' own merge tags; one still used cannot be
+    deleted). Checks (`checkTemplate`): known merge tags only, no results,
+    the house terms; login emails must keep their login-link button.
+  - Sending an added email (Mike chose "A"): its page has a Send step:
+    choose a cohort, then all or some members with a login (removed logins
+    excluded). The app prepares each copy; `queue_custom_emails` (Admins
+    only) checks membership and logins and queues them; delivery sends the
+    prepared copy. Recorded emails show them by name.
+  - Test addresses are never emailed (asked for once the live database had
+    the fake test data, 3 Dec 2026): example.com/.org/.net and anything
+    ending .test, .example, .invalid or .localhost are recorded as held,
+    never handed to Resend, so they cannot bounce or use up the daily
+    limit (`isTestAddress`, in all delivery and login emails). The Send
+    step labels them.
+  - Round 3 (Mike): template rows are one thin line each (recipients show
+    when you point at a name); the platform's merge tags fold away;
+    recorded emails show 20 thin lines a page, with Newer/Older pages and
+    a choice of 20, 50 or 100 a page (`?page=`, `?per=`). "Team and
+    logins" is now "User access" in the menu and on its pages.
+  - Narrative library page (`/team/content/narratives/[id]`) reads one
+    domain at a time: the 17 domains listed by section beside it (a
+    wrapped list on phones), each score range one line showing the start
+    of its narrative, opening to the whole narrative (or its edit box in
+    a draft); previous and next domain at the foot. `?domain=` and
+    `?range=` open a given one.
+  - Narratives editable at any time (Mike, 3 Dec 2026). Migration
+    `20261208020000_edit_narratives_any_time.sql`: published libraries
+    accept wording changes (still no adding, removing or moving
+    narratives); `narrative_changes` records each change with the wording
+    it replaced, who and when (Admins read it). The library page shows an
+    edit box for every narrative and "Last changed … by …".
+  - Merge tags are only the platform's client details ({first name},
+    {cohort name} and so on); Admins add none of their own (Mike chose, 3
+    Dec 2026: words are typed and links made in the editor). The editor
+    calls them "Client details"; the Emails page no longer has a merge
+    tags section. "Attach file" in the editor's toolbar uploads a file
+    (PDF, Office, text, CSV or image, up to 4 MB) and links the selected
+    words to it. Migration `20261208030000_email_files.sql` makes the
+    public `email-files` storage bucket (Admins upload and remove; anyone
+    with the link can download, so shareable material only, never
+    results). Server actions accept up to 5 MB (`next.config.ts`;
+    Netlify's own limit on one request is 6 MB). Files stay stored when
+    the email is deleted.
+  - Selected text everywhere is highlighted in the brand violet with white
+    text (`::selection` in `globals.css`, Mike).
+  - Round 4 (Mike): each narrative reads as text with an Edit button;
+    the "a high score is the healthy end" line is gone from the domains
+    page (the setting stays in the database; it changes no score or
+    report, and only adds "Lower is healthier" under Neuroticism in
+    Analytics). Analytics: the pre/post dot chart is its own wide column
+    with a 0 to 100 scale and score range marks, larger dots and a violet
+    bar; the "Score range moved" column is gone.
+  - Recorded emails: one line each (when, email, to, status), opening to
+    show the details and the email itself. Each email now keeps the subject
+    and text it was sent with (`sent_subject`, `sent_text`, via
+    `finish_email`); older ones show today's wording, and say so.
+  - Team and logins: each client login names the client it belongs to (the
+    "Mike Test" logins belonged to Avery Fairbrook, whose answers and
+    released report are why Avery cannot be deleted); the coach and
+    therapist section is reworded and its text is one size.
+  - Delete a login for good (Mike chose, 3 Dec 2026): only once its access
+    is removed, never your own; the client's profile, answers and reports
+    stay (`delete_removed_login`). A team login that edited assessment
+    content cannot be deleted (the content keeps its name).
+  - Checked against a full local Supabase in a real browser (round 1: 18
+    checks; round 2: 23 checks: formatting, merge tags, button targets,
+    creating, sending to part of a cohort, saving and restoring a built-in,
+    refusing to delete a merge tag in use, deleting, phone width; round 4:
+    narrative read and edit views, merge tags of all three kinds with a
+    file attached in the editor, saved and downloaded, the new Analytics chart with the fake
+    cohorts loaded locally). 222 tests pass; build and lint pass. Screenshots:
+    `/mnt/project-files/polish/` (round 2 files start `b2-`, round 4 `b4-`).
 
 `SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
 

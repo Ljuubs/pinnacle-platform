@@ -11,6 +11,7 @@ import {
   AccountError,
   assignCoach,
   createAccount,
+  deleteRemovedLogin,
   removeAccess,
   resetTwoFactor,
   restoreAccess,
@@ -32,6 +33,13 @@ import {
 } from "@/lib/server/campaigns.ts";
 import { retryPendingEmails } from "@/lib/server/email.ts";
 import { ReleaseError, releaseReport, sendReminder, withdrawReport } from "@/lib/server/releases.ts";
+import {
+  deleteLibraryEmail,
+  LibraryError,
+  saveLibraryEmail,
+  uploadEmailFile,
+  sendLibraryEmail,
+} from "@/lib/server/library.ts";
 
 const text = (form: FormData, name: string) => {
   const value = form.get(name);
@@ -46,7 +54,8 @@ async function attempt(run: () => Promise<string | void>): Promise<FormResult> {
     const done = await run();
     return done ? { done } : null;
   } catch (error) {
-    if (error instanceof CampaignError || error instanceof ReleaseError) return { error: error.message };
+    if (error instanceof CampaignError || error instanceof ReleaseError || error instanceof LibraryError)
+      return { error: error.message };
     throw error;
   }
 }
@@ -71,7 +80,11 @@ export async function deleteClient(_previous: FormResult, form: FormData): Promi
 export async function newCohort(_previous: FormResult, form: FormData): Promise<FormResult> {
   let created = "";
   const result = await attempt(async () => {
-    created = await createCohort({ name: text(form, "name"), startsOn: text(form, "startsOn"), endsOn: text(form, "endsOn") });
+    created = await createCohort({
+      name: text(form, "name"),
+      startsOn: text(form, "startsOn"),
+      endsOn: text(form, "endsOn"),
+    });
   });
   if (result?.error) return result;
   revalidatePath("/team/cohorts");
@@ -189,6 +202,16 @@ export async function giveBackAccess(_previous: FormResult, form: FormData): Pro
   redirect(`/team/accounts/${text(form, "userId")}?done=restored`);
 }
 
+export async function deleteLoginForGood(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const result = await onLogin(form, async (id) => {
+    await deleteRemovedLogin(id);
+    return "deleted";
+  });
+  if (result?.error) return result;
+  revalidatePath("/team/accounts");
+  redirect("/team/accounts?done=login-deleted");
+}
+
 export async function addCoachClient(form: FormData): Promise<void> {
   await assignCoach(text(form, "coachId"), text(form, "clientId"));
   revalidatePath("/team/accounts");
@@ -245,4 +268,60 @@ export async function sendWaitingEmails(): Promise<FormResult> {
   revalidatePath("/team/emails");
   if (!r.configured) return { error: "The email service is not set up yet, so nothing was sent." };
   return { done: `Sent ${r.sent}, held ${r.held}, failed ${r.failed}.` };
+}
+
+export async function saveEmail(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const id = text(form, "id");
+  let saved = id;
+  const result = await attempt(async () => {
+    saved = await saveLibraryEmail(id, {
+      name: text(form, "name"),
+      subject: text(form, "subject"),
+      body: text(form, "body"),
+    });
+    return "Saved. Every email sent from now on uses this wording.";
+  });
+  revalidatePath("/team/emails");
+  if (!result?.error && id === "new") redirect(`/team/emails/${saved}?done=created`);
+  revalidatePath(`/team/emails/${saved}`);
+  return result;
+}
+
+export async function deleteEmail(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const id = text(form, "id");
+  const result = await attempt(() => deleteLibraryEmail(id));
+  if (result?.error) return result;
+  revalidatePath("/team/emails");
+  redirect(`/team/emails?done=${/^[a-z_]+$/.test(id) ? "restored" : "deleted"}`);
+}
+
+/** Stores a file chosen in the email editor; the editor links the selected words to it. */
+export async function attachEmailFile(form: FormData): Promise<{ url?: string; name?: string; error?: string }> {
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a file." };
+  try {
+    return await uploadEmailFile(file);
+  } catch (error) {
+    if (error instanceof LibraryError) return { error: error.message };
+    console.error(error);
+    return { error: "The file could not be attached. Try again." };
+  }
+}
+
+export async function sendFromLibrary(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const result = await attempt(async () => {
+    const ids = form.getAll("clientId").filter((v): v is string => typeof v === "string");
+    const r = await sendLibraryEmail(text(form, "id"), text(form, "cohortId"), ids);
+    const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+    if (!r.configured) return `Recorded for ${people(r.queued)}. Sending is not set up, so nothing left the platform.`;
+    const held = r.held
+      ? ` ${people(r.held)} with a test address (such as example.com) were recorded but not sent.`
+      : "";
+    if (r.held === r.queued)
+      return `Recorded for ${people(r.held)}, but not sent: test addresses (such as example.com) cannot receive email.`;
+    if (r.sent + r.held === r.queued) return `Sent to ${people(r.sent)}.${held}`;
+    return `Sent to ${r.sent} of ${people(r.queued)}.${held} The rest will be tried again (see Recorded emails).`;
+  });
+  revalidatePath("/team/emails");
+  return result;
 }
