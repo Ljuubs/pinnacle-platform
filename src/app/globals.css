@@ -66,6 +66,12 @@ body {
   color: var(--pinnacle-light);
 }
 
+/* Selected text, everywhere: the brand violet with white text (Mike, 3 Dec 2026). */
+::selection {
+  background: var(--pinnacle-violet);
+  color: #fff;
+}
+
 @layer components {
   /* Headlines: Nohemi Regular, as in the report. */
   .heading-1 {

@@ -873,6 +873,8 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     results). Server actions accept up to 5 MB (`next.config.ts`;
     Netlify's own limit on one request is 6 MB). Files stay stored when
     the email is deleted.
+  - Selected text everywhere is highlighted in the brand violet with white
+    text (`::selection` in `globals.css`, Mike).
   - Round 4 (Mike): each narrative reads as text with an Edit button;
     the "a high score is the healthy end" line is gone from the domains
     page (the setting stays in the database; it changes no score or
