@@ -35,6 +35,24 @@ export function Logo({ className = "w-[7.5rem]" }: { className?: string }) {
 
 const PREVIEW_NOTE = "Build preview: invented people only.";
 
+/** Who is signed in, and Sign out (in the side menu, or under "More" on a phone). */
+function Account({ name, role }: { name: string; role: keyof typeof ROLE_LABEL }) {
+  return (
+    <div className="border-t border-ink/15 pt-3 text-sm md:border-0 md:pt-0">
+      <p>{name}</p>
+      <div className="flex items-center gap-2 text-xs text-muted">
+        <span>{ROLE_LABEL[role]}</span>
+        <span aria-hidden>·</span>
+        <form action={signOut}>
+          <button type="submit" className="link inline-flex min-h-11 items-center md:min-h-6">
+            Sign out
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export function Frame({
   name,
   role,
@@ -55,25 +73,14 @@ export function Frame({
       <div className="surface-dark md:w-64 md:shrink-0">
         <aside className="surface-dark flex flex-col gap-6 px-5 py-6 md:sticky md:top-0 md:h-screen md:gap-14 md:px-8 md:py-10">
           <div className="flex items-center justify-between">
-            <Link href="/team" aria-label="Pinnacle: clients">
+            <Link href="/team" aria-label="Pinnacle: clients" className="flex min-h-11 items-center">
               <Logo />
             </Link>
           </div>
-          <NavLinks links={links} />
-          <div className="flex flex-col gap-4 border-t border-ink/15 pt-5 text-sm md:mt-auto">
+          <NavLinks links={links} account={<Account name={name} role={role} />} />
+          <div className="hidden flex-col gap-4 border-t border-ink/15 pt-5 text-sm md:mt-auto md:flex">
             <p className="text-xs text-muted">{PREVIEW_NOTE}</p>
-            <div>
-              <p>{name}</p>
-              <div className="flex items-baseline gap-2 text-xs text-muted">
-                <span>{ROLE_LABEL[role]}</span>
-                <span aria-hidden>·</span>
-                <form action={signOut}>
-                  <button type="submit" className="link">
-                    Sign out
-                  </button>
-                </form>
-              </div>
-            </div>
+            <Account name={name} role={role} />
           </div>
         </aside>
       </div>
@@ -98,10 +105,10 @@ function PortalFrame({ name, children }: { name: string; children: React.ReactNo
         <Link href="/portal" aria-label="Pinnacle: your assessments">
           <Logo />
         </Link>
-        <nav className="flex items-center gap-6 text-sm text-muted">
+        <nav className="flex items-center gap-6 text-sm text-ink">
           <span>{name}</span>
           <form action={signOut}>
-            <button type="submit" className="link">
+            <button type="submit" className="link inline-flex min-h-11 items-center">
               Sign out
             </button>
           </form>
@@ -110,7 +117,7 @@ function PortalFrame({ name, children }: { name: string; children: React.ReactNo
       <main className="relative flex-1 px-5 pb-24 pt-8 sm:px-10 md:px-[5.5rem] md:pt-16">
         <div className="max-w-5xl">{children}</div>
       </main>
-      <footer className="relative px-5 pb-8 text-xs text-muted sm:px-10 md:px-[5.5rem]">
+      <footer className="relative px-5 pb-8 text-xs text-ink sm:px-10 md:px-[5.5rem]">
         {PREVIEW_NOTE} Information private and confidential. Copyright 2026 Pinnacle.
       </footer>
     </div>

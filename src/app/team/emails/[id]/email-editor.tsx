@@ -159,14 +159,14 @@ export function EmailEditor({
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
             <p className="eyebrow">Preview</p>
             {usesProgramme && (
-              <div className="flex gap-3 text-xs" role="group" aria-label="Show the preview for">
+              <div className="flex gap-4 text-sm" role="group" aria-label="Show the preview for">
                 {(["pre", "post"] as const).map((p) => (
                   <button
                     key={p}
                     type="button"
                     onClick={() => setProgramme(p)}
                     aria-pressed={programme === p}
-                    className={programme === p ? "text-ink underline underline-offset-4" : "text-muted hover:text-ink"}
+                    className={`inline-flex min-h-11 items-center ${programme === p ? "text-ink underline underline-offset-4" : "text-muted hover:text-ink"}`}
                   >
                     {p === "pre" ? "Pre-program" : "Post-program"}
                   </button>
