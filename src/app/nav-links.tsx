@@ -2,7 +2,8 @@
 
 // The team side menu. The page you are on is marked with the report's
 // filled violet ring. On a phone (review item 9) the menu is one slim row:
-// the program links, then "More" for settings and signing out.
+// the program links, then "Settings" (Mike, 4 Dec 2026) for the settings
+// pages and signing out; "Account" for a coach, who has no settings pages.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -39,7 +40,7 @@ export function NavLinks({ links, account }: { links: NavLink[]; account?: React
           <summary
             className={`flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm [&::-webkit-details-marker]:hidden ${rest.some((l) => current(l.href)) ? "text-ink" : "text-muted"}`}
           >
-            More
+            {rest.length ? "Settings" : "Account"}
             <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
               <path d="M2.5 4.5L6 8l3.5-3.5" />
             </svg>

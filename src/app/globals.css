@@ -459,6 +459,8 @@ input[type="checkbox"] {
     --muted: var(--pinnacle-gray-blue);
     padding: 1.75rem;
     box-shadow: 0 16px 48px rgb(0 0 0 / 0.3);
+    /* Opened from a cell that may be right-aligned; the dialog always reads from the left. */
+    text-align: left;
   }
   .confirm-dialog::backdrop {
     background: rgb(0 0 0 / 0.45);
@@ -472,7 +474,8 @@ input[type="checkbox"] {
     gap: 0.5rem;
     border: 1px solid var(--ink);
     color: var(--ink);
-    padding: calc(0.75rem - 1px) 1.375rem;
+    /* The same size as .button-quiet, so outlined buttons side by side line up. */
+    padding: 0.5rem 1rem;
     font-size: 0.875rem;
     font-weight: 500;
     transition: background-color 150ms;
