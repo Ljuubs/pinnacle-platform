@@ -442,13 +442,15 @@ export interface ClientListItem {
   cohorts: string[];
   /** The most recent assessment's status, if any. */
   latest: AssessmentStatus | null;
+  /** The most recent assessment's report: released to the client, or submitted and waiting for release. */
+  report: "released" | "waiting" | null;
 }
 
 /** Clients this team member may see (all for an Admin, assigned ones for a coach), with where each stands. */
 export async function listClients(): Promise<ClientListItem[]> {
   await requireTeam();
   const db = await userDatabase();
-  const [clients, assignments, progress, campaigns] = await Promise.all([
+  const [clients, assignments, progress, campaigns, releases] = await Promise.all([
     db.from("clients").select("id, display_name, cohort_members(cohorts(name))").order("display_name"),
     db
       .from("assignments")
@@ -456,7 +458,11 @@ export async function listClients(): Promise<ClientListItem[]> {
       .order("created_at", { ascending: false }),
     progressById(db),
     db.from("campaigns").select("id, due_on"),
+    db.from("report_releases").select("assignment_id").is("withdrawn_at", null),
   ]);
+  const released = new Set(
+    (check(releases, "load the releases") as { assignment_id: string }[]).map((r) => r.assignment_id),
+  );
   const dueOf = new Map(
     (check(campaigns, "load the campaigns") as { id: string; due_on: string | null }[]).map((k) => [k.id, k.due_on]),
   );
@@ -476,6 +482,7 @@ export async function listClients(): Promise<ClientListItem[]> {
       latest: latest
         ? status(latest, progress.get(latest.id), latest.campaign_id ? (dueOf.get(latest.campaign_id) ?? null) : null)
         : null,
+      report: !latest ? null : released.has(latest.id) ? "released" : latest.completed_at ? "waiting" : null,
     };
   });
 }
