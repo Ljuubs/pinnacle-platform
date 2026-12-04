@@ -25,6 +25,8 @@ type Entry = {
   run?: () => Promise<Outcome>;
   /** Puts things back ("done"), or nothing for "later" (Undo just cancels). */
   undo?: () => Promise<Outcome>;
+  /** "later": called if Undo cancels it, so the screen can show the item again. */
+  cancelled?: () => void;
   endsAt: number;
 };
 
@@ -32,7 +34,7 @@ type Undo = {
   /** The change has happened; offer Undo for 30 seconds. */
   done: (message: string, undo: () => Promise<Outcome>) => void;
   /** Do the change in 30 seconds unless Undo is pressed. */
-  later: (message: string, run: () => Promise<Outcome>) => void;
+  later: (message: string, run: () => Promise<Outcome>, cancelled?: () => void) => void;
   /** A short note in the bar, such as why a change could not be made. */
   say: (message: string) => void;
 };
@@ -94,7 +96,10 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
     },
     [begin, router],
   );
-  const later = useCallback((message: string, run: () => Promise<Outcome>) => begin({ message, run }), [begin]);
+  const later = useCallback(
+    (message: string, run: () => Promise<Outcome>, cancelled?: () => void) => begin({ message, run, cancelled }),
+    [begin],
+  );
   const say = useCallback((message: string) => setNote(message), []);
   const stable = useMemo<Undo>(() => ({ done, later, say }), [done, later, say]);
 
@@ -139,6 +144,7 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
         router.refresh();
       });
     } else {
+      e.cancelled?.();
       setNote("Cancelled. Nothing was changed.");
     }
   };

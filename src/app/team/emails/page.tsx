@@ -13,6 +13,7 @@ import {
   BUILT_IN_NAME,
   renderEmail,
   recipientsOf,
+  recipientsShort,
   sampleEmail,
   type BuiltInKind,
   type EmailKind,
@@ -82,13 +83,17 @@ function LibraryRow({ email, siteUrl }: { email: LibraryEmail; siteUrl: string }
   }
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-ink/10 py-1 text-sm sm:grid-cols-[13rem_minmax(0,1fr)_6rem_auto] sm:px-2">
-      <Link
-        href={`/team/emails/${email.id}`}
-        className="link min-w-0 truncate"
-        title={builtIn ? `To: ${recipientsOf(email.context)}` : "Sent by hand to the cohort members you choose"}
-      >
-        {email.name}
-      </Link>
+      <span className="flex min-w-0 flex-col py-1">
+        <Link href={`/team/emails/${email.id}`} className="link truncate">
+          {email.name}
+        </Link>
+        <span
+          className="truncate text-xs text-muted"
+          title={builtIn ? recipientsOf(email.context) : "Sent by hand to the cohort members you choose"}
+        >
+          To: {recipientsShort(email.context)}
+        </span>
+      </span>
       <span className="order-last col-span-2 min-w-0 truncate text-muted sm:order-none sm:col-span-1">{subject}</span>
       <span className="hidden text-xs whitespace-nowrap text-muted sm:block">
         {email.edited ? `${builtIn ? "Changed" : "Saved"} ${shortDay(email.edited.at)}` : ""}
@@ -108,9 +113,8 @@ function TemplateLibrary({ library, siteUrl }: { library: Library; siteUrl: stri
         </Link>
       </div>
       <p className="mb-8 text-sm text-muted">
-        The pencil opens an email to change it; point at a name to see who receives it. Built-in emails cannot be
-        deleted; once changed, their bin restores the original wording. Emails you add are sent by hand from their own
-        page.
+        The pencil opens an email to change it. Built-in emails cannot be deleted; once changed, their curved arrow
+        puts the original wording back. Emails you add are sent by hand from their own page.
       </p>
       <div className="flex flex-col gap-6">
         {BUILT_IN_GROUPS.map((group) => (

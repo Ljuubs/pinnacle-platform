@@ -97,6 +97,20 @@ const RECIPIENTS: Record<BuiltInKind, string> = {
   password_reset: "Anyone who asks on the sign-in page, or whose password an Admin resets",
 };
 
+const TO: Record<BuiltInKind, string> = {
+  invitation: "the client",
+  reminder: "the client",
+  submitted: "Admins and the client’s coaches",
+  report_ready: "the client",
+  login_invitation: "the new login",
+  password_reset: "the person asking",
+};
+
+/** Who receives an email, in a few words, for each line of the library. */
+export function recipientsShort(kind: Context): string {
+  return kind === "custom" ? "the clients you choose" : TO[kind];
+}
+
 /** Who receives an email, in plain words. */
 export function recipientsOf(kind: Context): string {
   return kind === "custom" ? "Clients an Admin chooses" : RECIPIENTS[kind];

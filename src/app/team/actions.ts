@@ -5,6 +5,8 @@
 // directly, not only from our forms; the database checks again.
 
 import { revalidatePath } from "next/cache";
+
+import type { Template } from "@/lib/email/templates.ts";
 import { redirect } from "next/navigation";
 
 import {
@@ -37,6 +39,8 @@ import { ReleaseError, releaseReport, sendReminder, withdrawReport } from "@/lib
 import {
   deleteLibraryEmail,
   LibraryError,
+  putBuiltInEmailBack,
+  restoreBuiltInEmail,
   saveLibraryEmail,
   uploadEmailFile,
   sendLibraryEmail,
@@ -322,6 +326,27 @@ const statusPages = () => {
   revalidatePath("/team/clients", "layout");
   revalidatePath("/team/report", "layout");
 };
+
+const emailPages = () => revalidatePath("/team/emails", "layout");
+
+/** Deletes an email an Admin added, once its 30 seconds with Undo are up. */
+export async function deleteEmailNow(id: string): Promise<Done> {
+  return tryChange(() => deleteLibraryEmail(id), emailPages);
+}
+
+/** Puts a built-in email back to its original wording; returns the wording it replaced, for Undo. */
+export async function restoreEmailNow(kind: string): Promise<{ error?: string; before?: Template | null }> {
+  let before: Template | null = null;
+  const done = await tryChange(async () => {
+    before = await restoreBuiltInEmail(kind);
+  }, emailPages);
+  return done ?? { before };
+}
+
+/** Undo for restoring: saves the changed wording again. */
+export async function putEmailWordingBack(kind: string, wording: Template): Promise<Done> {
+  return tryChange(() => putBuiltInEmailBack(kind, wording), emailPages);
+}
 
 /** Withdraws a released report, once its 30 seconds with Undo are up. */
 export async function withdrawNow(releaseId: string): Promise<Done> {

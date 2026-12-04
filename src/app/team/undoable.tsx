@@ -19,13 +19,15 @@ export function WithdrawButton({ releaseId, clientName }: { releaseId: string; c
       disabled={waiting}
       onClick={() => {
         setWaiting(true);
-        undo.later(`Withdrawing ${clientName}’s report`, async () => {
-          const outcome = await withdrawNow(releaseId);
-          setWaiting(false);
-          return outcome;
-        });
-        // If Undo is pressed, the button comes back after the bar closes.
-        setTimeout(() => setWaiting(false), 31_000);
+        undo.later(
+          `Withdrawing ${clientName}’s report`,
+          async () => {
+            const outcome = await withdrawNow(releaseId);
+            setWaiting(false);
+            return outcome;
+          },
+          () => setWaiting(false),
+        );
       }}
     >
       {waiting ? "Withdrawing…" : "Withdraw from the client"}

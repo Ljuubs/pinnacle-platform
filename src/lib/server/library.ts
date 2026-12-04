@@ -179,6 +179,43 @@ export async function deleteLibraryEmail(id: string): Promise<void> {
   if (done.error) throw new LibraryError(`That could not be done: ${done.error.message}`);
 }
 
+/**
+ * Admins: puts a built-in email back to its original wording and returns the
+ * changed wording it replaced, so the undo bar can save it back. Null if it
+ * had not been changed.
+ */
+export async function restoreBuiltInEmail(kind: string): Promise<Template | null> {
+  await requireAdmin();
+  if (!isBuiltIn(kind)) throw new LibraryError("There is no such email.");
+  const db = await userDatabase();
+  const gone = await db.from("email_templates").delete().eq("built_in", kind).select("subject, body");
+  if (gone.error) throw new LibraryError(`That could not be done: ${gone.error.message}`);
+  const row = (gone.data ?? [])[0] as { subject: string; body: unknown } | undefined;
+  const body = row ? safeDoc(row.body) : null;
+  return row && body ? { subject: row.subject, body } : null;
+}
+
+/** Admins: Undo for restoring: saves a built-in email's changed wording again, checked as any save is. */
+export async function putBuiltInEmailBack(kind: string, wording: Template): Promise<void> {
+  await requireAdmin();
+  if (!isBuiltIn(kind)) throw new LibraryError("There is no such email.");
+  let template: Template;
+  try {
+    template = { subject: String(wording.subject ?? "").trim(), body: cleanDoc(wording.body) };
+  } catch {
+    throw new LibraryError("The earlier wording could not be read.");
+  }
+  const problems = checkTemplate(kind as BuiltInKind, template);
+  if (problems.length) throw new LibraryError(problems.join(" "));
+  const db = await userDatabase();
+  const existing = await db.from("email_templates").select("id").eq("built_in", kind).maybeSingle();
+  if (existing.error) throw new LibraryError(`The email could not be saved: ${existing.error.message}`);
+  const saved = existing.data
+    ? await db.from("email_templates").update({ subject: template.subject, body: template.body }).eq("id", existing.data.id)
+    : await db.from("email_templates").insert({ built_in: kind, subject: template.subject, body: template.body });
+  if (saved.error) throw new LibraryError(`The email could not be saved: ${saved.error.message}`);
+}
+
 const FILE_BUCKET = "email-files";
 
 /** A safe stored name for an uploaded file: letters, numbers, dots, hyphens. */
