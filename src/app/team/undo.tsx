@@ -53,7 +53,7 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [entry, setEntry] = useState<Entry | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(0);
   const [pending, startTransition] = useTransition();
   const current = useRef<Entry | null>(null);
   const counter = useRef(0);
