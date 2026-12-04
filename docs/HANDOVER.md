@@ -905,6 +905,39 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 
 `SUPABASE_PUBLISHABLE_KEY` added in Netlify by Mike and checked, 30 Nov 2026.
 
+- UX review changes (4 Dec 2026, branch `claude/project-thread-f06ccn`,
+  stacked on the polish pull request; goes live with step 11). From the
+  "Dashboard UX review" doc, the items Mike agreed:
+  - An undo bar at the foot of every team page (`src/app/team/undo.tsx`,
+    provided by `src/app/team/layout.tsx`). Two kinds: "later" waits 30
+    seconds before doing the change (withdrawing a released report,
+    deleting an added email); "done" makes the change and Undo puts it back
+    for 30 seconds (removing a cohort member or a coach's client, saving
+    coach report sections, removing someone's access, restoring a built-in
+    email's wording, saving a narrative). A delayed change is cancelled if
+    the tab closes; the browser asks first. Every bin asks "Are you sure?"
+    in a small dialog first.
+  - Cohort page: one table, a row per client and a column per campaign.
+    User access: tabs (Team, Client logins, Coach access, Access removed)
+    and "Create a login" at the top; coach access is one grid of tick boxes
+    per coach with one Save. Risky buttons are outlined, not filled. Times
+    show in the viewer's own time zone.
+  - Emails: the pencil edits; added emails have a bin; edited built-ins have
+    a curved arrow that restores the original wording; each line shows who
+    receives it ("To: the client").
+  - Clients page: search, cohort filter, sortable columns, a Report column
+    ("Waiting to be released"); "Add a client" and "Add a cohort" are
+    buttons at the top that open a small form.
+  - Phone: the team menu is one slim row (Clients, Cohorts, Analytics) with
+    "More" for settings and Sign out; tables become cards.
+  - Portal header text is full brightness; tap targets at least 44 px on
+    phones; sign-in errors are marked; "Show" on every password box.
+  - Waiting on Mike: item 1 ("Needs your attention": four proposed rules)
+    and item 2 (change shown as "+12.5 pts" or kept as "%").
+  - Checked: 136 tests pass (database tests not re-run: no database change
+    in this work), build and lint pass, checked in a browser at desktop and
+    phone width (restore and undo, delete and cancel, menu, search and sort).
+
 ## Next steps
 
 1. Step 11, the handover pack for the specialist. Merge it together with
