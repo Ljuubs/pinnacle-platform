@@ -14,7 +14,7 @@
 // Only one change waits at a time: a new one finishes the one before it.
 
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 type Outcome = { error?: string } | void | null;
 
@@ -87,18 +87,16 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
     [finish],
   );
 
-  const api = useRef<Undo>({ done: () => {}, later: () => {}, say: () => {} });
-  api.current.done = (message, undo) => {
-    begin({ message, undo });
-    router.refresh();
-  };
-  api.current.later = (message, run) => begin({ message, run });
-  api.current.say = (message) => setNote(message);
-  const stable = useRef<Undo>({
-    done: (m, u) => api.current.done(m, u),
-    later: (m, r) => api.current.later(m, r),
-    say: (m) => api.current.say(m),
-  }).current;
+  const done = useCallback(
+    (message: string, undo: () => Promise<Outcome>) => {
+      begin({ message, undo });
+      router.refresh();
+    },
+    [begin, router],
+  );
+  const later = useCallback((message: string, run: () => Promise<Outcome>) => begin({ message, run }), [begin]);
+  const say = useCallback((message: string) => setNote(message), []);
+  const stable = useMemo<Undo>(() => ({ done, later, say }), [done, later, say]);
 
   // The countdown.
   useEffect(() => {

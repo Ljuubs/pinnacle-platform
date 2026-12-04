@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 
-import { putMemberBack, removeMemberNow, withdrawNow } from "./actions.ts";
+import { giveAccessBack, putMemberBack, removeAccessNow, removeMemberNow, withdrawNow } from "./actions.ts";
 import { BinIcon, ConfirmButton, useUndo } from "./undo.tsx";
 
 /** "Withdraw from the client": happens after 30 seconds, unless Undo is pressed. */
@@ -50,5 +50,31 @@ export function RemoveMemberButton({ cohortId, clientId, clientName }: { cohortI
     >
       <BinIcon />
     </ConfirmButton>
+  );
+}
+
+/** "Remove access", with its tick box; Undo gives access back (and a coach's clients) for 30 seconds. */
+export function RemoveAccessForm({ userId, name }: { userId: string; name: string }) {
+  const undo = useUndo();
+  const [pending, setPending] = useState(false);
+  return (
+    <form
+      className="flex flex-col gap-4"
+      action={async () => {
+        setPending(true);
+        const outcome = await removeAccessNow(userId);
+        setPending(false);
+        if (outcome && "error" in outcome && outcome.error) return undo.say(outcome.error);
+        const assignments = outcome && "assignments" in outcome ? (outcome.assignments ?? []) : [];
+        undo.done(`${name}’s access removed`, () => giveAccessBack(userId, assignments));
+      }}
+    >
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="confirm" required /> Remove {name}’s access
+      </label>
+      <button type="submit" disabled={pending} className="button-risky self-start">
+        {pending ? "Working…" : "Remove access"}
+      </button>
+    </form>
   );
 }

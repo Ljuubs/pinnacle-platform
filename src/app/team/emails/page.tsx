@@ -4,6 +4,8 @@
 // opening to show what it said and what happened.
 
 import Link from "next/link";
+
+import { LocalTime } from "../../local-time.tsx";
 import { Suspense } from "react";
 
 import {
@@ -51,14 +53,7 @@ const STATUS: Record<OutboxEmail["status"], string> = {
   expired: "Expired (not sent)",
 };
 
-const when = (iso: string) =>
-  new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  }).format(new Date(iso)) + " UTC";
+const when = (iso: string) => <LocalTime iso={iso} year={false} />;
 
 const shortDay = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", {

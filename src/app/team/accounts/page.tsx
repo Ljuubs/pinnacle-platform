@@ -11,8 +11,9 @@ import { listAccounts, MIN_PASSWORD_LENGTH, type Account } from "@/lib/server/ac
 import { requireAdmin } from "@/lib/server/session.ts";
 
 import { Frame, Loading } from "../../frame.tsx";
-import { addCoachClient, removeCoachClient, saveSections } from "../actions.ts";
 import { teamLinks } from "../nav.ts";
+import { Tabs } from "../tabs.tsx";
+import { CoachAccess } from "./coach-access.tsx";
 import { NewLoginForm } from "./new-login-form.tsx";
 
 export const metadata = { title: "User access · Pinnacle" };
@@ -65,7 +66,7 @@ function LoginTable({
                 {a.name}
               </Link>
               <span className="block break-all text-muted">{a.email}</span>
-              {a.clientId && clientName.has(a.clientId) && (
+              {a.clientId && clientName.has(a.clientId) && clientName.get(a.clientId) !== a.name && (
                 <span className="block text-muted">
                   Login for{" "}
                   <Link href={`/team/clients/${a.clientId}`} className="link">
@@ -84,7 +85,9 @@ function LoginTable({
   );
 }
 
-async function Accounts({ done }: { done?: string }) {
+type Tab = "team" | "clients" | "coaches" | "removed" | "new";
+
+async function Accounts({ done, tab }: { done?: string; tab: Tab }) {
   const view = await listAccounts();
   const clientName = new Map(view.clients.map((c) => [c.id, c.name]));
   const active = view.accounts.filter((a) => a.state !== "removed");
@@ -92,6 +95,14 @@ async function Accounts({ done }: { done?: string }) {
   const clientLogins = active.filter((a) => a.role === "client");
   const removed = view.accounts.filter((a) => a.state === "removed");
   const coaches = active.filter((a) => a.role === "coach");
+  const shown: Tab = tab === "removed" && removed.length === 0 ? "team" : tab;
+
+  const tabs = [
+    { key: "team", label: `Team (${team.length})`, href: "/team/accounts" },
+    { key: "clients", label: `Client logins (${clientLogins.length})`, href: "/team/accounts?tab=clients" },
+    { key: "coaches", label: "Coach access", href: "/team/accounts?tab=coaches" },
+    ...(removed.length ? [{ key: "removed", label: `Access removed (${removed.length})`, href: "/team/accounts?tab=removed" }] : []),
+  ];
 
   return (
     <>
@@ -100,27 +111,27 @@ async function Accounts({ done }: { done?: string }) {
           The login has been deleted for good. The client&rsquo;s profile, answers and reports are kept.
         </p>
       )}
-      <section className="mb-14">
-        <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">Team</h2>
-        <p className="mb-6 text-sm text-muted">
-          Open a name to change their access level, send a new invitation or password-reset link, reset a lost
-          two-factor login, or remove their access.
-        </p>
-        <LoginTable accounts={team} clientName={clientName} />
-      </section>
+      {shown !== "new" && <Tabs tabs={tabs} current={shown} label="Logins" />}
 
-      <section className="mb-14">
-        <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">Client logins</h2>
-        {clientLogins.length === 0 ? (
+      {shown === "team" && (
+        <section>
+          <p className="mb-6 text-sm text-muted">
+            Open a name to change their access level, send a new invitation or password-reset link, reset a lost
+            two-factor login, or remove their access.
+          </p>
+          <LoginTable accounts={team} clientName={clientName} />
+        </section>
+      )}
+
+      {shown === "clients" &&
+        (clientLogins.length === 0 ? (
           <p className="text-sm text-muted">No client logins yet.</p>
         ) : (
           <LoginTable accounts={clientLogins} clientName={clientName} />
-        )}
-      </section>
+        ))}
 
-      {removed.length > 0 && (
-        <section className="mb-14">
-          <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">Access removed</h2>
+      {shown === "removed" && (
+        <section>
           <p className="mb-6 text-sm text-muted">
             These logins cannot sign in. Everything they did is kept. Open a name to give their access back, or to
             delete a login made for testing for good (the client&rsquo;s profile, answers and reports always stay).
@@ -129,101 +140,78 @@ async function Accounts({ done }: { done?: string }) {
         </section>
       )}
 
-      <section className="mb-14">
-        <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">Create a login</h2>
-        <p className="mb-6 text-sm text-muted">
-          Invented people only until the security review. An invitation can go to any email address and carries a link
-          to choose their own password; team members then set up two-factor login at their first sign-in. For a test
-          login without an inbox, set a password of at least {MIN_PASSWORD_LENGTH} characters yourself and share it
-          privately.
-        </p>
-        <NewLoginForm clients={view.clients.filter((c) => !c.hasLogin)} minPassword={MIN_PASSWORD_LENGTH} />
-      </section>
-
-      <section className="mb-14">
-        <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">Coach and therapist access</h2>
-        <p className="mb-6 text-sm text-muted">
-          Choose which clients each coach or therapist works with, and which sections of those clients&rsquo; reports
-          they may read. They see only the clients assigned to them here, and no report section until you tick it.
-        </p>
-        {coaches.length === 0 && (
-          <p className="text-sm text-muted">
-            Each coach and therapist will appear here once they have a login. To add one, use Create a login above with
-            the access level Coach / therapist; you can then assign their clients here.
+      {shown === "new" && (
+        <section>
+          <p className="mb-6 text-sm text-muted">
+            Invented people only until the security review. An invitation can go to any email address and carries a
+            link to choose their own password; team members then set up two-factor login at their first sign-in. For a
+            test login without an inbox, set a password of at least {MIN_PASSWORD_LENGTH} characters yourself and share
+            it privately.
           </p>
-        )}
-        <div className="flex flex-col gap-10">
-          {coaches.map((coach) => {
-            const assigned = view.coachAccess.filter((c) => c.coachId === coach.userId);
-            const unassigned = view.clients.filter((c) => !assigned.some((a) => a.clientId === c.id));
-            return (
-              <div key={coach.userId}>
-                <h3 className="mb-4 heading-3">{coach.name}</h3>
-                <ul className="mb-4 flex flex-col gap-4">
-                  {assigned.length === 0 && <li className="text-sm text-muted">No clients assigned.</li>}
-                  {assigned.map((a) => (
-                    <li key={a.clientId} className="border border-ink/15 bg-panel p-4">
-                      <p className="mb-3">{clientName.get(a.clientId)}</p>
-                      <form action={saveSections} className="flex flex-col gap-2">
-                        <input type="hidden" name="coachId" value={coach.userId} />
-                        <input type="hidden" name="clientId" value={a.clientId} />
-                        {view.sections.map((s) => (
-                          <label key={s.id} className="flex items-center gap-2 text-sm">
-                            <input
-                              type="checkbox"
-                              name="section"
-                              value={s.id}
-                              defaultChecked={a.sections.includes(s.id)}
-                            />
-                            {s.name}
-                          </label>
-                        ))}
-                        <button type="submit" className="mt-2 self-start text-sm link">
-                          Save sections
-                        </button>
-                      </form>
-                      <form action={removeCoachClient} className="mt-3">
-                        <input type="hidden" name="coachId" value={coach.userId} />
-                        <input type="hidden" name="clientId" value={a.clientId} />
-                        <button type="submit" className="text-sm text-muted link">
-                          Remove this client from {coach.name}
-                        </button>
-                      </form>
-                    </li>
-                  ))}
-                </ul>
-                {unassigned.length > 0 && (
-                  <form action={addCoachClient} className="flex flex-wrap items-center gap-3 text-sm">
-                    <input type="hidden" name="coachId" value={coach.userId} />
-                    <select name="clientId" required className="field">
-                      {unassigned.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                    <button type="submit" className="link">
-                      Assign client
-                    </button>
-                  </form>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+          <NewLoginForm clients={view.clients.filter((c) => !c.hasLogin)} minPassword={MIN_PASSWORD_LENGTH} />
+        </section>
+      )}
+
+      {shown === "coaches" && (
+        <section>
+          <p className="mb-8 text-sm text-muted">
+            Choose which clients each coach or therapist works with, and which sections of those clients&rsquo;
+            reports they may read. They see only the clients assigned to them here, and no report section until you
+            tick it.
+          </p>
+          {coaches.length === 0 && (
+            <p className="text-sm text-muted">
+              Each coach and therapist appears here once they have a login. Use &ldquo;Create a login&rdquo; with the
+              access level Coach / therapist, then assign their clients here.
+            </p>
+          )}
+          <div className="flex flex-col gap-14">
+            {coaches.map((coach) => {
+              const assigned = view.coachAccess.filter((c) => c.coachId === coach.userId);
+              return (
+                <div key={coach.userId}>
+                  <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">{coach.name}</h2>
+                  <CoachAccess
+                    coachId={coach.userId}
+                    coachName={coach.name}
+                    sections={view.sections}
+                    assigned={assigned.map((a) => ({
+                      clientId: a.clientId,
+                      name: clientName.get(a.clientId) ?? "Client",
+                      sections: a.sections,
+                    }))}
+                    unassigned={view.clients
+                      .filter((c) => !assigned.some((a) => a.clientId === c.id))
+                      .map((c) => ({ id: c.id, name: c.name }))}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </>
   );
 }
 
-async function AccountsFrame({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
+const TABS: Tab[] = ["team", "clients", "coaches", "removed", "new"];
+
+async function AccountsFrame({ searchParams }: { searchParams: Promise<{ done?: string; tab?: string }> }) {
   const session = await requireAdmin();
-  const { done } = await searchParams;
+  const { done, tab } = await searchParams;
+  const current = TABS.find((t) => t === tab) ?? "team";
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
-      <p className="eyebrow mb-4">Settings</p>
-      <h1 className="mb-10 heading-1">User access</h1>
-      <Accounts done={done} />
+      <p className="eyebrow mb-4">{current === "new" ? <Link href="/team/accounts" className="link">User access</Link> : "Settings"}</p>
+      <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+        <h1 className="heading-1">{current === "new" ? "Create a login" : "User access"}</h1>
+        {current !== "new" && (
+          <Link href="/team/accounts?tab=new" className="button">
+            Create a login
+          </Link>
+        )}
+      </div>
+      <Accounts done={done} tab={current} />
     </Frame>
   );
 }
@@ -231,7 +219,7 @@ async function AccountsFrame({ searchParams }: { searchParams: Promise<{ done?: 
 export default function AccountsPage({ searchParams }: PageProps<"/team/accounts">) {
   return (
     <Suspense fallback={<Loading />}>
-      <AccountsFrame searchParams={searchParams as Promise<{ done?: string }>} />
+      <AccountsFrame searchParams={searchParams as Promise<{ done?: string; tab?: string }>} />
     </Suspense>
   );
 }
