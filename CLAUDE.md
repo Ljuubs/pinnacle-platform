@@ -83,10 +83,11 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
   the default and can be restored; built-ins cannot be deleted) and add
   their own, written in a formatting editor. Added emails are sent by hand:
   an Admin picks a cohort, or some of its members with a login. Wording
-  uses only "merge tags" (the platform's own, plus ones Admins add), never
-  results, and the house terms. An Admin's merge tag is the same for
-  everyone and points to words, a web address or an uploaded file (up to
-  4 MB; anyone with the email can open it, so shareable material only). The server builds email HTML itself from
+  uses only the platform's merge tags ("Client details" such as
+  {first name}; Admins add none of their own, Mike 3 Dec 2026), never
+  results, and the house terms. Files are attached in the editor as a
+  link (up to 4 MB; anyone with the email can open it, so shareable
+  material only). The server builds email HTML itself from
   checked content; HTML typed by anyone is never stored.
 - Notification emails send from mike@pinnaclepsychedelicleaders.com for now
   and never contain sensitive results. Any address can be emailed or invited

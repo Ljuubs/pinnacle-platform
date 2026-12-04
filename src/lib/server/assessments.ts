@@ -54,7 +54,9 @@ async function assignment(db: SupabaseClient, id: string): Promise<AssignmentRow
   if (!UUID.test(id)) throw new NotFoundError("No such assessment.");
   const result = await db
     .from("assignments")
-    .select("id, kind, question_set_id, subject_client_id, created_at, completed_at, campaign_id, subject:clients!assignments_subject_client_id_fkey(display_name)")
+    .select(
+      "id, kind, question_set_id, subject_client_id, created_at, completed_at, campaign_id, subject:clients!assignments_subject_client_id_fkey(display_name)",
+    )
     .eq("id", id)
     .maybeSingle();
   if (result.error) throw new Error(`Could not load the assessment: ${result.error.message}`);
@@ -67,7 +69,10 @@ async function scoringContent(db: SupabaseClient, questionSetId: string): Promis
   const [sections, domains, questions] = await Promise.all([
     db.from("sections").select("id, name, position"),
     db.from("domains").select("id, name, section_id, position, high_score_is_healthy"),
-    db.from("questions").select("id, code, domain_id, position, text, reverse_scored").eq("question_set_id", questionSetId),
+    db
+      .from("questions")
+      .select("id, code, domain_id, position, text, reverse_scored")
+      .eq("question_set_id", questionSetId),
   ]);
   return {
     sections: check(sections, "load the sections"),
@@ -122,7 +127,10 @@ export async function myAssessments(): Promise<MyAssessment[]> {
     db.rpc("assessment_progress"),
   ]);
   const counts = new Map(
-    (check(progress, "load your progress") as { assignment_id: string; answered: number; total: number }[]).map((p) => [p.assignment_id, p]),
+    (check(progress, "load your progress") as { assignment_id: string; answered: number; total: number }[]).map((p) => [
+      p.assignment_id,
+      p,
+    ]),
   );
   return (
     check(rows, "load your assessments") as unknown as {
@@ -171,7 +179,9 @@ export async function getSurvey(id: string): Promise<Survey> {
   const a = await assignment(db, id);
   const [c, savedRows] = await Promise.all([
     scoringContent(db, a.question_set_id),
-    a.completed_at ? Promise.resolve({ data: [], error: null }) : db.from("answers").select("question_id, answer").eq("assignment_id", a.id),
+    a.completed_at
+      ? Promise.resolve({ data: [], error: null })
+      : db.from("answers").select("question_id, answer").eq("assignment_id", a.id),
   ]);
   const codeOf = new Map(c.questions.map((q) => [q.id, q.code]));
   const saved: Record<string, number> = {};
@@ -190,7 +200,9 @@ export async function getSurvey(id: string): Promise<Survey> {
       .map((s) => ({
         name: s.name,
         needsStem: s.id === "inner-leadership",
-        questions: questions.filter((q) => sectionOf.get(q.domain_id) === s.id).map((q) => ({ code: q.code, text: q.text })),
+        questions: questions
+          .filter((q) => sectionOf.get(q.domain_id) === s.id)
+          .map((q) => ({ code: q.code, text: q.text })),
       }))
       .filter((s) => s.questions.length > 0),
     saved,
@@ -270,7 +282,10 @@ export interface ReportView extends PlainReport {
 export type ReportResult = ReportView | { notSubmitted: true } | { nothingOpen: true; clientName: string };
 
 /** One submitted assessment's report, limited to what this viewer may see, or null if nothing is open. */
-async function checkedReport(db: SupabaseClient, a: AssignmentRow): Promise<{ report: PlainReport; complete: boolean } | null> {
+async function checkedReport(
+  db: SupabaseClient,
+  a: AssignmentRow,
+): Promise<{ report: PlainReport; complete: boolean } | null> {
   const [content, answers, scores] = await Promise.all([
     reportContent(db, a.question_set_id),
     db.from("answers").select("question_id, answer").eq("assignment_id", a.id),

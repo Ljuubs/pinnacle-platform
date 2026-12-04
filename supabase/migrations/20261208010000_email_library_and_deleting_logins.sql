@@ -1,9 +1,9 @@
 -- Two changes from Mike's polish list (3 Dec 2026).
 --
 -- 1. An email template library (Mike, 3 Dec 2026). Admins change the
---    wording of the six built-in emails, add emails of their own, and make
---    merge tags. The app checks wording before saving (known merge tags
---    only, never results, the house terms).
+--    wording of the six built-in emails and add emails of their own. The
+--    app checks wording before saving (the platform's merge tags only,
+--    never results, the house terms).
 --
 --    Each email now also keeps the subject and text it was sent with, so
 --    the Emails page shows exactly what went out even after the wording
@@ -39,16 +39,6 @@ create table public.email_templates (
   check ((built_in is null) = (name is not null))
 );
 
--- Merge tags an Admin makes: a name and the text it stands for. The tags
--- the platform fills from its records are defined in the code.
-create table public.email_merge_tags (
-  name text primary key check (name ~ '^[a-z][a-z0-9 -]{0,29}$'),
-  value text not null check (btrim(value) <> '' and char_length(value) <= 300),
-  updated_by uuid references auth.users (id) on delete set null,
-  updated_by_name text,
-  updated_at timestamptz not null default now()
-);
-
 -- Who changed it and when is set here, never taken from the app.
 create function public.stamp_email_change()
 returns trigger
@@ -68,12 +58,7 @@ create trigger email_templates_stamp
 before insert or update on public.email_templates
 for each row execute function public.stamp_email_change();
 
-create trigger email_merge_tags_stamp
-before insert or update on public.email_merge_tags
-for each row execute function public.stamp_email_change();
-
 alter table public.email_templates enable row level security;
-alter table public.email_merge_tags enable row level security;
 
 -- Wording is not secret, and a password reset asked for on the sign-in page
 -- is sent while nobody is signed in, so anyone may read it. Only Admins
@@ -84,15 +69,9 @@ create policy "admins change email templates" on public.email_templates for upda
   using (public.is_admin()) with check (public.is_admin());
 create policy "admins delete email templates" on public.email_templates for delete to authenticated using (public.is_admin());
 
-create policy "anyone reads merge tags" on public.email_merge_tags for select to anon, authenticated using (true);
-create policy "admins add merge tags" on public.email_merge_tags for insert to authenticated with check (public.is_admin());
-create policy "admins change merge tags" on public.email_merge_tags for update to authenticated
-  using (public.is_admin()) with check (public.is_admin());
-create policy "admins delete merge tags" on public.email_merge_tags for delete to authenticated using (public.is_admin());
-
-revoke all on public.email_templates, public.email_merge_tags from anon, authenticated, service_role;
-grant select on public.email_templates, public.email_merge_tags to anon, authenticated;
-grant insert, update, delete on public.email_templates, public.email_merge_tags to authenticated;
+revoke all on public.email_templates from anon, authenticated, service_role;
+grant select on public.email_templates to anon, authenticated;
+grant insert, update, delete on public.email_templates to authenticated;
 -- The built-in marker never changes once a row exists.
 revoke update on public.email_templates from authenticated;
 grant update (name, subject, body) on public.email_templates to authenticated;

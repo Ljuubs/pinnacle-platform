@@ -125,7 +125,6 @@ export async function deliverPendingEmails(): Promise<DeliveryResult> {
                 },
                 settings.siteUrl,
                 library?.builtIn[e.kind],
-                library?.tags,
               );
         const messageId = await sendWithResend(
           settings.apiKey,

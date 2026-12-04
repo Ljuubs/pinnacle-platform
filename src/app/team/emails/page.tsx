@@ -1,6 +1,6 @@
 // Admins only: the notification emails. Whether sending is set up, the
 // template library (built-in emails and emails Admins add, each opening to
-// its own page), the merge tags, and every email recorded, one line each,
+// its own page), and every email recorded, one line each,
 // opening to show what it said and what happened.
 
 import Link from "next/link";
@@ -9,7 +9,6 @@ import { Suspense } from "react";
 import {
   BUILT_IN_GROUPS,
   BUILT_IN_NAME,
-  DATA_TAGS,
   renderEmail,
   recipientsOf,
   sampleEmail,
@@ -25,7 +24,6 @@ import { Frame, Loading } from "../../frame.tsx";
 import { sendWaitingEmails } from "../actions.ts";
 import { ResultForm } from "../forms.tsx";
 import { teamLinks } from "../nav.ts";
-import { MergeTags } from "./merge-tags.tsx";
 import { RowActions } from "./row-actions.tsx";
 
 export const metadata = { title: "Emails · Pinnacle" };
@@ -79,11 +77,11 @@ function StatusMark({ status }: { status: OutboxEmail["status"] }) {
   );
 }
 
-function LibraryRow({ email, siteUrl, custom }: { email: LibraryEmail; siteUrl: string; custom: Library["tags"] }) {
+function LibraryRow({ email, siteUrl }: { email: LibraryEmail; siteUrl: string }) {
   const builtIn = email.context !== "custom";
   let subject: string;
   try {
-    subject = sampleEmail(email.context, email, siteUrl, custom).subject;
+    subject = sampleEmail(email.context, email, siteUrl).subject;
   } catch {
     subject = email.subject;
   }
@@ -125,7 +123,7 @@ function TemplateLibrary({ library, siteUrl }: { library: Library; siteUrl: stri
             <h3 className="eyebrow mb-2">{group.title}</h3>
             <ul className="border-t border-ink/10">
               {group.kinds.map((kind: BuiltInKind) => (
-                <LibraryRow key={kind} email={library.builtIn[kind]} siteUrl={siteUrl} custom={library.tags} />
+                <LibraryRow key={kind} email={library.builtIn[kind]} siteUrl={siteUrl} />
               ))}
             </ul>
           </div>
@@ -143,54 +141,12 @@ function TemplateLibrary({ library, siteUrl }: { library: Library; siteUrl: stri
           ) : (
             <ul className="border-t border-ink/10">
               {library.added.map((e) => (
-                <LibraryRow key={e.id} email={e} siteUrl={siteUrl} custom={library.tags} />
+                <LibraryRow key={e.id} email={e} siteUrl={siteUrl} />
               ))}
             </ul>
           )}
         </div>
       </div>
-    </section>
-  );
-}
-
-function MergeTagSection({ library }: { library: Library }) {
-  return (
-    <section id="merge-tags" className="mb-16 scroll-mt-8">
-      <h2 className={heading}>Merge tags</h2>
-      <p className="mb-8 text-sm text-muted">
-        A merge tag is a name in curly brackets, such as {"{first name}"}, that is swapped for real text when an email
-        is sent. There are two kinds. The platform&rsquo;s own merge tags fill in each person&rsquo;s details from their
-        record, so they differ for every recipient. Your merge tags are shortcuts you set up once and reuse: some words,
-        a web address or a file. They read the same for everyone.
-      </p>
-      <details className="group mb-8">
-        <summary className="eyebrow mb-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-          <span aria-hidden className="mr-2 inline-block transition-transform group-open:rotate-90">
-            ›
-          </span>
-          Filled in by the platform ({DATA_TAGS.length})
-        </summary>
-        <ul className="border-t border-ink/10">
-          {DATA_TAGS.map((d) => (
-            <li
-              key={d.tag}
-              className="grid gap-1 border-b border-ink/10 py-1.5 text-sm sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-2 sm:px-2"
-            >
-              <span className="merge-tag-chip self-start justify-self-start">{`{${d.tag}}`}</span>
-              <span className="text-muted">{d.meaning}</span>
-            </li>
-          ))}
-        </ul>
-      </details>
-      <h3 className="eyebrow mb-2">Your merge tags</h3>
-      <MergeTags
-        tags={library.tags.map((t) => ({
-          name: t.name,
-          value: t.value,
-          kind: t.kind ?? "text",
-          fileName: t.fileName ?? null,
-        }))}
-      />
     </section>
   );
 }
@@ -298,7 +254,6 @@ function Recorded({
                         },
                         siteUrl,
                         library.builtIn[e.kind as EmailKind],
-                        library.tags,
                       ),
                       exact: false,
                     };
@@ -404,7 +359,6 @@ async function Emails({ page, perPage, done }: { page: number; perPage: number; 
         <p className="mt-2 text-muted">Emails never contain scores or results, only a link to sign in at {siteUrl}.</p>
       </section>
       <TemplateLibrary library={library} siteUrl={siteUrl} />
-      <MergeTagSection library={library} />
       <div id="recorded">
         <Recorded
           emails={emails}

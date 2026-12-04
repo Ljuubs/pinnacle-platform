@@ -7,7 +7,7 @@ import { Suspense } from "react";
 
 import { readEmailSettings } from "@/lib/email/settings.ts";
 import { NEW_TEMPLATE, recipientsOf } from "@/lib/email/templates.ts";
-import { libraryEmail, loadLibrary, sendChoices } from "@/lib/server/library.ts";
+import { libraryEmail, sendChoices } from "@/lib/server/library.ts";
 import { requireAdmin } from "@/lib/server/session.ts";
 
 import { longDate } from "../../../format.ts";
@@ -23,7 +23,7 @@ export const metadata = { title: "Email · Pinnacle" };
 const section = "mt-16 border-t border-ink/15 pt-8";
 
 async function NewEmail() {
-  const library = await loadLibrary();
+  await requireAdmin();
   const { siteUrl } = readEmailSettings(process.env);
   return (
     <>
@@ -32,14 +32,7 @@ async function NewEmail() {
       <p className="mb-10 text-sm text-muted">
         Once it is in the library, you can send it to a cohort, or some of its members, from its page.
       </p>
-      <EmailEditor
-        id="new"
-        context="custom"
-        initialName=""
-        initial={NEW_TEMPLATE}
-        siteUrl={siteUrl}
-        custom={library.tags}
-      />
+      <EmailEditor id="new" context="custom" initialName="" initial={NEW_TEMPLATE} siteUrl={siteUrl} />
     </>
   );
 }
@@ -47,7 +40,7 @@ async function NewEmail() {
 async function OneEmail({ id, done }: { id: string; done?: string }) {
   const found = await libraryEmail(id);
   if (!found) notFound();
-  const { email, library } = found;
+  const { email } = found;
   const { siteUrl } = readEmailSettings(process.env);
   const builtIn = email.context !== "custom";
   const choices = builtIn ? null : await sendChoices();
@@ -74,14 +67,7 @@ async function OneEmail({ id, done }: { id: string; done?: string }) {
           Added to the library.
         </p>
       )}
-      <EmailEditor
-        id={email.id}
-        context={email.context}
-        initialName={email.name}
-        initial={email}
-        siteUrl={siteUrl}
-        custom={library.tags}
-      />
+      <EmailEditor id={email.id} context={email.context} initialName={email.name} initial={email} siteUrl={siteUrl} />
 
       {choices && (
         <section className={section}>

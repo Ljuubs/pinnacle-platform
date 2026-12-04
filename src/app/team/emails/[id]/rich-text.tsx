@@ -1,17 +1,20 @@
 "use client";
 
 // The formatting editor for an email's message: bold, italic, underline,
-// three text sizes, bulleted and numbered lists, links, merge tags and
-// buttons. Built on Tiptap (open source). It edits the document format in
+// three text sizes, bulleted and numbered lists, links, attached files
+// (a link to download them), client details and buttons. Built on Tiptap (open source). It edits the document format in
 // src/lib/email/doc.ts; the server checks that document again on saving.
 
 import { mergeAttributes, Mark, Node } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { NodeSelection } from "@tiptap/pm/state";
-import { forwardRef, useImperativeHandle, useState } from "react";
+import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 
 import { BUTTON_TARGETS, type ButtonTarget, type Doc } from "@/lib/email/doc.ts";
+import { EMAIL_FILE } from "@/lib/email/templates.ts";
+
+import { attachEmailFile } from "../../actions.ts";
 
 const MergeTag = Node.create({
   name: "mergeTag",
@@ -196,14 +199,71 @@ function LinkBar({ editor, onClose }: { editor: Editor; onClose: () => void }) {
   );
 }
 
+/**
+ * "Attach file": uploads the chosen file, then links the selected words to it
+ * (or, with nothing selected, adds the file's name as the link).
+ */
+function AttachFile({ editor, onStatus }: { editor: Editor; onStatus: (s: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const choose = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > EMAIL_FILE.maxBytes) {
+      onStatus(
+        `A file can be at most ${EMAIL_FILE.maxBytes / 1024 / 1024} MB; that one is ${(file.size / 1024 / 1024).toFixed(1)} MB.`,
+      );
+      return;
+    }
+    const { from, to, empty } = editor.state.selection;
+    setBusy(true);
+    onStatus(`Attaching ${file.name}…`);
+    const form = new FormData();
+    form.set("file", file);
+    const r = await attachEmailFile(form).catch(
+      () => ({ error: "The file could not be attached. Try again." }) as const,
+    );
+    setBusy(false);
+    if (input.current) input.current.value = "";
+    if (!("url" in r) || !r.url) {
+      onStatus(r.error ?? "The file could not be attached.");
+      return;
+    }
+    const chain = editor.chain().focus().setTextSelection({ from, to });
+    if (empty)
+      chain
+        .insertContent({ type: "text", text: r.name ?? file.name, marks: [{ type: "link", attrs: { href: r.url } }] })
+        .run();
+    else chain.setLink({ href: r.url }).run();
+    onStatus(`Attached ${r.name ?? file.name}. In the email it is a link to download it.`);
+  };
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept={EMAIL_FILE.accept}
+        className="hidden"
+        aria-hidden
+        tabIndex={-1}
+        onChange={(e) => void choose(e.currentTarget.files?.[0])}
+      />
+      <ToolButton label="Attach a file to the selected words" on={() => input.current?.click()}>
+        {busy ? "Attaching…" : "Attach file"}
+      </ToolButton>
+    </>
+  );
+}
+
 function Toolbar({
   editor,
   linking,
   setLinking,
+  onStatus,
 }: {
   editor: Editor;
   linking: boolean;
   setLinking: (fn: (v: boolean) => boolean) => void;
+  onStatus: (s: string) => void;
 }) {
   const state = useEditorState({
     editor,
@@ -259,6 +319,7 @@ function Toolbar({
       <ToolButton label="Link" active={state.link || linking} on={() => setLinking((v) => !v)}>
         Link
       </ToolButton>
+      <AttachFile editor={editor} onStatus={onStatus} />
       <ToolButton
         label="Add a button"
         on={() =>
@@ -286,6 +347,7 @@ function Toolbar({
 export const RichText = forwardRef<RichTextHandle, { initial: Doc; onChange: (doc: Doc) => void; onFocus: () => void }>(
   function RichText({ initial, onChange, onFocus }, ref) {
     const [linking, setLinking] = useState(false);
+    const [status, setStatus] = useState("");
     const editor = useEditor({
       immediatelyRender: false,
       extensions: [
@@ -320,7 +382,18 @@ export const RichText = forwardRef<RichTextHandle, { initial: Doc; onChange: (do
     if (!editor) return <div className="field min-h-80" aria-busy />;
     return (
       <div className="border border-ink/25 bg-panel focus-within:border-ink">
-        <Toolbar editor={editor} linking={linking} setLinking={setLinking} />
+        <Toolbar editor={editor} linking={linking} setLinking={setLinking} onStatus={setStatus} />
+        {status && (
+          <p
+            role="status"
+            className="flex items-baseline justify-between gap-3 border-b border-ink/15 bg-ink/[0.03] px-3 py-2 text-xs"
+          >
+            {status}
+            <button type="button" onClick={() => setStatus("")} className="text-muted link">
+              Close
+            </button>
+          </p>
+        )}
         {linking && <LinkBar editor={editor} onClose={() => setLinking(false)} />}
         <EditorContent editor={editor} />
         <ButtonSettings editor={editor} />

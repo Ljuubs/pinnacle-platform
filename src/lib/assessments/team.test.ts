@@ -368,40 +368,8 @@ describe("team management", { skip: skipDatabase }, () => {
     as(mike, "delete from public.email_templates where built_in = 'reminder'");
     assert.equal(psql("select count(*) from public.email_templates"), "0");
 
-    // Merge tags.
-    refused(
-      () => as(coach, "insert into public.email_merge_tags (name, value) values ('booking', 'x')"),
-      /row-level security/,
-    );
-    refused(() => as(mike, "insert into public.email_merge_tags (name, value) values ('Booking!', 'x')"), /check/);
-    as(mike, "insert into public.email_merge_tags (name, value) values ('booking link', 'https://example.com')");
-    assert.equal(psql("select updated_by_name from public.email_merge_tags"), "Mike Ljubsa");
-    // A merge tag pointing to a web address or a file must be one.
-    refused(
-      () => as(mike, "insert into public.email_merge_tags (name, value, kind) values ('site', 'http://x.org', 'link')"),
-      /check/,
-    );
-    refused(
-      () =>
-        as(
-          mike,
-          "insert into public.email_merge_tags (name, value, kind) values ('guide', 'https://x.org/a.pdf', 'file')",
-        ),
-      /check/,
-    );
-    refused(
-      () =>
-        as(
-          mike,
-          "insert into public.email_merge_tags (name, value, kind, file_name, file_path) values ('guide', 'https://x.org/a.pdf', 'file', 'a.pdf', '../etc/passwd')",
-        ),
-      /check/,
-    );
-    as(
-      mike,
-      "insert into public.email_merge_tags (name, value, kind, file_name, file_path) values ('guide', 'https://x.org/a.pdf', 'file', 'Guide.pdf', 'abc-1/Guide.pdf')",
-    );
-    as(mike, "delete from public.email_merge_tags");
+    // Admins add no merge tags of their own (Mike, 3 Dec 2026).
+    assert.equal(psql("select to_regclass('public.email_merge_tags') is null"), "t");
   });
 
   test("sending an added email: Admins only, to cohort members with a login only", () => {

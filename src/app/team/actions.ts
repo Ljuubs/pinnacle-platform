@@ -35,10 +35,9 @@ import { retryPendingEmails } from "@/lib/server/email.ts";
 import { ReleaseError, releaseReport, sendReminder, withdrawReport } from "@/lib/server/releases.ts";
 import {
   deleteLibraryEmail,
-  deleteMergeTag,
   LibraryError,
   saveLibraryEmail,
-  saveMergeTag,
+  uploadEmailFile,
   sendLibraryEmail,
 } from "@/lib/server/library.ts";
 
@@ -296,32 +295,17 @@ export async function deleteEmail(_previous: FormResult, form: FormData): Promis
   redirect(`/team/emails?done=${/^[a-z_]+$/.test(id) ? "restored" : "deleted"}`);
 }
 
-export async function saveTag(_previous: FormResult, form: FormData): Promise<FormResult> {
-  const result = await attempt(async () => {
-    const kind = text(form, "kind");
-    const file = form.get("file");
-    await saveMergeTag(
-      {
-        name: text(form, "name"),
-        value: text(form, "value"),
-        kind: kind === "link" || kind === "file" ? kind : "text",
-      },
-      text(form, "isNew") === "1",
-      file instanceof File ? file : null,
-    );
-    return "Saved.";
-  });
-  revalidatePath("/team/emails");
-  return result;
-}
-
-export async function deleteTag(_previous: FormResult, form: FormData): Promise<FormResult> {
-  const result = await attempt(async () => {
-    await deleteMergeTag(text(form, "name"));
-    return "Deleted.";
-  });
-  revalidatePath("/team/emails");
-  return result;
+/** Stores a file chosen in the email editor; the editor links the selected words to it. */
+export async function attachEmailFile(form: FormData): Promise<{ url?: string; name?: string; error?: string }> {
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a file." };
+  try {
+    return await uploadEmailFile(file);
+  } catch (error) {
+    if (error instanceof LibraryError) return { error: error.message };
+    console.error(error);
+    return { error: "The file could not be attached. Try again." };
+  }
 }
 
 export async function sendFromLibrary(_previous: FormResult, form: FormData): Promise<FormResult> {

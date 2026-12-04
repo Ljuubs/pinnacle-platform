@@ -8,7 +8,9 @@
 // Admins can also add their own emails to the library (Mike, 3 Dec 2026).
 // Each email is a subject and a message written in the formatting editor
 // (see doc.ts), with merge tags filled in for each person: data tags read
-// the platform's records; custom tags hold text an Admin has saved.
+// the platform's records. Admins add no merge tags of their own (Mike,
+// 3 Dec 2026): words and links are typed in the editor, and files are
+// attached there as links.
 
 import { longDate } from "../campaigns/status.ts";
 import {
@@ -228,22 +230,7 @@ export const DATA_TAGS: { tag: string; meaning: string; usableIn: Context[] }[] 
   { tag: "cohort dates", meaning: "The cohort’s dates, such as 18 to 24 January 2027.", usableIn: ["custom"] },
 ];
 
-/** A merge tag an Admin has made, with the text it stands for. */
-export type CustomTagKind = "text" | "link" | "file";
-
-export interface CustomTag {
-  name: string;
-  /** The text; or the web address of a link or a file. */
-  value: string;
-  /** Text (the default), a web address, or an uploaded file. */
-  kind?: CustomTagKind;
-  /** For a file: its name, which the email shows as the link. */
-  fileName?: string | null;
-}
-
-export const CUSTOM_TAG_LIMITS = { name: 30, value: 300, fileName: 120 };
-
-/** Files an Admin may upload for a merge tag: common documents and images, up to 4 MB. */
+/** Files an Admin may attach in the editor: common documents and images, up to 4 MB. */
 export const EMAIL_FILE = {
   maxBytes: 4 * 1024 * 1024,
   types: {
@@ -262,41 +249,12 @@ export const EMAIL_FILE = {
     "image/webp": "image",
   } as Record<string, string>,
   accept: ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.png,.jpg,.jpeg,.gif,.webp",
+  nameLimit: 120,
 };
 
-/** Problems with a custom merge tag an Admin wants to save. */
-export function checkCustomTag(tag: CustomTag): string[] {
-  const problems: string[] = [];
-  if (!/^[a-z][a-z0-9 -]{0,29}$/.test(tag.name))
-    problems.push(
-      "A merge tag’s name uses lower-case letters, numbers, spaces or hyphens (at most 30), starting with a letter.",
-    );
-  if (DATA_TAGS.some((d) => d.tag === tag.name))
-    problems.push(`{${tag.name}} is already a merge tag the platform fills in.`);
-  const kind = tag.kind ?? "text";
-  const value = tag.value.trim();
-  if (kind === "text") {
-    if (!value) problems.push("Give the merge tag the words it points to.");
-    if (/[{}]/.test(value)) problems.push("The words cannot contain curly brackets.");
-    problems.push(...wordingProblems(value));
-  } else if (kind === "link") {
-    if (!/^https:\/\/[^\s/$.?#][^\s]*$/i.test(value))
-      problems.push("A web address starts with https://, for example https://calendly.com/pinnacle.");
-  } else if (kind === "file") {
-    const name = tag.fileName?.trim() ?? "";
-    if (!name) problems.push("Choose a file to upload.");
-    if (name.length > CUSTOM_TAG_LIMITS.fileName)
-      problems.push(`The file’s name is at most ${CUSTOM_TAG_LIMITS.fileName} characters.`);
-    if (/[{}<>]/.test(name)) problems.push("The file’s name cannot contain brackets.");
-    if (value && !/^https?:\/\//.test(value)) problems.push("The file could not be stored.");
-  } else problems.push("Choose words, a web address or a file.");
-  if (value.length > CUSTOM_TAG_LIMITS.value) problems.push(`That is at most ${CUSTOM_TAG_LIMITS.value} characters.`);
-  return problems;
-}
-
 /** The merge tags an email may use. */
-export function tagsFor(context: Context, custom: CustomTag[]): string[] {
-  return [...DATA_TAGS.filter((d) => d.usableIn.includes(context)).map((d) => d.tag), ...custom.map((c) => c.name)];
+export function tagsFor(context: Context): string[] {
+  return DATA_TAGS.filter((d) => d.usableIn.includes(context)).map((d) => d.tag);
 }
 
 // ---- Checking
@@ -314,7 +272,7 @@ function wordingProblems(words: string): string[] {
 }
 
 /** Problems with an email an Admin wants to save, in plain words; empty when it can be saved. The message must already be clean (cleanDoc). */
-export function checkTemplate(context: Context, t: Template, custom: CustomTag[], name?: string): string[] {
+export function checkTemplate(context: Context, t: Template, name?: string): string[] {
   const problems: string[] = [];
   if (name !== undefined && !name.trim()) problems.push("Give the email a name.");
   if (name !== undefined && name.length > 80) problems.push("The name is at most 80 characters.");
@@ -323,7 +281,7 @@ export function checkTemplate(context: Context, t: Template, custom: CustomTag[]
   if (/[\r\n]/.test(t.subject)) problems.push("The subject must be one line.");
   const text = plainText(t.body);
   if (!text.replace(/\{[^{}]*\}/g, "").trim()) problems.push("Write a message.");
-  const allowed = new Set(tagsFor(context, custom));
+  const allowed = new Set(tagsFor(context));
   const subjectTags = [...t.subject.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]);
   const unknown = [...new Set([...subjectTags, ...tagsIn(t.body)])].filter((tag) => !allowed.has(tag));
   if (unknown.length)
@@ -385,7 +343,7 @@ function cohortDates(d: { startsOn: string; endsOn: string | null }): string {
   return `${a} to ${b}`;
 }
 
-function values(f: Fill, custom: CustomTag[]): (tag: string) => string {
+function values(f: Fill): (tag: string) => string {
   return (tag) => {
     switch (tag) {
       case "first name":
@@ -404,36 +362,20 @@ function values(f: Fill, custom: CustomTag[]): (tag: string) => string {
         return f.cohortName ?? "";
       case "cohort dates":
         return f.cohortDates ? cohortDates(f.cohortDates) : "";
-      default: {
-        const c = custom.find((t) => t.name === tag);
-        if (!c) return "";
-        return c.kind === "file" ? (c.fileName ?? "the file") : c.value;
-      }
+      default:
+        return "";
     }
   };
 }
 
-/** Where a merge tag that is a web address or a file leads; "" for text. */
-function hrefs(custom: CustomTag[]): (tag: string) => string {
-  return (tag) => {
-    const c = custom.find((t) => t.name === tag);
-    return c && (c.kind === "link" || c.kind === "file") ? c.value : "";
-  };
-}
-
 /** Builds one email from a template. links says where each kind of button leads. */
-export function build(
-  t: Template,
-  f: Fill,
-  custom: CustomTag[],
-  links: (target: ButtonTarget, url: string) => string,
-): Email {
-  const value = values(f, custom);
+export function build(t: Template, f: Fill, links: (target: ButtonTarget, url: string) => string): Email {
+  const value = values(f);
   const subject = t.subject
     .replace(/\{([^{}]*)\}/g, (_, tag: string) => titleCase(value(tag)))
     .replace(/\s+/g, " ")
     .trim();
-  return { subject, ...render(t.body, { values: value, link: links, href: hrefs(custom) }) };
+  return { subject, ...render(t.body, { values: value, link: links }) };
 }
 
 /** Where buttons lead, on the platform at siteUrl. */
@@ -459,23 +401,17 @@ export function renderEmail(
   facts: EmailFacts,
   siteUrl: string,
   template: Template = DEFAULT_TEMPLATES[facts.kind],
-  custom: CustomTag[] = [],
 ): Email {
   return build(
     template,
     { toName: facts.toName, clientName: facts.clientName, assessmentKind: facts.assessmentKind, dueOn: facts.dueOn },
-    custom,
     siteLinks(siteUrl),
   );
 }
 
 /** Builds one login email. */
-export function renderLoginEmail(
-  facts: LoginEmailFacts,
-  template: Template = DEFAULT_TEMPLATES[facts.kind],
-  custom: CustomTag[] = [],
-): Email {
-  return build(template, { toName: facts.toName, linkHours: facts.validForHours }, custom, (target, url) =>
+export function renderLoginEmail(facts: LoginEmailFacts, template: Template = DEFAULT_TEMPLATES[facts.kind]): Email {
+  return build(template, { toName: facts.toName, linkHours: facts.validForHours }, (target, url) =>
     target === "login-link" ? facts.link : siteLinks(new URL(facts.link).origin)(target, url),
   );
 }
@@ -485,7 +421,6 @@ export function sampleEmail(
   context: Context,
   t: Template,
   siteUrl: string,
-  custom: CustomTag[],
   assessmentKind: "pre" | "post" = "pre",
 ): Email {
   const toName = context === "submitted" ? "Mike Ljubsa" : "Avery Fairbrook";
@@ -500,7 +435,6 @@ export function sampleEmail(
       cohortName: "Summit January 2027",
       cohortDates: { startsOn: "2027-01-18", endsOn: "2027-01-24" },
     },
-    custom,
     siteLinks(siteUrl, `${siteUrl}/set-password`),
   );
 }

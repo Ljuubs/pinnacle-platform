@@ -5,7 +5,6 @@ import { readEmailSettings } from "./settings.ts";
 import { button, cleanDoc, doc, DocError, para } from "./doc.ts";
 import {
   BUILT_IN_KINDS,
-  checkCustomTag,
   checkTemplate,
   DEFAULT_TEMPLATES,
   EMAIL_KINDS,
@@ -13,7 +12,6 @@ import {
   renderEmail,
   renderLoginEmail,
   sampleEmail,
-  type CustomTag,
   type EmailFacts,
   type LoginEmailKind,
   type Template,
@@ -140,15 +138,13 @@ describe("email settings", () => {
 });
 
 describe("the template library", () => {
-  const custom = [{ name: "immersion venue", value: "the Villa" }];
-
   test("the original wording passes its own checks", () => {
-    for (const kind of BUILT_IN_KINDS) assert.deepEqual(checkTemplate(kind, DEFAULT_TEMPLATES[kind], []), [], kind);
+    for (const kind of BUILT_IN_KINDS) assert.deepEqual(checkTemplate(kind, DEFAULT_TEMPLATES[kind]), [], kind);
   });
 
   test("an edited message: formatting, lists, links, buttons and merge tags", () => {
     const template = {
-      subject: "Welcome, {first name}: Your {pre-program} Questions at {immersion venue}",
+      subject: "Welcome, {first name}: Your {pre-program} Questions for {cohort name}",
       body: cleanDoc({
         type: "doc",
         content: [
@@ -187,8 +183,8 @@ describe("the template library", () => {
         ],
       }),
     };
-    const email = sampleEmail("custom", template, "https://site.example", custom, "post");
-    assert.equal(email.subject, "Welcome, Avery: Your Post-Program Questions at The Villa");
+    const email = sampleEmail("custom", template, "https://site.example", "post");
+    assert.equal(email.subject, "Welcome, Avery: Your Post-Program Questions for Summit January 2027");
     assert.match(email.html, /<strong>Please read <\/strong>/);
     assert.match(email.html, /<a href="https:\/\/example\.org\/a\?b=1&amp;c=2"[^>]*><em>this<\/em><\/a>/);
     assert.match(email.html, /font-size:19px">  ?&lt;script&gt;/);
@@ -232,88 +228,51 @@ describe("the template library", () => {
   test("checks refuse unknown merge tags, results and the forbidden words, and keep login links to login emails", () => {
     const base = DEFAULT_TEMPLATES.invitation;
     const withPara = (text: string) => ({ ...base, body: doc(para(text), button("Go", "sign-in")) });
+    assert.match(checkTemplate("invitation", withPara("Your {score} is ready")).join(" "), /\{score\} cannot be used/);
     assert.match(
-      checkTemplate("invitation", withPara("Your {score} is ready"), []).join(" "),
-      /\{score\} cannot be used/,
-    );
-    assert.match(
-      checkTemplate("invitation", withPara("Dear {client name}"), []).join(" "),
+      checkTemplate("invitation", withPara("Dear {client name}")).join(" "),
       /\{client name\} cannot be used/,
     );
-    assert.deepEqual(checkTemplate("invitation", withPara("At {immersion venue}"), custom), []);
-    assert.match(checkTemplate("invitation", { ...base, subject: " " }, []).join(" "), /Subject cannot be empty/);
     assert.match(
-      checkTemplate("invitation", withPara("Your scores are inside."), []).join(" "),
-      /never mention scores/,
+      checkTemplate("invitation", withPara("At {immersion venue}")).join(" "),
+      /\{immersion venue\} cannot be used/,
     );
-    assert.match(checkTemplate("custom", withPara("Before the retreat"), [], "Note").join(" "), /immersions/);
-    assert.match(checkTemplate("custom", withPara("Psychedelic-assisted"), [], "Note").join(" "), /enhanced/);
-    assert.match(checkTemplate("custom", withPara("Hello"), [], " ").join(" "), /Give the email a name/);
-    assert.match(checkTemplate("password_reset", withPara("Hello"), []).join(" "), /personal link/);
+    assert.match(checkTemplate("invitation", { ...base, subject: " " }).join(" "), /Subject cannot be empty/);
+    assert.match(checkTemplate("invitation", withPara("Your scores are inside.")).join(" "), /never mention scores/);
+    assert.match(checkTemplate("custom", withPara("Before the retreat"), "Note").join(" "), /immersions/);
+    assert.match(checkTemplate("custom", withPara("Psychedelic-assisted"), "Note").join(" "), /enhanced/);
+    assert.match(checkTemplate("custom", withPara("Hello"), " ").join(" "), /Give the email a name/);
+    assert.match(checkTemplate("password_reset", withPara("Hello")).join(" "), /personal link/);
     assert.match(
-      checkTemplate("custom", { ...withPara("Hi"), body: doc(para("Hi"), button("Go", "login-link")) }, [], "x").join(
-        " ",
-      ),
+      checkTemplate("custom", { ...withPara("Hi"), body: doc(para("Hi"), button("Go", "login-link")) }, "x").join(" "),
       /Only the login emails/,
     );
     assert.match(
-      checkTemplate("custom", { ...withPara("Hi"), subject: "Hi {first name" }, [], "x").join(" "),
+      checkTemplate("custom", { ...withPara("Hi"), subject: "Hi {first name" }, "x").join(" "),
       /curly bracket/,
     );
   });
 
-  test("custom merge tags: plain names, not the platform's own, no forbidden words", () => {
-    assert.deepEqual(checkCustomTag({ name: "immersion venue", value: "the Villa" }), []);
-    assert.match(checkCustomTag({ name: "First name", value: "x" }).join(" "), /lower-case/);
-    assert.match(checkCustomTag({ name: "due date", value: "x" }).join(" "), /already a merge tag/);
-    assert.match(checkCustomTag({ name: "venue", value: "" }).join(" "), /words it points to/);
-    assert.match(checkCustomTag({ name: "venue", value: "the retreat" }).join(" "), /immersions/);
-  });
-
-  test("merge tags can point to a web address or a file", () => {
-    const link = (value: string) => checkCustomTag({ name: "booking", kind: "link", value });
-    assert.deepEqual(link("https://calendly.com/pinnacle"), []);
-    assert.match(link("http://calendly.com/pinnacle").join(" "), /https:\/\//);
-    assert.match(link("calendly.com").join(" "), /https:\/\//);
-    assert.match(link("javascript:alert(1)").join(" "), /https:\/\//);
-    const file = (fileName: string) =>
-      checkCustomTag({ name: "guide", kind: "file", value: "https://x/y.pdf", fileName });
-    assert.deepEqual(file("Summit guide.pdf"), []);
-    assert.match(file("").join(" "), /Choose a file/);
-    assert.match(file("<b>.pdf").join(" "), /brackets/);
-  });
-
-  test("a web address or file merge tag becomes a link; words stay words", () => {
-    const body = {
+  test("an attached file is a link to download it", () => {
+    const body = cleanDoc({
       type: "doc",
       content: [
         {
           type: "paragraph",
           content: [
-            { type: "text", text: "Book: " },
-            { type: "mergeTag", attrs: { tag: "booking" } },
-            { type: "text", text: ". Read " },
-            { type: "mergeTag", attrs: { tag: "guide" } },
-            { type: "text", text: " at " },
-            { type: "mergeTag", attrs: { tag: "venue" } },
+            { type: "text", text: "Read " },
+            {
+              type: "text",
+              text: "the Summit guide",
+              marks: [{ type: "link", attrs: { href: "https://files.example/abc/guide.pdf" } }],
+            },
           ],
         },
       ],
-    } as Template["body"];
-    const custom: CustomTag[] = [
-      { name: "booking", kind: "link", value: "https://calendly.com/pinnacle" },
-      { name: "guide", kind: "file", value: "https://files.example/abc/guide.pdf", fileName: "Summit guide.pdf" },
-      { name: "venue", value: "the Villa" },
-    ];
-    const email = sampleEmail("custom", { subject: "Hi", body }, "https://pinnacle.example", custom);
-    assert.match(
-      email.html,
-      /<a [^>]*href="https:\/\/calendly\.com\/pinnacle"[^>]*>https:\/\/calendly\.com\/pinnacle<\/a>/,
-    );
-    assert.match(email.html, /<a [^>]*href="https:\/\/files\.example\/abc\/guide\.pdf"[^>]*>Summit guide\.pdf<\/a>/);
-    assert.match(email.html, / at the Villa/);
-    assert.doesNotMatch(email.html, /href="the Villa"/);
-    assert.match(email.text, /Read Summit guide\.pdf \(https:\/\/files\.example\/abc\/guide\.pdf\)/);
+    });
+    const email = sampleEmail("custom", { subject: "Hi", body }, "https://pinnacle.example");
+    assert.match(email.html, /<a href="https:\/\/files\.example\/abc\/guide\.pdf"[^>]*>the Summit guide<\/a>/);
+    assert.match(email.text, /Read the Summit guide \(https:\/\/files\.example\/abc\/guide\.pdf\)/);
   });
 
   test("a reset asked for on the sign-in page greets with Hello", () => {

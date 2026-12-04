@@ -93,7 +93,6 @@ export async function sendLoginLink(
         validForHours: opts.kind === "password_reset" ? LOGIN_LINK_HOURS : null,
       },
       library.builtIn[opts.kind],
-      library.tags,
     );
     const key = `pinnacle-login-${opts.recordId ?? crypto.randomUUID()}`;
     await sendWithResend(settings.apiKey, settings.from, opts.email, email, key);

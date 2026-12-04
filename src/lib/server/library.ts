@@ -1,6 +1,6 @@
 // The email template library: the six built-in emails (with any wording an
 // Admin has saved instead of the original), the emails Admins have added,
-// and the custom merge tags. Server only.
+// and files attached in the editor. Server only.
 
 import "server-only";
 
@@ -10,8 +10,6 @@ import {
   build,
   BUILT_IN_KINDS,
   BUILT_IN_NAME,
-  checkCustomTag,
-  CUSTOM_TAG_LIMITS,
   EMAIL_FILE,
   checkTemplate,
   DEFAULT_TEMPLATES,
@@ -19,7 +17,6 @@ import {
   siteLinks,
   type BuiltInKind,
   type Context,
-  type CustomTag,
   type Template,
 } from "../email/templates.ts";
 import { deliverPendingEmails } from "./email.ts";
@@ -40,7 +37,6 @@ export interface LibraryEmail extends Template {
 export interface Library {
   builtIn: Record<BuiltInKind, LibraryEmail>;
   added: LibraryEmail[];
-  tags: (CustomTag & { edited: { by: string | null; at: string } })[];
 }
 
 export class LibraryError extends Error {
@@ -70,21 +66,14 @@ export async function loadLibrary(db?: SupabaseClient): Promise<Library> {
       { id: k, context: k, name: BUILT_IN_NAME[k], ...DEFAULT_TEMPLATES[k], edited: null },
     ]),
   ) as Record<BuiltInKind, LibraryEmail>;
-  const library: Library = { builtIn, added: [], tags: [] };
+  const library: Library = { builtIn, added: [] };
   try {
     const connection = db ?? (await userDatabase());
-    const [rows, tags] = await Promise.all([
-      connection
-        .from("email_templates")
-        .select("id, built_in, name, subject, body, updated_by_name, updated_at")
-        .order("created_at"),
-      connection
-        .from("email_merge_tags")
-        .select("name, value, kind, file_name, updated_by_name, updated_at")
-        .order("name"),
-    ]);
+    const rows = await connection
+      .from("email_templates")
+      .select("id, built_in, name, subject, body, updated_by_name, updated_at")
+      .order("created_at");
     if (rows.error) throw new Error(rows.error.message);
-    if (tags.error) throw new Error(tags.error.message);
     for (const r of (rows.data ?? []) as Row[]) {
       const body = safeDoc(r.body);
       if (!body) continue;
@@ -101,13 +90,6 @@ export async function loadLibrary(db?: SupabaseClient): Promise<Library> {
           edited,
         });
     }
-    library.tags = (tags.data ?? []).map((t) => ({
-      name: t.name,
-      value: t.value,
-      kind: t.kind ?? "text",
-      fileName: t.file_name,
-      edited: { by: t.updated_by_name, at: t.updated_at },
-    }));
   } catch (error) {
     console.error(
       `Could not read the email library; using the original wording: ${error instanceof Error ? error.message : String(error)}`,
@@ -154,7 +136,7 @@ export async function saveLibraryEmail(
   if (!builtIn && id !== "new" && !library.added.some((e) => e.id === id))
     throw new LibraryError("There is no such email.");
   const name = builtIn ? undefined : input.name.trim();
-  const problems = checkTemplate(builtIn ? id : "custom", template, library.tags, name);
+  const problems = checkTemplate(builtIn ? id : "custom", template, name);
   if (problems.length) throw new LibraryError(problems.join(" "));
 
   if (builtIn) {
@@ -231,82 +213,19 @@ export function checkEmailFile(file: { name: string; size: number; type: string 
 }
 
 /**
- * Admins: saves a custom merge tag: a new one, or new words, web address or
- * file for one. A file is uploaded first; if the merge tag then cannot be
- * saved, the upload is removed again. A replaced file is removed.
+ * Admins: stores a file to attach in an email and returns its link. In the
+ * editor the selected words become a link to it. Anyone with the link can
+ * download the file, so it is for material meant to be shared, never results.
  */
-export async function saveMergeTag(tag: CustomTag, isNew: boolean, file?: File | null): Promise<void> {
+export async function uploadEmailFile(file: File): Promise<{ url: string; name: string }> {
   await requireAdmin();
-  const name = tag.name.trim().toLowerCase().replace(/\s+/g, " ");
-  const db = await userDatabase();
-
-  let kind = tag.kind ?? "text";
-  let oldPath: string | null = null;
-  if (!isNew) {
-    const existing = await db.from("email_merge_tags").select("kind, file_path").eq("name", name).maybeSingle();
-    if (existing.error) throw new LibraryError(`The merge tag could not be saved: ${existing.error.message}`);
-    if (!existing.data) throw new LibraryError(`There is no merge tag called {${name}}.`);
-    kind = existing.data.kind;
-    oldPath = existing.data.file_path;
-  }
-
-  const upload = kind === "file" && file && file.size > 0 ? file : null;
-  const clean: CustomTag = {
-    name,
-    kind,
-    value: kind === "file" ? "https://pending" : tag.value.trim(),
-    fileName: kind === "file" ? (upload?.name ?? "").trim().slice(0, CUSTOM_TAG_LIMITS.fileName) : null,
-  };
-  const problems = checkCustomTag(clean);
-  if (upload) problems.push(...checkEmailFile(upload));
+  const problems = checkEmailFile(file);
   if (problems.length) throw new LibraryError(problems.join(" "));
-
-  let path: string | null = null;
-  if (upload) {
-    path = `${crypto.randomUUID()}/${storedName(upload.name)}`;
-    const stored = await db.storage.from(FILE_BUCKET).upload(path, upload, { contentType: upload.type });
-    if (stored.error) throw new LibraryError(`The file could not be uploaded: ${stored.error.message}`);
-    clean.value = db.storage.from(FILE_BUCKET).getPublicUrl(path).data.publicUrl;
-  }
-
-  const row = {
-    value: clean.value,
-    kind,
-    file_name: kind === "file" ? clean.fileName : null,
-    file_path: path,
-  };
-  const saved = isNew
-    ? await db.from("email_merge_tags").insert({ name, ...row })
-    : await db.from("email_merge_tags").update(row).eq("name", name);
-  if (saved.error) {
-    if (path) await db.storage.from(FILE_BUCKET).remove([path]);
-    if (saved.error.code === "23505") throw new LibraryError(`There is already a merge tag called {${name}}.`);
-    throw new LibraryError(`The merge tag could not be saved: ${saved.error.message}`);
-  }
-  if (oldPath && path) await removeFile(db, oldPath);
-}
-
-async function removeFile(db: SupabaseClient, path: string): Promise<void> {
-  const removed = await db.storage.from(FILE_BUCKET).remove([path]);
-  if (removed.error) console.error(`Could not remove the file ${path}: ${removed.error.message}`);
-}
-
-/** Admins: deletes a custom merge tag (and its file), unless an email still uses it. */
-export async function deleteMergeTag(name: string): Promise<void> {
-  await requireAdmin();
-  const library = await loadLibrary();
-  const users = [...Object.values(library.builtIn), ...library.added].filter(
-    (e) => JSON.stringify(e.body).includes(`"tag":"${name}"`) || e.subject.includes(`{${name}}`),
-  );
-  if (users.length)
-    throw new LibraryError(
-      `{${name}} is still used in ${users.map((u) => u.name).join(", ")}. Take it out of ${users.length === 1 ? "that email" : "those emails"} first.`,
-    );
   const db = await userDatabase();
-  const done = await db.from("email_merge_tags").delete().eq("name", name).select("file_path");
-  if (done.error) throw new LibraryError(`The merge tag could not be deleted: ${done.error.message}`);
-  const path = done.data?.[0]?.file_path;
-  if (path) await removeFile(db, path);
+  const path = `${crypto.randomUUID()}/${storedName(file.name)}`;
+  const stored = await db.storage.from(FILE_BUCKET).upload(path, file, { contentType: file.type });
+  if (stored.error) throw new LibraryError(`The file could not be uploaded: ${stored.error.message}`);
+  return { url: db.storage.from(FILE_BUCKET).getPublicUrl(path).data.publicUrl, name: file.name };
 }
 
 // ---------------------------------------------------------------- sending an added email
@@ -370,7 +289,7 @@ export async function sendLibraryEmail(
   const library = await loadLibrary();
   const template = library.added.find((e) => e.id === templateId);
   if (!template) throw new LibraryError("There is no such email in the library.");
-  const problems = checkTemplate("custom", template, library.tags, template.name);
+  const problems = checkTemplate("custom", template, template.name);
   if (problems.length) throw new LibraryError(`Fix the email before sending it: ${problems.join(" ")}`);
   const cohort = (await sendChoices()).cohorts.find((c) => c.id === cohortId);
   if (!cohort) throw new LibraryError("There is no such cohort.");
@@ -386,7 +305,6 @@ export async function sendLibraryEmail(
         cohortName: cohort.name,
         cohortDates: { startsOn: cohort.startsOn, endsOn: cohort.endsOn },
       },
-      library.tags,
       siteLinks(siteUrl),
     );
     return { client_id: clientId, subject: built.subject, text: built.text, html: built.html };

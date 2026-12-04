@@ -2,10 +2,9 @@
 
 // Writing or changing one email in the library: its name (for emails an
 // Admin adds), subject and message, with the email shown beside the form as
-// it will arrive (an invented person fills the merge tags) while you type.
+// it will arrive (an invented person fills in the client details) while you type.
 // The server checks everything again before saving.
 
-import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 
 import { cleanDoc, DocError, type Doc } from "@/lib/email/doc.ts";
@@ -15,7 +14,6 @@ import {
   sampleEmail,
   SUBJECT_LIMIT,
   type Context,
-  type CustomTag,
   type Template,
 } from "@/lib/email/templates.ts";
 
@@ -28,14 +26,12 @@ export function EmailEditor({
   initialName,
   initial,
   siteUrl,
-  custom,
 }: {
   id: string;
   context: Context;
   initialName: string;
   initial: Template;
   siteUrl: string;
-  custom: CustomTag[];
 }) {
   const [name, setName] = useState(initialName);
   const [subject, setSubject] = useState(initial.subject);
@@ -51,11 +47,11 @@ export function EmailEditor({
   let problems: string[];
   try {
     clean = cleanDoc(body);
-    problems = checkTemplate(context, { subject, body: clean }, custom, context === "custom" ? name : undefined);
+    problems = checkTemplate(context, { subject, body: clean }, context === "custom" ? name : undefined);
   } catch (error) {
     problems = [error instanceof DocError ? error.message : "The message could not be read."];
   }
-  const email = clean ? sampleEmail(context, { subject, body: clean }, siteUrl, custom, programme) : null;
+  const email = clean ? sampleEmail(context, { subject, body: clean }, siteUrl, programme) : null;
 
   const dataTags = DATA_TAGS.filter((d) => d.usableIn.includes(context));
   const usesProgramme = dataTags.some((d) => d.tag === "pre-program");
@@ -194,14 +190,9 @@ export function EmailEditor({
         </div>
 
         <div>
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-            <p className="eyebrow">Merge tags</p>
-            <Link href="/team/emails#merge-tags" className="text-xs text-muted link">
-              Add or change merge tags
-            </Link>
-          </div>
+          <p className="eyebrow mb-3">Client details</p>
           <p className="mb-4 text-xs text-muted">
-            Filled in for each person. Click one to add it where your cursor is, in the subject or the message.
+            Each person sees their own. Click one to add it where your cursor is, in the subject or the message.
           </p>
           <ul className="flex flex-col gap-3 text-sm">
             {dataTags.map((d) => (
@@ -215,19 +206,6 @@ export function EmailEditor({
                   {`{${d.tag}}`}
                 </button>
                 <span className="mt-1 block text-xs text-muted">{d.meaning}</span>
-              </li>
-            ))}
-            {custom.map((c) => (
-              <li key={c.name}>
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => insert(c.name)}
-                  className="merge-tag-chip"
-                >
-                  {`{${c.name}}`}
-                </button>
-                <span className="mt-1 block text-xs text-muted">Your text: “{c.value}”</span>
               </li>
             ))}
           </ul>

@@ -1,25 +1,8 @@
--- Merge tags can point to a web address or a file (Mike, 3 Dec 2026).
---
--- A merge tag an Admin adds now has a kind:
---   text  plain text, the same for everyone (as before)
---   link  a web address; the email shows it as a link
---   file  a file an Admin uploads (a PDF, a document, an image); the email
---         shows the file's name as a link to download it
--- Files are kept in the "email-files" storage bucket. Anyone with a file's
--- link can open it (that is how a recipient downloads it without signing
--- in), so it is only for material meant to be shared, never results.
-
-alter table public.email_merge_tags
-  add column kind text not null default 'text' check (kind in ('text', 'link', 'file')),
-  add column file_name text check (file_name is null or (btrim(file_name) <> '' and char_length(file_name) <= 120)),
-  add column file_path text check (file_path is null or file_path ~ '^[a-z0-9-]+/[A-Za-z0-9._-]{1,120}$'),
-  add constraint email_merge_tags_kind_fields check (
-    case kind
-      when 'file' then file_name is not null and file_path is not null and value ~ '^https?://'
-      when 'link' then file_name is null and file_path is null and value ~ '^https://'
-      else file_name is null and file_path is null
-    end
-  );
+-- Files in emails (Mike, 3 Dec 2026). In the email editor an Admin selects
+-- some words, chooses "Attach file", and the words become a link to download
+-- the file. Files are kept in the "email-files" storage bucket. Anyone with a
+-- file's link can open it (that is how a recipient downloads it without
+-- signing in), so it is only for material meant to be shared, never results.
 
 -- The stored files: up to 4 MB each (the host's limit on one request is a
 -- little more), common document and image types only. Only Admins upload or

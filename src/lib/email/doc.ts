@@ -255,8 +255,6 @@ export interface RenderOptions {
   values: (tag: string) => string;
   /** Where a button leads. */
   link: (target: ButtonTarget, url: string) => string;
-  /** Where a merge tag that is a web address or a file leads; "" or absent for text. */
-  href?: (tag: string) => string;
 }
 
 const escape = (s: string) =>
@@ -303,14 +301,7 @@ function inlineHtml(nodes: Inline[] | undefined, opts: RenderOptions): string {
   return (nodes ?? [])
     .map((n) => {
       if (n.type === "hardBreak") return "<br>";
-      if (n.type === "mergeTag") {
-        const href = opts.href?.(n.attrs.tag);
-        const linked = !!href && !n.marks?.some((m) => m.type === "link");
-        const marks: Mark[] | undefined = linked
-          ? [...(n.marks ?? []), { type: "link", attrs: { href: href! } }]
-          : n.marks;
-        return styled(escape(opts.values(n.attrs.tag)), marks);
-      }
+      if (n.type === "mergeTag") return styled(escape(opts.values(n.attrs.tag)), n.marks);
       return styled(escape(n.text), n.marks);
     })
     .join("");
@@ -322,10 +313,7 @@ function inlineText(nodes: Inline[] | undefined, opts: RenderOptions): string {
     if (n.type === "hardBreak") out += "\n";
     else {
       const words = n.type === "mergeTag" ? opts.values(n.attrs.tag) : n.text;
-      const tagHref = n.type === "mergeTag" ? opts.href?.(n.attrs.tag) : "";
-      const link =
-        n.marks?.find((m): m is Extract<Mark, { type: "link" }> => m.type === "link") ??
-        (tagHref ? { type: "link" as const, attrs: { href: tagHref } } : undefined);
+      const link = n.marks?.find((m): m is Extract<Mark, { type: "link" }> => m.type === "link");
       out +=
         link && link.attrs.href.replace(/^mailto:/, "") !== words
           ? `${words} (${link.attrs.href.replace(/^mailto:/, "")})`

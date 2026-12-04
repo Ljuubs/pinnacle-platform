@@ -26,7 +26,12 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 
-import { cleanSecretKey, describeSecretKey, looksLikePublishableKey, looksLikeSecretKey } from "../settings/secret-key.ts";
+import {
+  cleanSecretKey,
+  describeSecretKey,
+  looksLikePublishableKey,
+  looksLikeSecretKey,
+} from "../settings/secret-key.ts";
 
 export class MissingSettingError extends Error {
   name = "MissingSettingError";
@@ -44,7 +49,9 @@ function setting(name: SettingName): string {
 export function publicSettings(): { url: string; publishableKey: string } {
   const publishableKey = setting("SUPABASE_PUBLISHABLE_KEY").replace(/\s+/g, "");
   if (!looksLikePublishableKey(publishableKey)) {
-    throw new MissingSettingError("SUPABASE_PUBLISHABLE_KEY should be a Supabase publishable key (sb_publishable_ then letters and digits).");
+    throw new MissingSettingError(
+      "SUPABASE_PUBLISHABLE_KEY should be a Supabase publishable key (sb_publishable_ then letters and digits).",
+    );
   }
   return { url: setting("SUPABASE_URL"), publishableKey };
 }
@@ -122,7 +129,9 @@ function secretKeyClient(): SupabaseClient {
     const cleaned = cleanSecretKey(setting("SUPABASE_SECRET_KEY"));
     const about = describeSecretKey(cleaned);
     if (!looksLikeSecretKey(cleaned.key)) {
-      throw new MissingSettingError(`SUPABASE_SECRET_KEY should be a Supabase secret key (sb_secret_ then letters and digits). Saved value: ${about}.`);
+      throw new MissingSettingError(
+        `SUPABASE_SECRET_KEY should be a Supabase secret key (sb_secret_ then letters and digits). Saved value: ${about}.`,
+      );
     }
     admin = createClient(setting("SUPABASE_URL"), cleaned.key, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
