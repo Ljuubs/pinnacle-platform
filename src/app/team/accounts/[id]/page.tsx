@@ -3,6 +3,8 @@
 // client logins stay client logins); see the team management migration.
 
 import Link from "next/link";
+
+import { LocalTime } from "../../../local-time.tsx";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -10,21 +12,38 @@ import { getAccount, type Account, type LoginEmailRecord } from "@/lib/server/ac
 import { requireAdmin } from "@/lib/server/session.ts";
 
 import { Frame, Loading } from "../../../frame.tsx";
-import { changeAccessLevel, emailLoginLink, giveBackAccess, resetLostTwoFactor, takeAwayAccess } from "../../actions.ts";
+import {
+  changeAccessLevel,
+  deleteLoginForGood,
+  emailLoginLink,
+  giveBackAccess,
+  resetLostTwoFactor,
+} from "../../actions.ts";
 import { field, ResultForm } from "../../forms.tsx";
+import { RemoveAccessForm } from "../../undoable.tsx";
 import { teamLinks } from "../../nav.ts";
 
 export const metadata = { title: "Login · Pinnacle" };
 
-const ROLE = { admin: "Admin", coach: "Coach / therapist", client: "Client" } as const;
+const ROLE = {
+  admin: "Admin",
+  coach: "Coach / therapist",
+  client: "Client",
+} as const;
 
-const when = (iso: string) =>
-  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(
-    new Date(iso),
-  ) + " UTC";
+const when = (iso: string) => <LocalTime iso={iso} />;
 
-const EMAIL_KIND = { login_invitation: "Invitation", password_reset: "Password reset" } as const;
-const EMAIL_STATUS = { requested: "Not finished", sent: "Sent", held: "Held", failed: "Failed", not_sent: "Not sent" } as const;
+const EMAIL_KIND = {
+  login_invitation: "Invitation",
+  password_reset: "Password reset",
+} as const;
+const EMAIL_STATUS = {
+  requested: "Not finished",
+  sent: "Sent",
+  held: "Held",
+  failed: "Failed",
+  not_sent: "Not sent",
+} as const;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -38,18 +57,25 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 const Note = ({ children }: { children: React.ReactNode }) => <p className="mb-4 text-sm text-muted">{children}</p>;
 
 function Facts({ a }: { a: Account }) {
-  const rows: [string, string][] = [
+  const rows: [string, React.ReactNode][] = [
     ["Email address", a.email],
     ["Access level", ROLE[a.role]],
     [
       "Status",
       a.state === "removed"
-        ? `Access removed${a.removedAt ? ` ${when(a.removedAt)}` : ""}`
+        ? a.removedAt ? <>Access removed {when(a.removedAt)}</> : "Access removed"
         : a.state === "invited"
           ? "Invited; has not chosen a password yet"
           : "Active",
     ],
-    ["Two-factor login", a.twoFactor ? "On" : a.role === "client" ? "Off (offered, not required)" : "Not set up yet (asked for at their next sign-in)"],
+    [
+      "Two-factor login",
+      a.twoFactor
+        ? "On"
+        : a.role === "client"
+          ? "Off (offered, not required)"
+          : "Not set up yet (asked for at their next sign-in)",
+    ],
     ["Last signed in", a.lastSignInAt ? when(a.lastSignInAt) : "Never"],
   ];
   return (
@@ -99,15 +125,33 @@ const Hidden = ({ id }: { id: string }) => <input type="hidden" name="userId" va
 function Changes({ a }: { a: Account }) {
   if (a.state === "removed") {
     return (
-      <Section title="Give access back">
-        <Note>
-          They will be able to sign in again, at the same access level ({ROLE[a.role]}). A coach or therapist starts again
-          with no clients assigned.
-        </Note>
-        <ResultForm action={giveBackAccess} submit="Give access back">
-          <Hidden id={a.userId} />
-        </ResultForm>
-      </Section>
+      <>
+        <Section title="Give access back">
+          <Note>
+            They will be able to sign in again, at the same access level ({ROLE[a.role]}). A coach or therapist starts
+            again with no clients assigned.
+          </Note>
+          <ResultForm action={giveBackAccess} submit="Give access back">
+            <Hidden id={a.userId} />
+          </ResultForm>
+        </Section>
+        <Section title="Delete this login">
+          <Note>
+            For a login made for testing. The login is deleted for good and cannot be given back.{" "}
+            {a.role === "client"
+              ? "The client’s profile, answers and reports are kept, and the client can be given a new login."
+              : "Everything they did on the platform is kept."}{" "}
+            The record of emails sent to this address stays on the Emails page.
+          </Note>
+          <ResultForm action={deleteLoginForGood} submit="Delete this login" look="risky">
+            <Hidden id={a.userId} />
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="confirm" required /> Delete {a.name}
+              ’s login for good
+            </label>
+          </ResultForm>
+        </Section>
+      </>
     );
   }
   return (
@@ -115,10 +159,14 @@ function Changes({ a }: { a: Account }) {
       {a.role !== "client" && (
         <Section title="Access level">
           <Note>
-            An Admin sees and manages everything. A coach or therapist sees only the clients assigned to them, and only the
-            report sections opened to them. Changing the level ends their client assignments.
+            An Admin sees and manages everything. A coach or therapist sees only the clients assigned to them, and only
+            the report sections opened to them. Changing the level ends their client assignments.
           </Note>
-          <ResultForm action={changeAccessLevel} submit="Change access level" className="flex flex-wrap items-end gap-4">
+          <ResultForm
+            action={changeAccessLevel}
+            submit="Change access level"
+            className="flex flex-wrap items-end gap-4"
+          >
             <Hidden id={a.userId} />
             <select name="role" defaultValue={a.role} aria-label="Access level" className={field}>
               <option value="admin">Admin</option>
@@ -134,7 +182,10 @@ function Changes({ a }: { a: Account }) {
             ? "Emails the invitation again, with a new link to choose a password. The link works until they have chosen one; any earlier invitation link stops working."
             : "Emails them a link to choose a new password. Their current password keeps working until they do. A team member still needs their authenticator app to finish; if that is lost too, reset two-factor login first."}
         </Note>
-        <ResultForm action={emailLoginLink} submit={a.state === "invited" ? "Send the invitation again" : "Email a password-reset link"}>
+        <ResultForm
+          action={emailLoginLink}
+          submit={a.state === "invited" ? "Send the invitation again" : "Email a password-reset link"}
+        >
           <Hidden id={a.userId} />
         </ResultForm>
       </Section>
@@ -149,7 +200,7 @@ function Changes({ a }: { a: Account }) {
             : "At their next sign-in they set up their authenticator app again before they can see anything."}{" "}
           Check that the request really comes from them, for example by phone, before you reset it.
         </Note>
-        <ResultForm action={resetLostTwoFactor} submit="Reset two-factor login">
+        <ResultForm action={resetLostTwoFactor} submit="Reset two-factor login" look="risky">
           <Hidden id={a.userId} />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="confirm" required /> I have confirmed it is really them
@@ -165,12 +216,7 @@ function Changes({ a }: { a: Account }) {
             : "Everything they did is kept, and their client assignments end."}{" "}
           You can give their access back later.
         </Note>
-        <ResultForm action={takeAwayAccess} submit="Remove access">
-          <Hidden id={a.userId} />
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="confirm" required /> Remove {a.name}’s access
-          </label>
-        </ResultForm>
+        <RemoveAccessForm userId={a.userId} name={a.name} />
       </Section>
     </>
   );
@@ -188,7 +234,7 @@ async function Login({ id, done }: { id: string; done?: string }) {
   const note = done === "removed" || done === "restored" ? DONE[done] : null;
   return (
     <>
-      <p className="eyebrow mb-4">Team and logins</p>
+      <p className="eyebrow mb-4">User access</p>
       <h1 className="mb-10 heading-1">{a.name}</h1>
       {note && (
         <p role="status" className="mb-8 notice text-sm">
@@ -218,7 +264,13 @@ async function Login({ id, done }: { id: string; done?: string }) {
   );
 }
 
-async function LoginFrame({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ done?: string }> }) {
+async function LoginFrame({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ done?: string }>;
+}) {
   const session = await requireAdmin();
   const { id } = await params;
   const { done } = await searchParams;
@@ -226,7 +278,7 @@ async function LoginFrame({ params, searchParams }: { params: Promise<{ id: stri
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
       <p className="mb-4 text-sm">
         <Link href="/team/accounts" className="text-muted link">
-          Team and logins
+          User access
         </Link>
       </p>
       <Login id={id} done={done} />

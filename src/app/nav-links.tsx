@@ -1,20 +1,71 @@
 "use client";
 
 // The team side menu. The page you are on is marked with the report's
-// filled violet ring.
+// filled violet ring. On a phone (review item 9) the menu is one slim row:
+// the program links, then "Settings" (Mike, 4 Dec 2026) for the settings
+// pages and signing out; "Account" for a coach, who has no settings pages.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRef } from "react";
 
 export type NavLink = { href: string; label: string; group?: string };
 
-export function NavLinks({ links }: { links: NavLink[] }) {
+export function NavLinks({ links, account }: { links: NavLink[]; account?: React.ReactNode }) {
   const path = usePathname();
   const current = (href: string) =>
     href === "/team" ? path === "/team" || path.startsWith("/team/clients") : path.startsWith(href);
   const groups = [...new Set(links.map((l) => l.group ?? ""))];
+  const main = links.filter((l) => (l.group ?? "") === groups[0]);
+  const rest = links.filter((l) => (l.group ?? "") !== groups[0]);
+  const more = useRef<HTMLDetailsElement>(null);
   return (
-    <nav className="flex flex-wrap gap-x-8 gap-y-4 md:flex-col md:gap-9">
+    <>
+      <nav aria-label="Menu" className="flex items-center gap-x-5 md:hidden">
+        <ul className="flex flex-1 flex-wrap gap-x-5">
+          {main.map((l) => (
+            <li key={l.href}>
+              <Link
+                href={l.href}
+                aria-current={current(l.href) ? "page" : undefined}
+                className={`flex min-h-11 items-center gap-2 text-sm ${current(l.href) ? "text-ink" : "text-muted"}`}
+              >
+                <span className={`marker !h-2 !w-2 ${current(l.href) ? "marker-filled" : "!border-transparent"}`} aria-hidden />
+                {l.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <details ref={more} className="relative">
+          <summary
+            className={`flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm [&::-webkit-details-marker]:hidden ${rest.some((l) => current(l.href)) ? "text-ink" : "text-muted"}`}
+          >
+            {rest.length ? "Settings" : "Account"}
+            <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+              <path d="M2.5 4.5L6 8l3.5-3.5" />
+            </svg>
+          </summary>
+          <div className="surface-dark absolute right-0 z-40 mt-2 flex w-60 flex-col gap-4 border border-ink/15 p-5 shadow-xl">
+            {rest.length > 0 && (
+              <ul className="flex flex-col" onClick={() => more.current?.removeAttribute("open")}>
+                {rest.map((l) => (
+                  <li key={l.href}>
+                    <Link
+                      href={l.href}
+                      aria-current={current(l.href) ? "page" : undefined}
+                      className={`flex min-h-11 items-center text-sm ${current(l.href) ? "text-ink underline decoration-pinnacle-violet decoration-2 underline-offset-8" : "text-muted"}`}
+                    >
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {account}
+          </div>
+        </details>
+      </nav>
+      <nav aria-label="Menu" className="hidden md:flex md:flex-col md:gap-9">
       {groups.map((group) => (
         <div key={group}>
           {group && <p className="eyebrow mb-3 hidden md:block">{group}</p>}
@@ -42,6 +93,7 @@ export function NavLinks({ links }: { links: NavLink[] }) {
           </ul>
         </div>
       ))}
-    </nav>
+      </nav>
+    </>
   );
 }

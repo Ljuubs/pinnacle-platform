@@ -1,5 +1,5 @@
 // Admins only: the 17 domains by section. An Admin can rename a domain; the
-// sections, the number of domains and which end is healthy are fixed,
+// sections, and the number of domains are fixed,
 // because the report's layout is built around them.
 
 import Link from "next/link";
@@ -31,10 +31,14 @@ async function Domains() {
                 <ResultForm action={saveDomainName} submit="Rename" className="flex flex-wrap items-end gap-3">
                   <input type="hidden" name="domainId" value={d.id} />
                   <label className="flex flex-col gap-1">
-                    <span className="text-xs text-muted">
-                      {d.highScoreIsHealthy ? "A high score is the healthy end" : "A high score is the end to watch"}
-                    </span>
-                    <input name="name" defaultValue={d.name} maxLength={LIMITS.domainName} required className={`${field} w-72`} />
+                    <span className="sr-only">Name of this domain</span>
+                    <input
+                      name="name"
+                      defaultValue={d.name}
+                      maxLength={LIMITS.domainName}
+                      required
+                      className={`${field} w-72`}
+                    />
                   </label>
                 </ResultForm>
               </li>
@@ -64,8 +68,8 @@ async function DomainsFrame() {
           by hand, so a much longer name may not fit. Please check a report after renaming.
         </p>
         <p className="mt-2 text-muted">
-          Sections, the number of domains and which end is healthy are fixed, because the report&rsquo;s layout is built
-          around them. Domain descriptions are part of the report&rsquo;s fixed text.
+          Sections and the number of domains are fixed, because the report&rsquo;s layout is built around them. Domain
+          descriptions are part of the report&rsquo;s fixed text.
         </p>
       </div>
       <Domains />
