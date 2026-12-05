@@ -22,10 +22,11 @@ import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
 
-import { readEmailSettings } from "../email/settings.ts";
+import { isTestAddress, readEmailSettings, TEST_ADDRESS_NOTE } from "../email/settings.ts";
 import { renderLoginEmail } from "../email/templates.ts";
 import { sendWithResend } from "./email.ts";
 import { loginAdmin, openInvitation } from "./supabase.ts";
+import { loadLibrary } from "./library.ts";
 
 /** How long a password-reset link works. Must match Supabase's "Email OTP Expiration" (Authentication, Providers, Email); 1 hour is its default. Invitations never expire. */
 export const LOGIN_LINK_HOURS = 1;
@@ -68,7 +69,9 @@ export async function sendLoginLink(
   try {
     const settings = readEmailSettings(process.env);
     const blocked = cannotEmail();
-    if (blocked || !settings.apiKey) return { status: settings.apiKey ? "held" : "not_sent", note: `Not sent. ${blocked}` };
+    if (blocked || !settings.apiKey)
+      return { status: settings.apiKey ? "held" : "not_sent", note: `Not sent. ${blocked}` };
+    if (isTestAddress(opts.email)) return { status: "held", note: TEST_ADDRESS_NOTE };
     const link = new URL("/set-password", settings.siteUrl);
     if (opts.kind === "login_invitation") {
       link.searchParams.set("type", "invitation");
@@ -76,16 +79,21 @@ export async function sendLoginLink(
     } else {
       const made = await loginAdmin().generateLink({ type: "recovery", email: opts.email });
       const token = made.data?.properties?.hashed_token;
-      if (made.error || !token) return { status: "failed", note: `Supabase did not make the link: ${made.error?.message ?? "no token"}` };
+      if (made.error || !token)
+        return { status: "failed", note: `Supabase did not make the link: ${made.error?.message ?? "no token"}` };
       link.searchParams.set("type", "recovery");
       link.searchParams.set("token", token);
     }
-    const email = renderLoginEmail({
-      kind: opts.kind,
-      toName: opts.toName,
-      link: link.toString(),
-      validForHours: opts.kind === "password_reset" ? LOGIN_LINK_HOURS : null,
-    });
+    const library = await loadLibrary();
+    const email = renderLoginEmail(
+      {
+        kind: opts.kind,
+        toName: opts.toName,
+        link: link.toString(),
+        validForHours: opts.kind === "password_reset" ? LOGIN_LINK_HOURS : null,
+      },
+      library.builtIn[opts.kind],
+    );
     const key = `pinnacle-login-${opts.recordId ?? crypto.randomUUID()}`;
     await sendWithResend(settings.apiKey, settings.from, opts.email, email, key);
     return { status: "sent", note: null };

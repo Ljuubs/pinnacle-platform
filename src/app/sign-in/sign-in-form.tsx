@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 
+import { PasswordField } from "../password-field.tsx";
 import { browserDatabase, friendlyAuthError, type PublicSettings } from "@/lib/browser/supabase.ts";
 
 export function SignInForm({ settings }: { settings: PublicSettings }) {
@@ -37,10 +38,10 @@ export function SignInForm({ settings }: { settings: PublicSettings }) {
       </label>
       <label className="flex flex-col gap-2">
         <span className="text-sm text-muted">Password</span>
-        <input type="password" name="password" required autoComplete="current-password" className="field" />
+        <PasswordField name="password" required autoComplete="current-password" />
       </label>
       {error && (
-        <p role="alert" className="text-sm">
+        <p role="alert" className="notice text-sm">
           {error}
         </p>
       )}
