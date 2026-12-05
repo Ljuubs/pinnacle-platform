@@ -71,7 +71,7 @@ async function Portal({ searchParams }: { searchParams: Promise<{ submitted?: st
                   </div>
                   <a
                     href={`/released/${report.id}?download=1`}
-                    className="link relative mt-3 self-start text-xs text-muted"
+                    className="link relative mt-1 inline-flex min-h-11 items-center self-start text-sm text-muted"
                   >
                     Download it as a PDF
                   </a>

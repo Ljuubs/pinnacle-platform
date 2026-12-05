@@ -1,28 +1,21 @@
 "use client";
 
-// The edit and delete icons on each line of the email library. Delete asks
-// once, in place, before anything happens. A built-in email cannot be
-// deleted; once changed, its delete icon restores the original wording.
+// The icons on each line of the email library (review item 14, Mike 4 Dec
+// 2026). The pencil edits. An email an Admin added has a bin: it asks once,
+// then deletes after 30 seconds unless Undo is pressed. A built-in email
+// cannot be deleted; once changed, it has a curved arrow that puts the
+// original wording back, with Undo to save the changed wording again.
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useRef, useState } from "react";
 
-import { deleteEmail } from "../actions.ts";
-
-const icon = "flex h-9 w-9 items-center justify-center transition-colors hover:bg-ink/10";
+import { deleteEmailNow, putEmailWordingBack, restoreEmailNow } from "../actions.ts";
+import { BinIcon, ConfirmButton, UndoArrow, useUndo } from "../undo.tsx";
 
 export function PencilIcon() {
   return (
     <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
       <path d="M13.5 3.5l3 3L7 16H4v-3z" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function BinIcon() {
-  return (
-    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-      <path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -38,54 +31,67 @@ export function RowActions({
   builtIn: boolean;
   edited: boolean;
 }) {
-  const [asking, setAsking] = useState(false);
-  const [result, run, pending] = useActionState(deleteEmail, null);
-  const canDelete = !builtIn || edited;
-  const question = builtIn ? `Restore the original wording of “${name}”?` : `Delete “${name}”?`;
+  const undo = useUndo();
+  const box = useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = useState(false);
+  // While a deletion waits, its line is hidden; Undo shows it again.
+  const line = (hidden: boolean) => {
+    const li = box.current?.closest("li");
+    if (li) li.hidden = hidden;
+  };
 
-  if (asking)
-    return (
-      <form action={run} className="flex flex-wrap items-center justify-end gap-3 text-sm">
-        <input type="hidden" name="id" value={id} />
-        <span>{question}</span>
-        <button type="submit" disabled={pending} className="link">
-          {pending ? "Working…" : builtIn ? "Restore" : "Delete"}
-        </button>
-        <button type="button" onClick={() => setAsking(false)} className="text-muted link">
-          Cancel
-        </button>
-        {result?.error && (
-          <span role="alert" className="basis-full text-right">
-            {result.error}
-          </span>
-        )}
-      </form>
+  const restore = async () => {
+    setBusy(true);
+    const outcome = await restoreEmailNow(id);
+    setBusy(false);
+    if (outcome.error) return undo.say(outcome.error);
+    const before = outcome.before;
+    if (!before) return undo.say("Original wording restored.");
+    undo.done(`Original wording of “${name}” restored`, () => putEmailWordingBack(id, before));
+  };
+
+  const remove = () => {
+    line(true);
+    undo.later(
+      `Deleting “${name}”`,
+      async () => {
+        const outcome = await deleteEmailNow(id);
+        if (outcome?.error) line(false);
+        return outcome;
+      },
+      () => line(false),
     );
+  };
 
   return (
-    <div className="flex items-center justify-end">
-      <Link href={`/team/emails/${id}`} className={icon} aria-label={`Edit “${name}”`} title="Edit">
+    <div ref={box} className="flex items-center justify-end">
+      <Link href={`/team/emails/${id}`} className="icon-button" aria-label={`Edit “${name}”`} title="Edit">
         <PencilIcon />
       </Link>
-      {canDelete ? (
-        <button
-          type="button"
-          onClick={() => setAsking(true)}
-          className={icon}
-          aria-label={builtIn ? `Restore the original wording of “${name}”` : `Delete “${name}”`}
-          title={builtIn ? "Restore the original wording" : "Delete"}
-        >
-          <BinIcon />
-        </button>
+      {builtIn ? (
+        edited && (
+          <ConfirmButton
+            label={`Restore the original wording of “${name}”`}
+            question={`Restore the original wording of “${name}”?`}
+            detail="Your changes to this email are replaced by the wording it came with. You can undo this for 30 seconds."
+            confirm="Restore"
+            onConfirm={restore}
+          >
+            <UndoArrow />
+          </ConfirmButton>
+        )
       ) : (
-        <span
-          className={`${icon} cursor-not-allowed text-muted/40 hover:bg-transparent`}
-          title="The platform sends this email itself, so it cannot be deleted. Its wording can be changed."
-          aria-hidden
+        <ConfirmButton
+          label={`Delete “${name}”`}
+          question={`Delete “${name}”?`}
+          detail="It is deleted after 30 seconds, with Undo until then. Emails already sent stay in the record."
+          confirm="Delete"
+          onConfirm={remove}
         >
           <BinIcon />
-        </span>
+        </ConfirmButton>
       )}
+      {busy && <span className="sr-only">Working…</span>}
     </div>
   );
 }

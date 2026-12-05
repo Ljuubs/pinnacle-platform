@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 
 import { addAccount } from "../actions.ts";
+import { PasswordField } from "../../password-field.tsx";
 
 const field = "field";
 
@@ -55,7 +56,7 @@ export function NewLoginForm({ clients, minPassword }: { clients: { id: string; 
       {method === "password" && (
         <label className="flex flex-col gap-2">
           <span className="text-sm text-muted">Password (at least {minPassword} characters)</span>
-          <input type="password" name="password" required minLength={minPassword} autoComplete="new-password" className={field} />
+          <PasswordField name="password" required minLength={minPassword} autoComplete="new-password" className={field} />
         </label>
       )}
       {result?.error && (
