@@ -67,9 +67,9 @@ async function Overview() {
       <section className="mb-14">
         <h2 className={heading}>Narrative libraries</h2>
         <p className="mb-6 text-sm text-muted">
-          Reports take their narratives from the library in use. To change wording, make a draft, edit it, then publish
-          it: publishing locks it for good and every report not yet released switches to it. Released reports are frozen
-          copies and never change.
+          Reports take their narratives from the library in use. Open a library to change any narrative at any time; a
+          change to the library in use applies straight away to every report not yet released. For a larger rewrite,
+          make a draft, edit it, then publish it. Released reports are frozen copies and never change.
         </p>
         <ul className="mb-6 flex flex-col gap-3">
           {libraries.map((l) => (

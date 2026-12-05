@@ -173,7 +173,14 @@ describe("fake test data: load and remove", { skip: skipDatabase }, () => {
   test("loading twice is refused; removing leaves the database exactly as it was", () => {
     psql("create schema test_data_load; create table test_data_load.parts (name text primary key, body jsonb not null); insert into test_data_load.parts values ('core', '{\"releases\": []}')");
     assert.throws(() => runFile(path.join(scripts, "load.sql")), /already loaded/);
+    // An added email sent by hand to a test-data cohort goes with it too.
+    const template = psql(`insert into public.email_templates (name, subject, body)
+      values ('Welcome', 'Welcome', '{"type": "doc", "content": []}') returning id`);
+    const cohort = plan.cohorts[0];
+    const people = JSON.stringify(cohort.clients.map((c) => ({ client_id: c.id, subject: "Welcome", text: "Hello", html: "<p>Hello</p>" })));
+    assert.equal(psqlAs(admin, `select public.queue_custom_emails(${q(template)}, ${q(cohort.id)}, ${q(people)}::jsonb)`), "6");
     runFile(path.join(scripts, "remove.sql"));
+    psql(`delete from public.email_templates where id = ${q(template)}`);
     assert.deepEqual(counts(), before0);
     assert.equal(psql(`select count(*) from pg_namespace where nspname = 'test_data_load'`), "0");
   });

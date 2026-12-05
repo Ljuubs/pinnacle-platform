@@ -12,11 +12,14 @@ export function ResultForm({
   action,
   submit,
   className = "flex flex-col gap-4",
+  look = "main",
   children,
 }: {
   action: (previous: FormResult, form: FormData) => Promise<FormResult>;
   submit: string;
   className?: string;
+  /** "risky": an outlined button, for changes that reset or remove (review item 6). */
+  look?: "main" | "risky";
   children: React.ReactNode;
 }) {
   const [result, run, pending] = useActionState(action, null);
@@ -24,7 +27,7 @@ export function ResultForm({
     <form action={run} className={className}>
       {children}
       <div className="flex flex-wrap items-baseline gap-4">
-        <button type="submit" disabled={pending} className="button">
+        <button type="submit" disabled={pending} className={look === "risky" ? "button-risky" : "button"}>
           {pending ? "Working…" : submit}
         </button>
         {result?.error && (

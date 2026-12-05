@@ -23,15 +23,50 @@ const SMALL_GROUP = 5;
 
 const clients = (n: number) => `${n} ${n === 1 ? "client" : "clients"}`;
 
-/** Pre-program marker (open circle) and post-program marker (violet dot) on a 0 to 100 line. */
+/**
+ * Pre-program marker (open circle) and post-program marker (violet dot) on a
+ * 0 to 100 line, with faint marks at the score range edges (20, 40, 60, 80).
+ * Drawn with positioned boxes, not a stretched picture, so the dots stay round
+ * at any width.
+ */
 function Movement({ pre, post }: { pre: number; post: number }) {
+  const from = Math.min(pre, post);
+  const to = Math.max(pre, post);
+  const dot = "absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink";
   return (
-    <svg viewBox="-3 0 106 10" width="159" height="15" className="mt-1 block" role="img" aria-label={`Pre-program ${pre}, post-program ${post}`}>
-      <line x1="0" x2="100" y1="5" y2="5" stroke="var(--muted)" strokeOpacity="0.5" strokeWidth="0.6" />
-      <line x1={pre} x2={post} y1="5" y2="5" stroke="var(--ink)" strokeWidth="1.2" />
-      <circle cx={pre} cy="5" r="2.4" fill="var(--canvas)" stroke="var(--ink)" strokeWidth="0.9" />
-      <circle cx={post} cy="5" r="2.4" fill="var(--pinnacle-violet)" stroke="var(--ink)" strokeWidth="0.5" />
-    </svg>
+    <div
+      className="relative h-8 w-full"
+      role="img"
+      aria-label={`Pre-program ${pre.toFixed(1)}, post-program ${post.toFixed(1)}`}
+    >
+      <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-ink/20" />
+      {[0, 20, 40, 60, 80, 100].map((x) => (
+        <div key={x} className="absolute top-1/2 h-3 w-px -translate-y-1/2 bg-ink/20" style={{ left: `${x}%` }} />
+      ))}
+      <div
+        className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-pinnacle-violet"
+        style={{ left: `${from}%`, width: `${to - from}%` }}
+      />
+      <div className={`${dot} bg-canvas`} style={{ left: `${pre}%` }} />
+      <div className={`${dot} bg-pinnacle-violet`} style={{ left: `${post}%` }} />
+    </div>
+  );
+}
+
+/** The 0 to 100 scale above the chart column. */
+function Scale() {
+  return (
+    <div className="relative h-4 w-full text-xs tabular-nums">
+      {[0, 20, 40, 60, 80, 100].map((x) => (
+        <span
+          key={x}
+          className={`absolute ${x === 0 ? "" : x === 100 ? "-translate-x-full" : "-translate-x-1/2"}`}
+          style={{ left: `${x}%` }}
+        >
+          {x}
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -39,18 +74,14 @@ function Legend() {
   return (
     <p className={`mb-6 flex flex-wrap items-center gap-x-5 gap-y-1 ${quiet}`}>
       <span className="flex items-center gap-2">
-        <svg viewBox="0 0 10 10" className="h-3 w-3" aria-hidden>
-          <circle cx="5" cy="5" r="3.6" fill="var(--canvas)" stroke="var(--ink)" strokeWidth="1.2" />
-        </svg>
+        <span aria-hidden className="h-4 w-4 rounded-full border-2 border-ink bg-canvas" />
         Pre-program average
       </span>
       <span className="flex items-center gap-2">
-        <svg viewBox="0 0 10 10" className="h-3 w-3" aria-hidden>
-          <circle cx="5" cy="5" r="3.6" fill="var(--pinnacle-violet)" stroke="var(--ink)" strokeWidth="0.8" />
-        </svg>
+        <span aria-hidden className="h-4 w-4 rounded-full border-2 border-ink bg-pinnacle-violet" />
         Post-program average
       </span>
-      <span>Scores 0 to 100</span>
+      <span>Scores 0 to 100; the faint marks are the score range edges</span>
     </p>
   );
 }
@@ -86,7 +117,15 @@ function Coverage({ counts }: { counts: CohortCounts }) {
   );
 }
 
-function Group({ summary, counts, acrossCohorts = false }: { summary: GroupSummary; counts: CohortCounts; acrossCohorts?: boolean }) {
+function Group({
+  summary,
+  counts,
+  acrossCohorts = false,
+}: {
+  summary: GroupSummary;
+  counts: CohortCounts;
+  acrossCohorts?: boolean;
+}) {
   return (
     <>
       <Coverage counts={counts} />
@@ -99,35 +138,40 @@ function Group({ summary, counts, acrossCohorts = false }: { summary: GroupSumma
             <section key={s.name} className="mb-12">
               <h2 className={heading}>{s.name}</h2>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[36rem] table-fixed text-left text-sm">
+                <table className="w-full min-w-[44rem] table-fixed text-left">
                   <colgroup>
-                    <col className="w-[38%]" />
-                    <col className="w-[11%]" />
-                    <col className="w-[11%]" />
-                    <col className="w-[13%]" />
+                    <col className="w-[24%]" />
                     <col />
+                    <col className="w-[8%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[11%]" />
                   </colgroup>
                   <thead className={quiet}>
                     <tr>
-                      <th className="py-2 pr-3 font-normal">Domain</th>
-                      <th className="py-2 pr-3 text-right font-normal">Pre</th>
-                      <th className="py-2 pr-3 text-right font-normal">Post</th>
-                      <th className="py-2 pr-3 text-right font-normal">Change</th>
-                      <th className="py-2 pl-3 font-normal">Score range moved</th>
+                      <th className="py-2 pr-4 font-normal">Domain</th>
+                      <th className="px-3 py-2 font-normal">
+                        <Scale />
+                      </th>
+                      <th className="py-2 pl-3 text-right font-normal">Pre</th>
+                      <th className="py-2 pl-3 text-right font-normal">Post</th>
+                      <th className="py-2 pl-3 text-right font-normal">Change</th>
                     </tr>
                   </thead>
                   <tbody>
                     {s.domains.map((d) => (
-                      <tr key={d.id} className="border-t border-ink/10 align-top">
-                        <td className="py-3 pr-3">
+                      <tr key={d.id} className="border-t border-ink/10">
+                        <td className="py-4 pr-4 align-middle">
                           <DomainName d={d} />
+                        </td>
+                        <td className="px-3 py-4 align-middle">
                           <Movement pre={d.preAverage} post={d.postAverage} />
                         </td>
-                        <td className="py-3 pr-3 text-right tabular-nums">{d.preAverage.toFixed(1)}</td>
-                        <td className="py-3 pr-3 text-right tabular-nums">{d.postAverage.toFixed(1)}</td>
-                        <td className="py-3 pr-3 text-right tabular-nums">{formatChange(d.change)}</td>
-                        <td className="py-3 pl-3 text-muted">
-                          {d.rangeUp} up · {d.rangeHeld} same · {d.rangeDown} down
+                        <td className="py-4 pl-3 text-right align-middle tabular-nums text-muted">
+                          {d.preAverage.toFixed(1)}
+                        </td>
+                        <td className="py-4 pl-3 text-right align-middle tabular-nums">{d.postAverage.toFixed(1)}</td>
+                        <td className="py-4 pl-3 text-right align-middle text-lg tabular-nums">
+                          {formatChange(d.change)}
                         </td>
                       </tr>
                     ))}
@@ -137,10 +181,8 @@ function Group({ summary, counts, acrossCohorts = false }: { summary: GroupSumma
             </section>
           ))}
           <p className={quiet}>
-            Each client&rsquo;s domain scores are worked out again from the stored totals of their answers with the current
-            formula ({summary.formulaVersion}), then averaged across the group and shown to one decimal place. &ldquo;Score range
-            moved&rdquo; counts clients whose post-program score sits in a higher range, the same range, or a lower range
-            than their pre-program score.
+            Each client&rsquo;s domain scores are worked out again from the stored totals of their answers with the
+            current formula ({summary.formulaVersion}), then averaged across the group and shown to one decimal place.
             {acrossCohorts && " A client who took part in two cohorts counts once for each."}
           </p>
         </>
@@ -231,8 +273,11 @@ function Compare({ groups, pair }: { groups: Choice[]; pair: [Choice, Choice] })
           </p>
           {[a, b].some((g) => g.summary.pairs === 0) && (
             <p className={`mb-8 notice ${quiet}`}>
-              {[a, b].filter((g) => g.summary.pairs === 0).map((g) => g.label).join(" and ")} has no client who submitted
-              both assessments yet, so its column is empty.
+              {[a, b]
+                .filter((g) => g.summary.pairs === 0)
+                .map((g) => g.label)
+                .join(" and ")}{" "}
+              has no client who submitted both assessments yet, so its column is empty.
             </p>
           )}
           {sections.map((s) => (
@@ -294,7 +339,11 @@ function Views({ data, view }: { data: Analytics; view: string }) {
             {o.label}
           </span>
         ) : (
-          <Link key={o.key} href={o.key === "all" ? "/team/analytics" : `/team/analytics?view=${o.key}`} className="text-muted link">
+          <Link
+            key={o.key}
+            href={o.key === "all" ? "/team/analytics" : `/team/analytics?view=${o.key}`}
+            className="text-muted link"
+          >
             {o.label}
           </Link>
         ),
@@ -318,8 +367,8 @@ async function AnalyticsHome({ searchParams }: { searchParams: Params }) {
       <p className="eyebrow mb-4">Summit</p>
       <h1 className="mb-2 heading-1">Analytics</h1>
       <p className={`mb-8 ${quiet}`}>
-        How clients as a group move on each domain from the pre- to the post-program assessment. Group averages only;
-        no individual client is shown.
+        How clients as a group move on each domain from the pre- to the post-program assessment. Group averages only; no
+        individual client is shown.
       </p>
       {data.cohorts.length === 0 ? (
         <p className={quiet}>No cohort has started a campaign yet.</p>

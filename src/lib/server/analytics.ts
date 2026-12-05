@@ -52,9 +52,24 @@ async function domainsInOrder(db: SupabaseClient): Promise<Domain[]> {
   ]);
   const sectionRows = check(sections, "load the sections") as { id: string; name: string; position: number }[];
   const section = new Map(sectionRows.map((s) => [s.id, s]));
-  return (check(domains, "load the domains") as { id: string; name: string; section_id: string; position: number; high_score_is_healthy: boolean }[])
-    .sort((a, b) => section.get(a.section_id)!.position - section.get(b.section_id)!.position || a.position - b.position)
-    .map((d) => ({ id: d.id, name: d.name, section: section.get(d.section_id)!.name, high_score_is_healthy: d.high_score_is_healthy }));
+  return (
+    check(domains, "load the domains") as {
+      id: string;
+      name: string;
+      section_id: string;
+      position: number;
+      high_score_is_healthy: boolean;
+    }[]
+  )
+    .sort(
+      (a, b) => section.get(a.section_id)!.position - section.get(b.section_id)!.position || a.position - b.position,
+    )
+    .map((d) => ({
+      id: d.id,
+      name: d.name,
+      section: section.get(d.section_id)!.name,
+      high_score_is_healthy: d.high_score_is_healthy,
+    }));
 }
 
 export interface CohortAnalytics {
@@ -101,7 +116,13 @@ export async function getAnalytics(): Promise<Analytics> {
   // reverse scoring) and how many answers there were. The same for every
   // formula version, so one row per assessment and domain is kept.
   const needed = new Set(pairs.flatMap((p) => [p.preAssessmentId, p.postAssessmentId]));
-  const scoreRows = await allRows<{ assignment_id: string; domain_id: string; raw_sum: number; question_count: number; formula_version: string }>(
+  const scoreRows = await allRows<{
+    assignment_id: string;
+    domain_id: string;
+    raw_sum: number;
+    question_count: number;
+    formula_version: string;
+  }>(
     (from, to) =>
       db
         .from("domain_scores")
@@ -124,7 +145,11 @@ export async function getAnalytics(): Promise<Analytics> {
     byDomain.set(row.domain_id, { domainId: row.domain_id, rawSum: row.raw_sum, questionCount: row.question_count });
   }
   const scored = (id: string) => [...(scores.get(id)?.values() ?? [])];
-  const scoredPairs = pairs.map((p) => ({ cohortId: p.cohortId, pre: scored(p.preAssessmentId), post: scored(p.postAssessmentId) }));
+  const scoredPairs = pairs.map((p) => ({
+    cohortId: p.cohortId,
+    pre: scored(p.preAssessmentId),
+    post: scored(p.postAssessmentId),
+  }));
 
   const withCampaign = new Set(campaigns.map((c) => c.cohort_id));
   const cohorts = (check(cohortRows, "load the cohorts") as { id: string; name: string; starts_on: string }[])
@@ -142,7 +167,11 @@ export async function getAnalytics(): Promise<Analytics> {
     }));
 
   const totals = [...counts.values()].reduce(
-    (t, c) => ({ preSubmitted: t.preSubmitted + c.preSubmitted, postSubmitted: t.postSubmitted + c.postSubmitted, matched: t.matched + c.matched }),
+    (t, c) => ({
+      preSubmitted: t.preSubmitted + c.preSubmitted,
+      postSubmitted: t.postSubmitted + c.postSubmitted,
+      matched: t.matched + c.matched,
+    }),
     { preSubmitted: 0, postSubmitted: 0, matched: 0 },
   );
   return { all: summarise(domains, scoredPairs), totals, cohorts };

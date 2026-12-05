@@ -1,6 +1,7 @@
 -- Removes the fake test data loaded by load.sql, and anything the team later
--- added that hangs off it (for example a report re-released, a reminder, or
--- a test-data client put into another cohort). Run in the Supabase SQL
+-- added that hangs off it (for example a report re-released, a reminder, a
+-- test-data client put into another cohort, or an added email sent to a
+-- test-data cohort). Run in the Supabase SQL
 -- editor before real client data arrives. See README.md in this folder.
 --
 -- Test-data rows are recognised by their ids, which all start "5eed".
@@ -42,7 +43,8 @@ begin
     execute format('alter table public.%I disable trigger user', t);
   end loop;
 
-  delete from public.email_outbox where id::text like '5eed%' or assignment_id = any (v_assignments);
+  delete from public.email_outbox where id::text like '5eed%' or assignment_id = any (v_assignments)
+    or cohort_id = any (v_cohorts) or to_user_id = any (v_users);
   delete from public.report_releases where id::text like '5eed%' or assignment_id = any (v_assignments) or client_id = any (v_clients);
   delete from public.domain_scores where assignment_id = any (v_assignments);
   delete from public.answers where assignment_id = any (v_assignments);

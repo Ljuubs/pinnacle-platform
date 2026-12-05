@@ -16,6 +16,7 @@ import { useState, useTransition, type FormEvent } from "react";
 import { browserDatabase, friendlyAuthError, type PublicSettings } from "@/lib/browser/supabase.ts";
 
 import { openInvitationLink } from "./actions.ts";
+import { PasswordField } from "../password-field.tsx";
 
 const input = "field";
 const button = "self-start button";
@@ -145,7 +146,7 @@ export function SetPasswordForm({
           <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" required className={input} />
         </label>
         {error && (
-          <p role="alert" className="text-sm">
+          <p role="alert" className="notice text-sm">
             {error}
           </p>
         )}
@@ -161,14 +162,14 @@ export function SetPasswordForm({
     <form onSubmit={submitPassword} className="flex flex-col gap-4">
       <label className="flex flex-col gap-2">
         <span className="text-sm text-muted">New password (at least {minPassword} characters)</span>
-        <input type="password" name="password" required minLength={minPassword} autoComplete="new-password" className={input} />
+        <PasswordField name="password" required minLength={minPassword} autoComplete="new-password" className={input} />
       </label>
       <label className="flex flex-col gap-2">
         <span className="text-sm text-muted">The same password again</span>
-        <input type="password" name="again" required minLength={minPassword} autoComplete="new-password" className={input} />
+        <PasswordField name="again" required minLength={minPassword} autoComplete="new-password" className={input} />
       </label>
       {error && (
-        <p role="alert" className="text-sm">
+        <p role="alert" className="notice text-sm">
           {error}
         </p>
       )}
