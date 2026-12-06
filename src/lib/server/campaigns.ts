@@ -528,6 +528,31 @@ export async function addClient(name: string): Promise<string> {
 }
 
 /**
+ * Admins only: changes a client's name, email and phone. The database checks
+ * the values and records every change with the value it replaced.
+ */
+export async function updateClientDetails(
+  clientId: string,
+  values: { name: string; email: string; phone: string },
+): Promise<void> {
+  const session = await requireTeam();
+  if (session.role !== "admin") throw new CampaignError("Only an Admin can change a client's details.");
+  id(clientId, "client");
+  if (!values.name.trim()) throw new CampaignError("Please give the client's name.");
+  const db = await userDatabase();
+  const { error } = await db.rpc("update_client_details", {
+    p_client_id: clientId,
+    p_name: values.name,
+    p_email: values.email,
+    p_phone: values.phone,
+  });
+  if (error) {
+    if (error.code === "P0001") throw new CampaignError(error.message);
+    throw new Error(`Could not save the client's details: ${error.message}`);
+  }
+}
+
+/**
  * Admins only: deletes a client profile made by mistake, with its login.
  * The database refuses once any answer has been saved or a report released.
  */
@@ -553,6 +578,19 @@ export interface ClientHub {
   /** Admins only (null for coaches): the client's login, and the coaches who work with them. */
   login: { userId: string; email: string; twoFactor: boolean } | null | undefined;
   coaches: { name: string; sections: string[] }[] | undefined;
+  /** Name, email and phone (Admins, and coaches for their own clients). */
+  details: { email: string | null; phone: string | null };
+  /** Admins only (undefined for coaches): every change to the details, newest first. */
+  detailHistory: DetailChange[] | undefined;
+}
+
+export interface DetailChange {
+  field: "name" | "email" | "phone";
+  oldValue: string | null;
+  newValue: string | null;
+  source: string;
+  changedBy: string | null;
+  changedAt: string;
 }
 
 /** Everything about one client in one place: details, cohorts, assessments and their status, and (for Admins) login and coaches. */
@@ -576,7 +614,7 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
     cohort_members: { cohorts: { id: string; name: string; starts_on: string; ends_on: string | null } }[];
   };
 
-  const [assignments, progress, campaigns, users, coachClients, coachSections, sections] = await Promise.all([
+  const [assignments, progress, campaigns, users, coachClients, coachSections, sections, details, history] = await Promise.all([
     db
       .from("assignments")
       .select("id, kind, subject_client_id, campaign_id, created_at, completed_at")
@@ -594,7 +632,17 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
       ? db.from("coach_sections").select("coach_user_id, section_id").eq("client_id", clientId)
       : Promise.resolve({ data: [], error: null }),
     db.from("sections").select("id, name, position").order("position"),
+    db.from("client_details").select("email, phone").eq("client_id", clientId).maybeSingle(),
+    isAdmin
+      ? db
+          .from("client_detail_changes")
+          .select("field, old_value, new_value, source, changed_by_name, changed_at")
+          .eq("client_id", clientId)
+          .order("id", { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
   ]);
+  if (details.error) throw new Error(`Could not load the client's details: ${details.error.message}`);
+  const detailRow = details.data as { email: string | null; phone: string | null } | null;
   const campaignOf = new Map(
     (
       check(campaigns, "load the campaigns") as unknown as {
@@ -647,6 +695,26 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
     name: c.display_name,
     isFake: c.is_fake,
     addedAt: c.created_at,
+    details: { email: detailRow?.email ?? null, phone: detailRow?.phone ?? null },
+    detailHistory: isAdmin
+      ? (
+          check(history, "load the history of the details") as {
+            field: DetailChange["field"];
+            old_value: string | null;
+            new_value: string | null;
+            source: string;
+            changed_by_name: string | null;
+            changed_at: string;
+          }[]
+        ).map((h) => ({
+          field: h.field,
+          oldValue: h.old_value,
+          newValue: h.new_value,
+          source: h.source,
+          changedBy: h.changed_by_name,
+          changedAt: h.changed_at,
+        }))
+      : undefined,
     cohorts: c.cohort_members
       .map((m) => ({
         id: m.cohorts.id,

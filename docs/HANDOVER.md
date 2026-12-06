@@ -967,6 +967,22 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     gone); bins line up with the row's first line.
   - Checked: all tests pass with the database tests, build passes, local
     Supabase run with screenshots at desktop and phone width.
+- Client details (6 Dec 2026, Mike; branch `claude/project-thread-sh11vb`,
+  migration 20261210010000). After his two-sided test Mike wanted a
+  CRM-style record; for now just name, email and phone (his choice: "keep
+  it simple"). A Details panel at the top of each client page; Admins edit
+  it in a dialog ("Edit details"), coaches see it for their own clients,
+  clients do not see it. Renaming a client happens here and also renames
+  their login (email greeting). Every change is kept in
+  `client_detail_changes` with the value it replaced, who made it and a
+  `source` ("manual" today) so a future CRM, booking or invoicing
+  connection fills the same fields and its changes show where they came
+  from. All writes go through `update_client_details` (Admins only). The
+  contact email is separate from the login email; the page notes when they
+  differ. `ResultForm` gained `keep` so an editing form keeps what was
+  typed after an error. Checked: 229 tests (5 new database tests), build,
+  and a local Supabase run with screenshots in
+  /mnt/project-files/client-details/.
 
 ## Next steps
 
@@ -976,6 +992,13 @@ logins (switched off by Mike and checked, 30 Nov 2026).
    production deploy.
 
 ## Open items
+
+- Real person before the security review (Mike, 6 Dec 2026): Mike's
+  colleague Orri Helgason is being set up as a test client with his real
+  name and email (the rest invented, by choice). His answers will also be
+  real. The platform still labels every client "invented person"
+  (`clients.is_fake` is forced true). Remove his profile, or flag it to the
+  specialist, before real clients start.
 
 - Nohemi font and logo files: supplied by Mike (30 Nov 2026) and in use.
   Nohemi's licence forbids modifying the font files.
