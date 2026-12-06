@@ -101,17 +101,19 @@ describe("builders: questions, narratives and domains", { skip: skipDatabase }, 
     assert.deepEqual(order(), start);
   });
 
-  test("a set is locked when it is first used, and only if every domain has a question", () => {
+  test("a set goes live when an Admin makes it live, only if every domain has a question; drafts cannot be used", () => {
     const emptyDomain = psql(`select string_agg(id::text, ',') from public.questions where question_set_id = ${q(draft)} and domain_id = 'openness'`).split(",");
     for (const id of emptyDomain) as(admin, `select public.remove_question(${q(id)})`);
     const cohort = psql("select id from public.cohorts limit 1");
     assert.throws(
       () => as(admin, `insert into public.campaigns (cohort_id, kind, question_set_id, created_by) values (${q(cohort)}, 'pre', ${q(draft)}, ${q(admin)})`),
-      /have no questions: Openness/,
+      /still a draft/,
     );
+    assert.throws(() => as(admin, `select public.publish_question_set(${q(draft)})`), /have no questions: Openness/);
     as(admin, `select public.add_question(${q(draft)}, 'openness', 'is always full of new ideas?')`);
-    as(admin, `insert into public.campaigns (cohort_id, kind, question_set_id, created_by) values (${q(cohort)}, 'pre', ${q(draft)}, ${q(admin)})`);
+    as(admin, `select public.publish_question_set(${q(draft)})`);
     assert.equal(psql(`select locked_at is not null from public.question_sets where id = ${q(draft)}`), "t");
+    as(admin, `insert into public.campaigns (cohort_id, kind, question_set_id, created_by) values (${q(cohort)}, 'pre', ${q(draft)}, ${q(admin)})`);
     assert.throws(() => as(admin, `select public.delete_question_set_draft(${q(draft)})`), /locked/);
   });
 

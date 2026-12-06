@@ -111,7 +111,7 @@ function ButtonSettings({ editor }: { editor: Editor }) {
   return (
     <div className="grid gap-3 border-t border-ink/15 bg-ink/[0.03] p-3 sm:grid-cols-2">
       <label className="flex flex-col gap-1">
-        <span className="eyebrow">Button text</span>
+        <span className="text-sm text-muted">Button text</span>
         <input
           className="field text-sm"
           value={selected.text}
@@ -120,7 +120,7 @@ function ButtonSettings({ editor }: { editor: Editor }) {
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="eyebrow">Button leads to</span>
+        <span className="text-sm text-muted">Button leads to</span>
         <select
           className="field text-sm"
           value={selected.target}
@@ -135,7 +135,7 @@ function ButtonSettings({ editor }: { editor: Editor }) {
       </label>
       {selected.target === "url" && (
         <label className="flex flex-col gap-1 sm:col-span-2">
-          <span className="eyebrow">Web address</span>
+          <span className="text-sm text-muted">Web address</span>
           <input
             className="field text-sm"
             placeholder="https://"
