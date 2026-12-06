@@ -14,7 +14,7 @@ import { longDate } from "../../../../format.ts";
 import { Frame, Loading } from "../../../../frame.tsx";
 import { field, ResultForm } from "../../../forms.tsx";
 import { teamLinks } from "../../../nav.ts";
-import { discardQuestionSetDraft, dropQuestion, newQuestion, saveQuestion, shiftQuestion } from "../../actions.ts";
+import { discardQuestionSetDraft, dropQuestion, makeQuestionSetLive, newQuestion, saveQuestion, shiftQuestion } from "../../actions.ts";
 
 export const metadata = { title: "Question set · Pinnacle" };
 
@@ -104,6 +104,20 @@ function Draft({ set }: { set: QuestionSetDetail }) {
         </ResultForm>
       </section>
 
+      <section className="mb-14">
+        <h2 className={heading}>Make version {set.version} live</h2>
+        <p className="mb-4 text-sm text-muted">
+          Once live, this version can be chosen when setting up a cohort&rsquo;s pre-program campaign, and its questions
+          can never be edited again, so every answer always matches the question asked.
+        </p>
+        <ResultForm action={makeQuestionSetLive} submit={`Make version ${set.version} live`}>
+          <input type="hidden" name="setId" value={set.id} />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="confirm" required /> I understand version {set.version} can never be edited again
+          </label>
+        </ResultForm>
+      </section>
+
       <section>
         <h2 className={heading}>Delete this draft</h2>
         <p className="mb-4 text-sm text-muted">Removes the draft and its questions. Locked versions are never affected.</p>
@@ -160,19 +174,19 @@ async function QuestionSet({ id }: { id: string }) {
         {set.name}, version {set.version}
       </h1>
       <p className="mb-6 text-sm text-muted">
-        {set.locked ? `Locked ${longDate(set.lockedAt!.slice(0, 10))}` : "Draft"} · {set.total} questions
+        {set.locked ? `Live since ${longDate(set.lockedAt!.slice(0, 10))}` : "Draft"} · {set.total} questions
         {set.basedOnVersion !== null && ` · copied from version ${set.basedOnVersion}`}
       </p>
       {set.locked ? (
         <p className="mb-10 notice text-sm">
-          This version has been sent to clients, so it can never change. To change questions, make a draft from it on the
-          Assessment content page.
+          This version is live, so it can never change. To change questions, make a draft from it on the Assessment
+          content page.
         </p>
       ) : (
         <div className="mb-10 notice text-sm">
           <p>
             Changes save one question at a time. Clients see the questions section by section, in the order shown here.
-            When the draft is ready, choose it when starting a cohort&rsquo;s pre-program campaign; that locks it for good.
+            When the draft is ready, make it live at the foot of this page. Only live versions can be sent to clients.
           </p>
           {set.emptyDomains.length > 0 && (
             <p className="mt-2" role="alert">

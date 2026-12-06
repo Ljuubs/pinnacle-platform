@@ -15,6 +15,7 @@ import {
   deleteQuestionSetDraft,
   moveQuestion,
   publishLibrary,
+  publishQuestionSet,
   removeQuestion,
   renameDomain,
   updateNarrative,
@@ -51,6 +52,15 @@ export async function newQuestionSetDraft(_previous: FormResult, form: FormData)
   if (result?.error) return result;
   refresh();
   redirect(`/team/content/questions/${created}`);
+}
+
+export async function makeQuestionSetLive(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const result = await attempt(async () => {
+    await publishQuestionSet(text(form, "setId"));
+    return "Live. It can now be chosen when setting up a cohort's pre-program campaign.";
+  });
+  refresh();
+  return result;
 }
 
 export async function saveQuestion(_previous: FormResult, form: FormData): Promise<FormResult> {

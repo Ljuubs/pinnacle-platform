@@ -244,8 +244,8 @@ export interface CohortView {
   campaigns: CampaignView[];
   /** Admins only: clients who could be added. */
   otherClients: { id: string; name: string }[];
-  /** Admins only, for a new pre-program campaign: the question sets to choose from, newest first. */
-  questionSets: { id: string; label: string; locked: boolean }[];
+  /** Admins only, for a new pre-program campaign: the live question sets to choose from, newest first. */
+  questionSets: { id: string; label: string }[];
 }
 
 export async function getCohort(cohortId: string): Promise<CohortView> {
@@ -289,7 +289,11 @@ export async function getCohort(cohortId: string): Promise<CohortView> {
       ? db.from("clients").select("id, display_name").order("display_name")
       : Promise.resolve({ data: [], error: null }),
     isAdmin
-      ? db.from("question_sets").select("id, name, version, locked_at").order("version", { ascending: false })
+      ? db
+          .from("question_sets")
+          .select("id, name, version")
+          .not("locked_at", "is", null)
+          .order("version", { ascending: false })
       : Promise.resolve({ data: [], error: null }),
   ]);
   const rows = check(assignments, "load the assessments") as AssignmentRow[];
@@ -327,11 +331,10 @@ export async function getCohort(cohortId: string): Promise<CohortView> {
       .filter((x) => !memberIds.has(x.id))
       .map((x) => ({ id: x.id, name: x.display_name })),
     questionSets: (
-      check(sets, "load the question sets") as { id: string; name: string; version: number; locked_at: string | null }[]
+      check(sets, "load the question sets") as { id: string; name: string; version: number }[]
     ).map((s) => ({
       id: s.id,
       label: `${s.name}, version ${s.version}`,
-      locked: s.locked_at !== null,
     })),
   };
 }
@@ -361,16 +364,17 @@ export async function removeMember(cohortId: string, clientId: string): Promise<
 // ---------------------------------------------------------------- campaigns
 
 /**
- * Starts a cohort's pre- or post-program campaign and sends it to every
- * member. A post-program campaign always uses the pre-program campaign's
- * question set; the database checks this too, and locks the set.
+ * Sets up a cohort's pre- or post-program campaign. It sends nothing: the
+ * Admin then chooses the clients to send it to (sendCampaignTo). A
+ * post-program campaign always uses the pre-program campaign's question set,
+ * and only a live question set can be used; the database checks both.
  */
 export async function startCampaign(input: {
   cohortId: string;
   kind: string;
   questionSetId: string;
   dueOn: string;
-}): Promise<number> {
+}): Promise<void> {
   const session = await requireAdmin();
   const cohortId = id(input.cohortId, "cohort");
   if (input.kind !== "pre" && input.kind !== "post") throw new CampaignError("Please choose pre- or post-program.");
@@ -406,11 +410,36 @@ export async function startCampaign(input: {
     .select("id")
     .single();
   if (created.error) {
-    // An incomplete draft question set (a domain with no questions) is refused by the database.
-    if (created.error.message.includes("cannot be used yet")) throw new CampaignError(created.error.message);
-    throw new Error(`Could not start the campaign: ${created.error.message}`);
+    // A draft question set is refused by the database.
+    if (created.error.message.includes("still a draft")) throw new CampaignError(created.error.message);
+    throw new Error(`Could not set up the campaign: ${created.error.message}`);
   }
-  return sendCampaign(created.data.id as string);
+}
+
+export interface SendResult {
+  sent: number;
+  reminded: number;
+  skipped: number;
+}
+
+/**
+ * Sends a campaign to the chosen clients of its cohort: those who have not had
+ * it are sent it; those who have it but have not submitted get the reminder
+ * email; those who have submitted are left alone.
+ */
+export async function sendCampaignTo(campaignId: string, clientIds: string[]): Promise<SendResult> {
+  await requireAdmin();
+  if (clientIds.length === 0) throw new CampaignError("Please tick at least one client.");
+  const db = await userDatabase();
+  const result = await db.rpc("send_campaign_to", {
+    p_campaign_id: id(campaignId, "campaign"),
+    p_client_ids: clientIds.map((c) => id(c, "client")),
+  });
+  if (result.error) throw new Error(`Could not send the assessment: ${result.error.message}`);
+  // Each client sent it or reminded, with a login, now has an email waiting.
+  await deliverPendingEmails();
+  const row = (Array.isArray(result.data) ? result.data[0] : result.data) as SendResult | undefined;
+  return { sent: row?.sent ?? 0, reminded: row?.reminded ?? 0, skipped: row?.skipped ?? 0 };
 }
 
 /** Sends a campaign to members who have not had it yet (for example, added later). Returns how many were sent. */

@@ -80,7 +80,7 @@ export function EmailEditor({
         <input type="hidden" name="body" value={JSON.stringify(clean ?? body)} />
         {context === "custom" && (
           <label className="flex flex-col gap-2">
-            <span className="eyebrow">Name in the library</span>
+            <span className="text-sm text-muted">Name in the library</span>
             <input
               name="name"
               value={name}
@@ -95,7 +95,7 @@ export function EmailEditor({
           </label>
         )}
         <label className="flex flex-col gap-2">
-          <span className="eyebrow">Subject</span>
+          <span className="text-sm text-muted">Subject</span>
           <input
             ref={subjectRef}
             name="subject"
@@ -110,7 +110,7 @@ export function EmailEditor({
           />
         </label>
         <div className="flex flex-col gap-2">
-          <span className="eyebrow">Message</span>
+          <span className="text-sm text-muted">Message</span>
           <RichText
             ref={editorRef}
             initial={initial.body}
@@ -157,7 +157,7 @@ export function EmailEditor({
       <aside className="flex min-w-0 flex-col gap-10 xl:sticky xl:top-8 xl:self-start">
         <div>
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-            <p className="eyebrow">Preview</p>
+            <p className="text-sm text-muted">Preview</p>
             {usesProgramme && (
               <div className="flex gap-4 text-sm" role="group" aria-label="Show the preview for">
                 {(["pre", "post"] as const).map((p) => (
@@ -190,7 +190,7 @@ export function EmailEditor({
         </div>
 
         <div>
-          <p className="eyebrow mb-3">Client details</p>
+          <p className="mb-3 text-sm text-muted">Client details</p>
           <p className="mb-4 text-xs text-muted">
             Each person sees their own. Click one to add it where your cursor is, in the subject or the message.
           </p>

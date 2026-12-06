@@ -946,9 +946,32 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     in this work), build and lint pass, checked in a browser at desktop and
     phone width (restore and undo, delete and cancel, menu, search and sort).
 
+- 5 to 6 Dec 2026: the UX-review work (PRs 21, 22, 24) went live. Netlify
+  skipped that production deploy because the free plan's credits ran low;
+  Mike upgraded Netlify to Personal ($9 a month) and the deploy was re-run.
+- 6 Dec 2026, during Mike's two-sided test (findings log in the project
+  files, e2e-test/findings-log.md), built at his request:
+  - Sending to chosen clients. Setting up a campaign sends nothing; the
+    cohort table has a tick box per client, "select all", and a label per
+    campaign column (Not sent, Sent, Completed). "Send pre-program
+    assessment to 3 clients" sends it to new ones; anyone who already has
+    it gets the reminder email instead (a dialog says so first: Send / Go
+    back); completed clients are left alone and cannot be ticked. Database:
+    send_campaign_to (migration 20261209010000).
+  - Live question sets. A draft is made live on its own page ("Make
+    version 2 live", with a tick box); only live sets are offered when
+    setting up a campaign, and the database refuses a campaign on a draft.
+  - Consistency sweep: table column headings use the form-label style
+    (small, muted, sentence case); tables, the emails list and the
+    narrative list sit on the page's left margin (the white table panel is
+    gone); bins line up with the row's first line.
+  - Checked: all tests pass with the database tests, build passes, local
+    Supabase run with screenshots at desktop and phone width.
+
 ## Next steps
 
-1. Step 11, the handover pack for the specialist. Merge it together with
+1. Finish Mike's two-sided test (client side, release, post-program).
+2. Step 11, the handover pack for the specialist. Merge it together with
    the pull request for the follow-ups above, so they go live in one
    production deploy.
 

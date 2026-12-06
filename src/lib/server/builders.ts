@@ -266,6 +266,15 @@ export async function createQuestionSetDraft(sourceId: string): Promise<string> 
   ) as string;
 }
 
+/**
+ * Makes a draft question set live: it is locked for good and can then be
+ * chosen for a cohort's campaign. Refused while any domain has no question.
+ */
+export async function publishQuestionSet(setId: string): Promise<void> {
+  const db = await adminDatabase();
+  done(await db.rpc("publish_question_set", { p_set: id(setId, "question set") }), "make the question set live");
+}
+
 export async function updateQuestion(
   questionId: string,
   input: { text: string; domainId: string; reverseScored: boolean },

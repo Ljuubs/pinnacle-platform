@@ -35,7 +35,7 @@ export function SendForm({ id, cohorts }: { id: string; cohorts: SendChoice["coh
     <form action={run} className="flex flex-col gap-6">
       <input type="hidden" name="id" value={id} />
       <label className="flex flex-col gap-2 sm:max-w-md">
-        <span className="eyebrow">Cohort</span>
+        <span className="text-sm text-muted">Cohort</span>
         <select
           name="cohortId"
           value={cohortId}
@@ -53,7 +53,7 @@ export function SendForm({ id, cohorts }: { id: string; cohorts: SendChoice["coh
         <p className="text-sm text-muted">This cohort has no members yet.</p>
       ) : (
         <fieldset className="flex flex-col gap-2">
-          <legend className="eyebrow mb-3">Who receives it</legend>
+          <legend className="mb-3 text-sm text-muted">Who receives it</legend>
           {reachable.length > 1 && (
             <button
               type="button"

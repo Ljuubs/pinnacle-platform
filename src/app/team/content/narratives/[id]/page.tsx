@@ -109,7 +109,7 @@ function Narratives({
             return (
               <li key={r} className="border-b border-ink/15">
                 <details className="group" open={open === r}>
-                  <summary className="grid cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 px-2 py-3 hover:bg-ink/[0.03] sm:grid-cols-[9rem_minmax(0,1fr)] [&::-webkit-details-marker]:hidden">
+                  <summary className="grid cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 py-3 hover:bg-ink/[0.03] sm:grid-cols-[9rem_minmax(0,1fr)] [&::-webkit-details-marker]:hidden">
                     <span className="text-sm font-bold whitespace-nowrap">
                       <span
                         aria-hidden
@@ -123,7 +123,7 @@ function Narratives({
                       {preview(body)}
                     </span>
                   </summary>
-                  <div className="px-2 pt-1 pb-6 sm:pl-6">
+                  <div className="pt-1 pb-6 sm:pl-6">
                     <NarrativeEditor
                       libraryId={library.id}
                       domainId={d.id}
