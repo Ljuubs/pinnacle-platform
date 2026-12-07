@@ -997,7 +997,10 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   fills in. Creating a login for a client with no email in Details saves
   the login address there. User access links every client login to its
   client record. Login moved below Coaches and therapists on the client
-  page (Mike: administrative goes last). No database change.
+  page (Mike: administrative goes last). No database change. Merged 7 Dec
+  2026. PR #28 (merged 7 Dec 2026): a form in a box (Edit details, Add a
+  cohort) closes once saved; on the cohort page only the pressed send
+  button shows "Sending…", in its own style.
 
 ## Next steps
 
