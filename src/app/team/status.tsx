@@ -18,3 +18,19 @@ export function StatusText({ stage }: { stage: Stage }) {
     </span>
   );
 }
+
+const SEND_LABEL = { "not-sent": "Not sent", sent: "Sent", completed: "Completed" } as const;
+
+/**
+ * Where a client stands with one campaign, as a small coloured label with
+ * words (Mike, 6 Dec 2026): Not sent, Sent or Completed. The column heading
+ * says which assessment it refers to.
+ */
+export function SendLabel({ state, overdue = false }: { state: keyof typeof SEND_LABEL; overdue?: boolean }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <span className={`status-label status-${state}`}>{SEND_LABEL[state]}</span>
+      {overdue && <span className="text-xs text-muted">Past due date</span>}
+    </span>
+  );
+}

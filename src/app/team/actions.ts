@@ -29,8 +29,9 @@ import {
   CampaignError,
   createCohort,
   deleteEmptyClient,
+  updateClientDetails,
   removeMember,
-  sendCampaign,
+  sendCampaignTo,
   setDueDate,
   startCampaign,
 } from "@/lib/server/campaigns.ts";
@@ -75,6 +76,18 @@ export async function newClient(_previous: FormResult, form: FormData): Promise<
   redirect(`/team/clients/${created}`);
 }
 
+export async function saveClientDetails(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const clientId = text(form, "clientId");
+  const result = await attempt(async () => {
+    await updateClientDetails(clientId, { name: text(form, "name"), email: text(form, "email"), phone: text(form, "phone") });
+    return "Saved.";
+  });
+  if (result?.error) return result;
+  revalidatePath(`/team/clients/${clientId}`);
+  revalidatePath("/team");
+  return result;
+}
+
 export async function deleteClient(_previous: FormResult, form: FormData): Promise<FormResult> {
   const result = await attempt(() => deleteEmptyClient(text(form, "clientId")));
   if (result?.error) return result;
@@ -106,21 +119,37 @@ export async function addCohortMember(form: FormData): Promise<void> {
 export async function newCampaign(_previous: FormResult, form: FormData): Promise<FormResult> {
   const cohortId = text(form, "cohortId");
   const result = await attempt(async () => {
-    const sent = await startCampaign({
+    await startCampaign({
       cohortId,
       kind: text(form, "kind"),
       questionSetId: text(form, "questionSetId"),
       dueOn: text(form, "dueOn"),
     });
-    return `Campaign started and sent to ${sent} ${sent === 1 ? "client" : "clients"}.`;
+    return "Campaign set up. Tick the clients to send it to.";
   });
   revalidatePath(`/team/cohorts/${cohortId}`);
   return result;
 }
 
-export async function sendToNewMembers(form: FormData): Promise<void> {
-  await sendCampaign(text(form, "campaignId"));
-  revalidatePath(`/team/cohorts/${text(form, "cohortId")}`);
+const clients = (n: number) => `${n} ${n === 1 ? "client" : "clients"}`;
+
+/** Sends a campaign to the ticked clients (cohort page). */
+export async function sendToChosen(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const cohortId = text(form, "cohortId");
+  const result = await attempt(async () => {
+    const ids = form.getAll("clientId").filter((v): v is string => typeof v === "string");
+    const r = await sendCampaignTo(text(form, "campaignId"), ids);
+    const parts = [
+      r.sent > 0 ? `Sent to ${clients(r.sent)}.` : "",
+      r.reminded > 0 ? `Reminder sent to ${clients(r.reminded)}.` : "",
+      r.skipped > 0
+        ? `${clients(r.skipped)} left alone: already submitted, reminded in the last 24 hours, or no login yet.`
+        : "",
+    ].filter(Boolean);
+    return parts.join(" ") || "Nothing was sent.";
+  });
+  revalidatePath(`/team/cohorts/${cohortId}`);
+  return result;
 }
 
 export async function changeDueDate(_previous: FormResult, form: FormData): Promise<FormResult> {

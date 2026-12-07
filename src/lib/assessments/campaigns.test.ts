@@ -71,9 +71,15 @@ describe("cohorts, campaigns, progress and autosave", { skip: skipDatabase }, ()
 
   test("a cohort has one pre- and one post-program campaign, on the same question set", () => {
     assert.throws(() => as(admin, `insert into public.campaigns (cohort_id, kind, question_set_id, created_by) values (${q(cohort)}, 'pre', ${q(setV1)}, ${q(admin)})`), /duplicate key/);
-    const setV2 = psql("insert into public.question_sets (name, version) values ('Summit assessment', 2) returning id").split("\n")[0];
-    assert.throws(() => as(admin, `insert into public.campaigns (cohort_id, kind, question_set_id, created_by) values (${q(cohort)}, 'post', ${q(setV2)}, ${q(admin)})`), /same question set/);
+    const setV2 = as(admin, `select public.create_question_set_draft(${q(setV1)})`);
+    // A draft is refused outright (6 Dec 2026: only live sets can be used).
+    assert.throws(() => as(admin, `insert into public.campaigns (cohort_id, kind, question_set_id, created_by) values (${q(cohort)}, 'post', ${q(setV2)}, ${q(admin)})`), /still a draft/);
     assert.equal(psql(`select locked_at is null from public.question_sets where id = ${q(setV2)}`), "t", "a refused campaign locks nothing");
+    // A live set that differs from the pre-program one is refused too.
+    assert.throws(() => as(coach, `select public.publish_question_set(${q(setV2)})`), /Only an Admin/);
+    as(admin, `select public.publish_question_set(${q(setV2)})`);
+    assert.equal(psql(`select locked_at is not null from public.question_sets where id = ${q(setV2)}`), "t");
+    assert.throws(() => as(admin, `insert into public.campaigns (cohort_id, kind, question_set_id, created_by) values (${q(cohort)}, 'post', ${q(setV2)}, ${q(admin)})`), /same question set/);
   });
 
   test("a campaign keeps its cohort, kind and question set; only the due date changes; it is never deleted", () => {
@@ -165,5 +171,26 @@ describe("cohorts, campaigns, progress and autosave", { skip: skipDatabase }, ()
 
   test("Rowan is untouched by the coach's view", () => {
     assert.equal(n(as(coach, `select count(*) from public.assessment_progress() where assignment_id in (select id from public.assignments where subject_client_id = ${q(rowanClient)})`)), 0);
+  });
+
+  test("sending to chosen clients: new ones are sent it, others reminded, submitted left alone", () => {
+    const other = as(admin, `insert into public.cohorts (name, starts_on, created_by) values ('Chosen (fake)', '2027-05-01', ${q(admin)}) returning id`).split("\n")[0];
+    for (const c of [averyClient, jordanClient, rowanClient])
+      as(admin, `insert into public.cohort_members (cohort_id, client_id, added_by) values (${q(other)}, ${q(c)}, ${q(admin)})`);
+    const k = as(admin, `insert into public.campaigns (cohort_id, kind, question_set_id, created_by) values (${q(other)}, 'pre', ${q(setV1)}, ${q(admin)}) returning id`).split("\n")[0];
+    const sendTo = (who: string[]) =>
+      as(admin, `select sent || ',' || reminded || ',' || skipped from public.send_campaign_to(${q(k)}, array[${who.map(q).join(",")}]::uuid[])`);
+    assert.equal(psql(`select count(*) from public.assignments where campaign_id = ${q(k)}`), "0", "setting up sends nothing");
+    assert.throws(() => as(coach, `select * from public.send_campaign_to(${q(k)}, array[${q(averyClient)}]::uuid[])`), /Only an Admin/);
+    assert.equal(sendTo([averyClient]), "1,0,0");
+    assert.equal(psql(`select count(*) from public.assignments where campaign_id = ${q(k)}`), "1", "only the chosen client");
+    // Avery again (has a login, not submitted): the reminder; Jordan: sent; an outsider: ignored.
+    assert.equal(sendTo([averyClient, jordanClient, outsider]), "1,1,0");
+    assert.equal(psql(`select count(*) from public.email_outbox e join public.assignments a on a.id = e.assignment_id where a.campaign_id = ${q(k)} and e.kind = 'reminder'`), "1");
+    // A second reminder within 24 hours is left alone.
+    assert.equal(sendTo([averyClient]), "0,0,1");
+    // A submitted assessment is left alone.
+    psql(`update public.assignments set completed_at = now() where campaign_id = ${q(k)} and subject_client_id = ${q(jordanClient)}`);
+    assert.equal(sendTo([jordanClient]), "0,0,1");
   });
 });

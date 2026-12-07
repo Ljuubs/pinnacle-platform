@@ -82,7 +82,7 @@ function LibraryRow({ email, siteUrl }: { email: LibraryEmail; siteUrl: string }
     subject = email.subject;
   }
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-ink/10 py-1 text-sm sm:grid-cols-[13rem_minmax(0,1fr)_6rem_auto] sm:px-2">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-ink/10 py-1 text-sm sm:grid-cols-[13rem_minmax(0,1fr)_6rem_auto]">
       <span className="flex min-w-0 flex-col py-1">
         <Link href={`/team/emails/${email.id}`} className="link truncate">
           {email.name}
@@ -119,7 +119,7 @@ function TemplateLibrary({ library, siteUrl }: { library: Library; siteUrl: stri
       <div className="flex flex-col gap-6">
         {BUILT_IN_GROUPS.map((group) => (
           <div key={group.title}>
-            <h3 className="eyebrow mb-2">{group.title}</h3>
+            <h3 className="mb-2 text-sm text-muted">{group.title}</h3>
             <ul className="border-t border-ink/10">
               {group.kinds.map((kind: BuiltInKind) => (
                 <LibraryRow key={kind} email={library.builtIn[kind]} siteUrl={siteUrl} />
@@ -128,7 +128,7 @@ function TemplateLibrary({ library, siteUrl }: { library: Library; siteUrl: stri
           </div>
         ))}
         <div>
-          <h3 className="eyebrow mb-2">Added emails</h3>
+          <h3 className="mb-2 text-sm text-muted">Added emails</h3>
           {library.added.length === 0 ? (
             <p className="border-t border-ink/10 pt-4 text-sm text-muted">
               None yet.{" "}
@@ -227,7 +227,7 @@ function Recorded({
             {counts.map(([s, n]) => `${n} ${STATUS[s].toLowerCase()}`).join(" · ")}. Open a line to see the email and
             what happened to it.
           </p>
-          <div className="hidden grid-cols-[9rem_minmax(0,1.5fr)_minmax(0,1fr)_10rem] gap-x-4 px-2 pb-3 text-[0.6875rem] font-medium tracking-[0.16em] text-muted uppercase md:grid">
+          <div className="hidden grid-cols-[9rem_minmax(0,1.5fr)_minmax(0,1fr)_10rem] gap-x-4 pb-3 text-sm text-muted md:grid">
             <span>When</span>
             <span>Email</span>
             <span>To</span>
@@ -259,7 +259,7 @@ function Recorded({
               return (
                 <li key={e.id} className="border-b border-ink/10">
                   <details className="group">
-                    <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 px-2 py-1.5 hover:bg-ink/[0.03] md:grid-cols-[9rem_minmax(0,1.5fr)_minmax(0,1fr)_10rem] [&::-webkit-details-marker]:hidden">
+                    <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-1.5 hover:bg-ink/[0.03] md:grid-cols-[9rem_minmax(0,1.5fr)_minmax(0,1fr)_10rem] [&::-webkit-details-marker]:hidden">
                       <span className="text-muted md:text-ink">{when(e.createdAt)}</span>
                       <span className="order-first col-span-2 truncate md:order-none md:col-span-1">
                         <span
@@ -276,7 +276,7 @@ function Recorded({
                         <StatusMark status={e.status} />
                       </span>
                     </summary>
-                    <div className="grid gap-6 px-2 pt-2 pb-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:pl-[calc(9rem+1.5rem)]">
+                    <div className="grid gap-6 pt-2 pb-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:pl-[calc(9rem+1.5rem)]">
                       <dl className="grid grid-cols-[auto_1fr] content-start gap-x-4 gap-y-1 text-sm">
                         <dt className="text-muted">To</dt>
                         <dd className="break-all">

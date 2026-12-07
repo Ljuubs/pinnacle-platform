@@ -29,9 +29,9 @@ async function Overview() {
       <section className="mb-14">
         <h2 className={heading}>Question sets</h2>
         <p className="mb-6 text-sm text-muted">
-          A question set is locked for good the first time it is sent to anyone, so answers always match the questions
-          asked. To change questions, make a draft (a copy with the next version number), edit it, then choose it when
-          starting a cohort&rsquo;s pre-program campaign. Cohorts already running keep their own version.
+          A live question set is locked for good, so answers always match the questions asked. To change questions, make
+          a draft (a copy with the next version number), edit it, then make it live on its page. Only live versions can
+          be sent to clients. Cohorts already running keep their own version.
         </p>
         <ul className="mb-6 flex flex-col gap-3">
           {sets.map((s) => (
@@ -40,7 +40,7 @@ async function Overview() {
                 {s.name}, version {s.version}
               </Link>
               <span className="text-sm text-muted">
-                {s.locked ? `Locked ${day(s.lockedAt!)}` : "Draft"} · {s.questionCount} questions
+                {s.locked ? `Live since ${day(s.lockedAt!)}` : "Draft"} · {s.questionCount} questions
                 {s.basedOnVersion !== null && ` · copied from version ${s.basedOnVersion}`}
                 {s.campaigns > 0 && ` · used by ${s.campaigns} ${s.campaigns === 1 ? "campaign" : "campaigns"}`}
               </span>

@@ -244,8 +244,8 @@ export interface CohortView {
   campaigns: CampaignView[];
   /** Admins only: clients who could be added. */
   otherClients: { id: string; name: string }[];
-  /** Admins only, for a new pre-program campaign: the question sets to choose from, newest first. */
-  questionSets: { id: string; label: string; locked: boolean }[];
+  /** Admins only, for a new pre-program campaign: the live question sets to choose from, newest first. */
+  questionSets: { id: string; label: string }[];
 }
 
 export async function getCohort(cohortId: string): Promise<CohortView> {
@@ -289,7 +289,11 @@ export async function getCohort(cohortId: string): Promise<CohortView> {
       ? db.from("clients").select("id, display_name").order("display_name")
       : Promise.resolve({ data: [], error: null }),
     isAdmin
-      ? db.from("question_sets").select("id, name, version, locked_at").order("version", { ascending: false })
+      ? db
+          .from("question_sets")
+          .select("id, name, version")
+          .not("locked_at", "is", null)
+          .order("version", { ascending: false })
       : Promise.resolve({ data: [], error: null }),
   ]);
   const rows = check(assignments, "load the assessments") as AssignmentRow[];
@@ -327,11 +331,10 @@ export async function getCohort(cohortId: string): Promise<CohortView> {
       .filter((x) => !memberIds.has(x.id))
       .map((x) => ({ id: x.id, name: x.display_name })),
     questionSets: (
-      check(sets, "load the question sets") as { id: string; name: string; version: number; locked_at: string | null }[]
+      check(sets, "load the question sets") as { id: string; name: string; version: number }[]
     ).map((s) => ({
       id: s.id,
       label: `${s.name}, version ${s.version}`,
-      locked: s.locked_at !== null,
     })),
   };
 }
@@ -361,16 +364,17 @@ export async function removeMember(cohortId: string, clientId: string): Promise<
 // ---------------------------------------------------------------- campaigns
 
 /**
- * Starts a cohort's pre- or post-program campaign and sends it to every
- * member. A post-program campaign always uses the pre-program campaign's
- * question set; the database checks this too, and locks the set.
+ * Sets up a cohort's pre- or post-program campaign. It sends nothing: the
+ * Admin then chooses the clients to send it to (sendCampaignTo). A
+ * post-program campaign always uses the pre-program campaign's question set,
+ * and only a live question set can be used; the database checks both.
  */
 export async function startCampaign(input: {
   cohortId: string;
   kind: string;
   questionSetId: string;
   dueOn: string;
-}): Promise<number> {
+}): Promise<void> {
   const session = await requireAdmin();
   const cohortId = id(input.cohortId, "cohort");
   if (input.kind !== "pre" && input.kind !== "post") throw new CampaignError("Please choose pre- or post-program.");
@@ -406,11 +410,36 @@ export async function startCampaign(input: {
     .select("id")
     .single();
   if (created.error) {
-    // An incomplete draft question set (a domain with no questions) is refused by the database.
-    if (created.error.message.includes("cannot be used yet")) throw new CampaignError(created.error.message);
-    throw new Error(`Could not start the campaign: ${created.error.message}`);
+    // A draft question set is refused by the database.
+    if (created.error.message.includes("still a draft")) throw new CampaignError(created.error.message);
+    throw new Error(`Could not set up the campaign: ${created.error.message}`);
   }
-  return sendCampaign(created.data.id as string);
+}
+
+export interface SendResult {
+  sent: number;
+  reminded: number;
+  skipped: number;
+}
+
+/**
+ * Sends a campaign to the chosen clients of its cohort: those who have not had
+ * it are sent it; those who have it but have not submitted get the reminder
+ * email; those who have submitted are left alone.
+ */
+export async function sendCampaignTo(campaignId: string, clientIds: string[]): Promise<SendResult> {
+  await requireAdmin();
+  if (clientIds.length === 0) throw new CampaignError("Please tick at least one client.");
+  const db = await userDatabase();
+  const result = await db.rpc("send_campaign_to", {
+    p_campaign_id: id(campaignId, "campaign"),
+    p_client_ids: clientIds.map((c) => id(c, "client")),
+  });
+  if (result.error) throw new Error(`Could not send the assessment: ${result.error.message}`);
+  // Each client sent it or reminded, with a login, now has an email waiting.
+  await deliverPendingEmails();
+  const row = (Array.isArray(result.data) ? result.data[0] : result.data) as SendResult | undefined;
+  return { sent: row?.sent ?? 0, reminded: row?.reminded ?? 0, skipped: row?.skipped ?? 0 };
 }
 
 /** Sends a campaign to members who have not had it yet (for example, added later). Returns how many were sent. */
@@ -499,6 +528,31 @@ export async function addClient(name: string): Promise<string> {
 }
 
 /**
+ * Admins only: changes a client's name, email and phone. The database checks
+ * the values and records every change with the value it replaced.
+ */
+export async function updateClientDetails(
+  clientId: string,
+  values: { name: string; email: string; phone: string },
+): Promise<void> {
+  const session = await requireTeam();
+  if (session.role !== "admin") throw new CampaignError("Only an Admin can change a client's details.");
+  id(clientId, "client");
+  if (!values.name.trim()) throw new CampaignError("Please give the client's name.");
+  const db = await userDatabase();
+  const { error } = await db.rpc("update_client_details", {
+    p_client_id: clientId,
+    p_name: values.name,
+    p_email: values.email,
+    p_phone: values.phone,
+  });
+  if (error) {
+    if (error.code === "P0001") throw new CampaignError(error.message);
+    throw new Error(`Could not save the client's details: ${error.message}`);
+  }
+}
+
+/**
  * Admins only: deletes a client profile made by mistake, with its login.
  * The database refuses once any answer has been saved or a report released.
  */
@@ -524,6 +578,19 @@ export interface ClientHub {
   /** Admins only (null for coaches): the client's login, and the coaches who work with them. */
   login: { userId: string; email: string; twoFactor: boolean } | null | undefined;
   coaches: { name: string; sections: string[] }[] | undefined;
+  /** Name, email and phone (Admins, and coaches for their own clients). */
+  details: { email: string | null; phone: string | null };
+  /** Admins only (undefined for coaches): every change to the details, newest first. */
+  detailHistory: DetailChange[] | undefined;
+}
+
+export interface DetailChange {
+  field: "name" | "email" | "phone";
+  oldValue: string | null;
+  newValue: string | null;
+  source: string;
+  changedBy: string | null;
+  changedAt: string;
 }
 
 /** Everything about one client in one place: details, cohorts, assessments and their status, and (for Admins) login and coaches. */
@@ -547,7 +614,7 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
     cohort_members: { cohorts: { id: string; name: string; starts_on: string; ends_on: string | null } }[];
   };
 
-  const [assignments, progress, campaigns, users, coachClients, coachSections, sections] = await Promise.all([
+  const [assignments, progress, campaigns, users, coachClients, coachSections, sections, details, history] = await Promise.all([
     db
       .from("assignments")
       .select("id, kind, subject_client_id, campaign_id, created_at, completed_at")
@@ -565,7 +632,17 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
       ? db.from("coach_sections").select("coach_user_id, section_id").eq("client_id", clientId)
       : Promise.resolve({ data: [], error: null }),
     db.from("sections").select("id, name, position").order("position"),
+    db.from("client_details").select("email, phone").eq("client_id", clientId).maybeSingle(),
+    isAdmin
+      ? db
+          .from("client_detail_changes")
+          .select("field, old_value, new_value, source, changed_by_name, changed_at")
+          .eq("client_id", clientId)
+          .order("id", { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
   ]);
+  if (details.error) throw new Error(`Could not load the client's details: ${details.error.message}`);
+  const detailRow = details.data as { email: string | null; phone: string | null } | null;
   const campaignOf = new Map(
     (
       check(campaigns, "load the campaigns") as unknown as {
@@ -618,6 +695,26 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
     name: c.display_name,
     isFake: c.is_fake,
     addedAt: c.created_at,
+    details: { email: detailRow?.email ?? null, phone: detailRow?.phone ?? null },
+    detailHistory: isAdmin
+      ? (
+          check(history, "load the history of the details") as {
+            field: DetailChange["field"];
+            old_value: string | null;
+            new_value: string | null;
+            source: string;
+            changed_by_name: string | null;
+            changed_at: string;
+          }[]
+        ).map((h) => ({
+          field: h.field,
+          oldValue: h.old_value,
+          newValue: h.new_value,
+          source: h.source,
+          changedBy: h.changed_by_name,
+          changedAt: h.changed_at,
+        }))
+      : undefined,
     cohorts: c.cohort_members
       .map((m) => ({
         id: m.cohorts.id,

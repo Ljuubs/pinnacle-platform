@@ -2,7 +2,7 @@
 
 // Small forms whose result (an error or a confirmation) is shown beside them.
 
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
 
 import type { FormResult } from "./actions.ts";
 
@@ -13,6 +13,7 @@ export function ResultForm({
   submit,
   className = "flex flex-col gap-4",
   look = "main",
+  keep = false,
   children,
 }: {
   action: (previous: FormResult, form: FormData) => Promise<FormResult>;
@@ -20,11 +21,25 @@ export function ResultForm({
   className?: string;
   /** "risky": an outlined button, for changes that reset or remove (review item 6). */
   look?: "main" | "risky";
+  /** Keep what was typed after sending (a form action otherwise clears the fields), for editing forms. */
+  keep?: boolean;
   children: React.ReactNode;
 }) {
   const [result, run, pending] = useActionState(action, null);
   return (
-    <form action={run} className={className}>
+    <form
+      action={keep ? undefined : run}
+      onSubmit={
+        keep
+          ? (event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              startTransition(() => run(form));
+            }
+          : undefined
+      }
+      className={className}
+    >
       {children}
       <div className="flex flex-wrap items-baseline gap-4">
         <button type="submit" disabled={pending} className={look === "risky" ? "button-risky" : "button"}>

@@ -974,9 +974,48 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     in this work), build and lint pass, checked in a browser at desktop and
     phone width (restore and undo, delete and cancel, menu, search and sort).
 
+- 5 to 6 Dec 2026: the UX-review work (PRs 21, 22, 24) went live. Netlify
+  skipped that production deploy because the free plan's credits ran low;
+  Mike upgraded Netlify to Personal ($9 a month) and the deploy was re-run.
+- 6 Dec 2026, during Mike's two-sided test (findings log in the project
+  files, e2e-test/findings-log.md), built at his request:
+  - Sending to chosen clients. Setting up a campaign sends nothing; the
+    cohort table has a tick box per client, "select all", and a label per
+    campaign column (Not sent, Sent, Completed). "Send pre-program
+    assessment to 3 clients" sends it to new ones; anyone who already has
+    it gets the reminder email instead (a dialog says so first: Send / Go
+    back); completed clients are left alone and cannot be ticked. Database:
+    send_campaign_to (migration 20261209010000).
+  - Live question sets. A draft is made live on its own page ("Make
+    version 2 live", with a tick box); only live sets are offered when
+    setting up a campaign, and the database refuses a campaign on a draft.
+  - Consistency sweep: table column headings use the form-label style
+    (small, muted, sentence case); tables, the emails list and the
+    narrative list sit on the page's left margin (the white table panel is
+    gone); bins line up with the row's first line.
+  - Checked: all tests pass with the database tests, build passes, local
+    Supabase run with screenshots at desktop and phone width.
+- Client details (6 Dec 2026, Mike; branch `claude/project-thread-sh11vb`,
+  migration 20261210010000). After his two-sided test Mike wanted a
+  CRM-style record; for now just name, email and phone (his choice: "keep
+  it simple"). A Details panel at the top of each client page; Admins edit
+  it in a dialog ("Edit details"), coaches see it for their own clients,
+  clients do not see it. Renaming a client happens here and also renames
+  their login (email greeting). Every change is kept in
+  `client_detail_changes` with the value it replaced, who made it and a
+  `source` ("manual" today) so a future CRM, booking or invoicing
+  connection fills the same fields and its changes show where they came
+  from. All writes go through `update_client_details` (Admins only). The
+  contact email is separate from the login email; the page notes when they
+  differ. `ResultForm` gained `keep` so an editing form keeps what was
+  typed after an error. Checked: 229 tests (5 new database tests), build,
+  and a local Supabase run with screenshots in
+  /mnt/project-files/client-details/.
+
 ## Next steps
 
-1. Step 11, the handover pack for the specialist. Merge it together with
+1. Finish Mike's two-sided test (client side, release, post-program).
+2. Step 11, the handover pack for the specialist. Merge it together with
    the pull request for the follow-ups above, so they go live in one
    production deploy.
 
@@ -984,6 +1023,12 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 
 - Remove the fake test data (`scripts/test-data/remove.sql`) before any
   real client data goes in.
+- Real person before the security review (Mike, 6 Dec 2026): Mike's
+  colleague Orri Helgason is being set up as a test client with his real
+  name and email (the rest invented, by choice). His answers will also be
+  real. The platform still labels every client "invented person"
+  (`clients.is_fake` is forced true). Remove his profile, or flag it to the
+  specialist, before real clients start.
 
 - Nohemi font and logo files: supplied by Mike (30 Nov 2026) and in use.
   Nohemi's licence forbids modifying the font files.
