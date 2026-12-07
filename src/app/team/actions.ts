@@ -29,6 +29,7 @@ import {
   CampaignError,
   createCohort,
   deleteEmptyClient,
+  updateClientDetails,
   removeMember,
   sendCampaignTo,
   setDueDate,
@@ -73,6 +74,18 @@ export async function newClient(_previous: FormResult, form: FormData): Promise<
   if (result?.error) return result;
   revalidatePath("/team");
   redirect(`/team/clients/${created}`);
+}
+
+export async function saveClientDetails(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const clientId = text(form, "clientId");
+  const result = await attempt(async () => {
+    await updateClientDetails(clientId, { name: text(form, "name"), email: text(form, "email"), phone: text(form, "phone") });
+    return "Saved.";
+  });
+  if (result?.error) return result;
+  revalidatePath(`/team/clients/${clientId}`);
+  revalidatePath("/team");
+  return result;
 }
 
 export async function deleteClient(_previous: FormResult, form: FormData): Promise<FormResult> {

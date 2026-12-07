@@ -9,8 +9,9 @@ import { requireTeam } from "@/lib/server/session.ts";
 
 import { kindLabel, longDate } from "../../../format.ts";
 import { Frame, Loading } from "../../../frame.tsx";
-import { deleteClient } from "../../actions.ts";
-import { ResultForm } from "../../forms.tsx";
+import { deleteClient, saveClientDetails } from "../../actions.ts";
+import { DialogButton } from "../../dialog-button.tsx";
+import { field, ResultForm } from "../../forms.tsx";
 import { teamLinks } from "../../nav.ts";
 import { ReleaseButton, ReminderButton } from "../../notify.tsx";
 import { StatusText } from "../../status.tsx";
@@ -18,6 +19,9 @@ import { StatusText } from "../../status.tsx";
 export const metadata = { title: "Client · Pinnacle" };
 
 const heading = "mb-4 border-b border-ink/15 pb-3 heading-2";
+
+const FIELD_NAME = { name: "Name", email: "Email", phone: "Phone" } as const;
+const SOURCE_NAME: Record<string, string> = { manual: "entered by hand" };
 
 function dates(startsOn: string, endsOn: string | null) {
   return endsOn ? `${longDate(startsOn)} to ${longDate(endsOn)}` : `from ${longDate(startsOn)}`;
@@ -36,6 +40,98 @@ async function Hub({ id }: { id: string }) {
         Client since {longDate(hub.addedAt)}
         {hub.isFake && " · invented person"}
       </p>
+
+      <section className="mb-12">
+        <div className="mb-4 flex items-end justify-between gap-4 border-b border-ink/15 pb-3">
+          <h2 className="heading-2">Details</h2>
+          {hub.detailHistory !== undefined && (
+            <DialogButton label="Edit details" title="Edit details">
+              <p className="mb-6 text-sm text-muted">
+                Invented details only until the security review. Every change is recorded with the value it replaced.
+                The name is also used by the client&rsquo;s login and in their emails.
+              </p>
+              <ResultForm action={saveClientDetails} submit="Save details" keep>
+                <input type="hidden" name="clientId" value={hub.id} />
+                <label className="flex flex-col gap-2">
+                  <span className="text-sm text-muted">Name</span>
+                  <input name="name" required defaultValue={hub.name} autoComplete="off" className={field} />
+                </label>
+                <label className="flex flex-col gap-2">
+                  <span className="text-sm text-muted">Email</span>
+                  <input
+                    name="email"
+                    type="email"
+                    defaultValue={hub.details.email ?? ""}
+                    autoComplete="off"
+                    className={field}
+                  />
+                </label>
+                <label className="flex flex-col gap-2">
+                  <span className="text-sm text-muted">Phone, with the country code (for example +44 20 7946 0000)</span>
+                  <input
+                    name="phone"
+                    type="tel"
+                    defaultValue={hub.details.phone ?? ""}
+                    autoComplete="off"
+                    className={field}
+                  />
+                </label>
+              </ResultForm>
+            </DialogButton>
+          )}
+        </div>
+        <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-4 gap-y-2">
+          <dt className="text-sm text-muted">Name</dt>
+          <dd>{hub.name}</dd>
+          <dt className="text-sm text-muted">Email</dt>
+          <dd className="break-all">
+            {hub.details.email ? (
+              <a href={`mailto:${hub.details.email}`} className="link">
+                {hub.details.email}
+              </a>
+            ) : (
+              <span className="text-muted">Not given</span>
+            )}
+          </dd>
+          <dt className="text-sm text-muted">Phone</dt>
+          <dd>
+            {hub.details.phone ? (
+              <a href={`tel:${hub.details.phone.replace(/[^0-9+]/g, "")}`} className="link">
+                {hub.details.phone}
+              </a>
+            ) : (
+              <span className="text-muted">Not given</span>
+            )}
+          </dd>
+        </dl>
+        {hub.login && hub.details.email && hub.login.email !== hub.details.email && (
+          <p className="mt-3 text-sm text-muted">Their login uses a different address: {hub.login.email}.</p>
+        )}
+        {hub.detailHistory && hub.detailHistory.length > 0 && (
+          <details className="group mt-5">
+            <summary className="cursor-pointer list-none text-sm text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+              <span aria-hidden className="mr-2 inline-block transition-transform group-open:rotate-90">
+                ›
+              </span>
+              Changes to these details ({hub.detailHistory.length})
+            </summary>
+            <ul className="mt-3 flex flex-col gap-2 text-sm">
+              {hub.detailHistory.map((h, i) => (
+                <li key={i}>
+                  {FIELD_NAME[h.field]}: {h.oldValue ? <s className="text-muted">{h.oldValue}</s> : null}
+                  {h.oldValue ? " → " : ""}
+                  {h.newValue ?? <span className="text-muted">removed</span>}
+                  <span className="text-muted">
+                    {" "}
+                    · {SOURCE_NAME[h.source] ?? `from ${h.source}`}
+                    {h.changedBy ? ` by ${h.changedBy}` : ""}, {longDate(h.changedAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
 
       <section className="mb-12">
         <h2 className={heading}>Assessments</h2>
