@@ -2,7 +2,7 @@
 
 // Small forms whose result (an error or a confirmation) is shown beside them.
 
-import { startTransition, useActionState } from "react";
+import { startTransition, useActionState, useEffect, useRef } from "react";
 
 import type { FormResult } from "./actions.ts";
 
@@ -26,8 +26,14 @@ export function ResultForm({
   children: React.ReactNode;
 }) {
   const [result, run, pending] = useActionState(action, null);
+  const form = useRef<HTMLFormElement>(null);
+  // A form in a dialog (such as "Edit details") closes once it has been saved.
+  useEffect(() => {
+    if (result?.done) form.current?.closest("dialog")?.close();
+  }, [result]);
   return (
     <form
+      ref={form}
       action={keep ? undefined : run}
       onSubmit={
         keep
