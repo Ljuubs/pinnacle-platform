@@ -66,9 +66,9 @@ function LoginTable({
                 {a.name}
               </Link>
               <span className="block break-all text-muted">{a.email}</span>
-              {a.clientId && clientName.has(a.clientId) && clientName.get(a.clientId) !== a.name && (
+              {a.clientId && clientName.has(a.clientId) && (
                 <span className="block text-muted">
-                  Login for{" "}
+                  Client record:{" "}
                   <Link href={`/team/clients/${a.clientId}`} className="link">
                     {clientName.get(a.clientId)}
                   </Link>
@@ -93,6 +93,7 @@ async function Accounts({ done, tab, client }: { done?: string; tab: Tab; client
   const active = view.accounts.filter((a) => a.state !== "removed");
   const team = active.filter((a) => a.role !== "client");
   const clientLogins = active.filter((a) => a.role === "client");
+  const withoutLogin = view.clients.filter((c) => !c.hasLogin);
   const removed = view.accounts.filter((a) => a.state === "removed");
   const coaches = active.filter((a) => a.role === "coach");
   const shown: Tab = tab === "removed" && removed.length === 0 ? "team" : tab;
@@ -123,12 +124,26 @@ async function Accounts({ done, tab, client }: { done?: string; tab: Tab; client
         </section>
       )}
 
-      {shown === "clients" &&
-        (clientLogins.length === 0 ? (
-          <p className="text-sm text-muted">No client logins yet.</p>
-        ) : (
-          <LoginTable accounts={clientLogins} clientName={clientName} />
-        ))}
+      {shown === "clients" && (
+        <>
+          <p className="mb-6 text-sm text-muted">
+            Every client login belongs to a client record on the Clients page.{" "}
+            {withoutLogin.length === 0
+              ? "Every client has a login."
+              : `${withoutLogin.length} ${withoutLogin.length === 1 ? "client has" : "clients have"} no login yet: `}
+            {withoutLogin.length > 0 && (
+              <Link href="/team/accounts?tab=new" className="link">
+                give one access
+              </Link>
+            )}
+          </p>
+          {clientLogins.length === 0 ? (
+            <p className="text-sm text-muted">No client logins yet.</p>
+          ) : (
+            <LoginTable accounts={clientLogins} clientName={clientName} />
+          )}
+        </>
+      )}
 
       {shown === "removed" && (
         <section>
@@ -148,11 +163,7 @@ async function Accounts({ done, tab, client }: { done?: string; tab: Tab; client
             test login without an inbox, set a password of at least {MIN_PASSWORD_LENGTH} characters yourself and share
             it privately.
           </p>
-          <NewLoginForm
-            clients={view.clients.filter((c) => !c.hasLogin)}
-            chosen={view.clients.find((c) => c.id === client && !c.hasLogin)}
-            minPassword={MIN_PASSWORD_LENGTH}
-          />
+          <NewLoginForm clients={view.clients} chosen={client} minPassword={MIN_PASSWORD_LENGTH} />
         </section>
       )}
 

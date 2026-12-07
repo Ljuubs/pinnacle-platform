@@ -984,10 +984,20 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   and a local Supabase run with screenshots in
   /mnt/project-files/client-details/. Merged to main 7 Dec 2026 as PR #26;
   the live database has the two new tables (checked in Supabase).
-  Follow-up (PR to come with the next batch): "Create one" under Login on a
-  client page opens Create a login with that client chosen and their name
-  and saved email filled in (Mike missed that a client without a login
-  appears only in that form's "Which client" list, not in User access).
+  Follow-up, PR #27 (7 Dec 2026, Mike: clients and logins must read as one
+  record; agreed all four changes): (1) the Login section on a client page
+  sends a login invitation to the email in their Details in one click,
+  and shows "Invitation sent, not yet accepted" or "Has a login"; (2) "Add
+  a client" takes email, phone and a tick box to email a login invitation
+  at once (unticked by default); (3) the Clients list has a Login column
+  (Admins only: No login, Invitation sent, Has a login, Access removed);
+  (4) Create a login lists every client, those without a login first and
+  those with one greyed out, with "+ A new client" at the top; an
+  existing client's login takes the client's own name, and their email
+  fills in. Creating a login for a client with no email in Details saves
+  the login address there. User access links every client login to its
+  client record. Login moved below Coaches and therapists on the client
+  page (Mike: administrative goes last). No database change.
 
 ## Next steps
 

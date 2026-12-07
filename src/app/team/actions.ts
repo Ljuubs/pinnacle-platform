@@ -66,14 +66,64 @@ async function attempt(run: () => Promise<string | void>): Promise<FormResult> {
   }
 }
 
+const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const PHONE_SHAPE = /^\+?[0-9][0-9 ().-]{4,29}$/;
+
+/**
+ * Adds a client, with their email and phone if given, and (if ticked) emails
+ * them a login invitation, so a client can be fully set up in one form.
+ */
 export async function newClient(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const name = text(form, "name").trim();
+  const email = text(form, "email").trim().toLowerCase();
+  const phone = text(form, "phone").trim();
+  const invite = text(form, "invite") === "on";
+  if (email && !EMAIL_SHAPE.test(email)) return { error: "That email address does not look right." };
+  if (phone && !PHONE_SHAPE.test(phone))
+    return { error: "Please give the phone number in digits, starting with + and the country code." };
+  if (invite && !email) return { error: "Add their email address to send a login invitation." };
+
   let created = "";
   const result = await attempt(async () => {
-    created = await addClient(text(form, "name"));
+    created = await addClient(name);
+    if (email || phone) await updateClientDetails(created, { name, email, phone });
   });
   if (result?.error) return result;
+  let outcome = "added";
+  if (invite) {
+    try {
+      const said = await createAccount({ name, email, role: "client", client: created, method: "invite", password: "" });
+      outcome = /not sent/.test(said) ? "added-invite-held" : "added-invited";
+    } catch (error) {
+      if (!(error instanceof AccountError)) throw error;
+      outcome = "invite-failed";
+    }
+  }
   revalidatePath("/team");
-  redirect(`/team/clients/${created}`);
+  revalidatePath("/team/accounts");
+  redirect(`/team/clients/${created}?done=${outcome}`);
+}
+
+/** Emails an existing client a login invitation, to the email in their details. */
+export async function inviteClient(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const clientId = text(form, "clientId");
+  let said: string;
+  try {
+    said = await createAccount({
+      name: text(form, "name"),
+      email: text(form, "email"),
+      role: "client",
+      client: clientId,
+      method: "invite",
+      password: "",
+    });
+  } catch (error) {
+    if (error instanceof AccountError) return { error: error.message };
+    throw error;
+  }
+  revalidatePath("/team/accounts");
+  revalidatePath("/team");
+  redirect(`/team/clients/${clientId}?done=${/not sent/.test(said) ? "invite-held" : "invited"}`);
 }
 
 export async function saveClientDetails(_previous: FormResult, form: FormData): Promise<FormResult> {

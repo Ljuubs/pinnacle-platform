@@ -216,6 +216,9 @@ export async function createAccount(input: NewAccount): Promise<string> {
 
   const db = await userDatabase();
   let clientId: string | null = null;
+  // An existing client's login carries the client's own name.
+  let loginName = name;
+  let existing: { email: string | null; phone: string | null } | null = null;
   if (input.role === "client") {
     if (input.client === "new") {
       const created = await db.from("clients").insert({ display_name: name }).select("id").single();
@@ -223,6 +226,19 @@ export async function createAccount(input: NewAccount): Promise<string> {
       clientId = created.data.id as string;
     } else if (UUID.test(input.client)) {
       clientId = input.client;
+      const client = await db
+        .from("clients")
+        .select("display_name, client_details(email, phone)")
+        .eq("id", clientId)
+        .maybeSingle();
+      if (client.error) throw new Error(`Could not load the client: ${client.error.message}`);
+      if (!client.data) throw new AccountError("Please choose which client this login is for.");
+      const row = client.data as unknown as {
+        display_name: string;
+        client_details: { email: string | null; phone: string | null } | { email: string | null; phone: string | null }[] | null;
+      };
+      loginName = row.display_name;
+      existing = (Array.isArray(row.client_details) ? row.client_details[0] : row.client_details) ?? null;
     } else {
       throw new AccountError("Please choose which client this login is for.");
     }
@@ -230,7 +246,7 @@ export async function createAccount(input: NewAccount): Promise<string> {
 
   const invite = await db
     .from("account_invites")
-    .insert({ email, role: input.role, display_name: name, client_id: clientId, created_by: session.userId });
+    .insert({ email, role: input.role, display_name: loginName, client_id: clientId, created_by: session.userId });
   if (invite.error) {
     if (invite.error.code === "23505")
       throw new AccountError("That email address or client already has a login being set up.");
@@ -248,6 +264,17 @@ export async function createAccount(input: NewAccount): Promise<string> {
       );
     }
     throw new AccountError(`Supabase did not create the login: ${created.error.message}`);
+  }
+  // A client with no email in their details gets the login's address there,
+  // so the client record and the login agree (recorded like any change).
+  if (clientId && !existing?.email) {
+    const saved = await db.rpc("update_client_details", {
+      p_client_id: clientId,
+      p_name: loginName,
+      p_email: email,
+      p_phone: existing?.phone ?? "",
+    });
+    if (saved.error) throw new Error(`Could not save the client's email: ${saved.error.message}`);
   }
   if (!byInvitation) return "Login created. Share the email address and password with them privately.";
 
