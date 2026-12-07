@@ -473,13 +473,19 @@ export interface ClientListItem {
   latest: AssessmentStatus | null;
   /** The most recent assessment's report: released to the client, or submitted and waiting for release. */
   report: "released" | "waiting" | null;
+  /** Admins only (undefined for coaches): whether the client has a login, and where it stands. */
+  login?: LoginState;
 }
+
+/** A client's login: none, invitation sent but not yet accepted, in use, or access removed. */
+export type LoginState = "none" | "invited" | "active" | "removed";
 
 /** Clients this team member may see (all for an Admin, assigned ones for a coach), with where each stands. */
 export async function listClients(): Promise<ClientListItem[]> {
-  await requireTeam();
+  const session = await requireTeam();
+  const isAdmin = session.role === "admin";
   const db = await userDatabase();
-  const [clients, assignments, progress, campaigns, releases] = await Promise.all([
+  const [clients, assignments, progress, campaigns, releases, logins] = await Promise.all([
     db.from("clients").select("id, display_name, cohort_members(cohorts(name))").order("display_name"),
     db
       .from("assignments")
@@ -488,7 +494,15 @@ export async function listClients(): Promise<ClientListItem[]> {
     progressById(db),
     db.from("campaigns").select("id, due_on"),
     db.from("report_releases").select("assignment_id").is("withdrawn_at", null),
+    isAdmin ? db.rpc("team_logins") : Promise.resolve({ data: [], error: null }),
   ]);
+  // A client can have a removed login and a newer one; the newer one counts.
+  const loginOf = new Map<string, LoginState>();
+  for (const l of check(logins, "list the logins") as { client_id: string | null; state: string }[]) {
+    if (!l.client_id) continue;
+    const state = (["invited", "active", "removed"].includes(l.state) ? l.state : "active") as LoginState;
+    if (state !== "removed" || !loginOf.has(l.client_id)) loginOf.set(l.client_id, state);
+  }
   const released = new Set(
     (check(releases, "load the releases") as { assignment_id: string }[]).map((r) => r.assignment_id),
   );
@@ -512,6 +526,7 @@ export async function listClients(): Promise<ClientListItem[]> {
         ? status(latest, progress.get(latest.id), latest.campaign_id ? (dueOf.get(latest.campaign_id) ?? null) : null)
         : null,
       report: !latest ? null : released.has(latest.id) ? "released" : latest.completed_at ? "waiting" : null,
+      login: isAdmin ? (loginOf.get(c.id) ?? "none") : undefined,
     };
   });
 }
@@ -576,7 +591,7 @@ export interface ClientHub {
   cohorts: { id: string; name: string; startsOn: string; endsOn: string | null }[];
   assessments: (AssessmentStatus & { campaignLabel: string | null; dueOn: string | null })[];
   /** Admins only (null for coaches): the client's login, and the coaches who work with them. */
-  login: { userId: string; email: string; twoFactor: boolean } | null | undefined;
+  login: { userId: string; email: string; twoFactor: boolean; state: "invited" | "active" } | null | undefined;
   coaches: { name: string; sections: string[] }[] | undefined;
   /** Name, email and phone (Admins, and coaches for their own clients). */
   details: { email: string | null; phone: string | null };
@@ -674,6 +689,7 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
         userId: own.user_id,
         email: user.data.user?.email ?? "",
         twoFactor: (factors.data?.factors ?? []).some((f) => f.status === "verified"),
+        state: user.data.user?.email_confirmed_at ? "active" : "invited",
       };
     } else {
       login = null;

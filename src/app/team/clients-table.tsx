@@ -8,15 +8,22 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import type { ClientListItem } from "@/lib/server/campaigns.ts";
+import type { ClientListItem, LoginState } from "@/lib/server/campaigns.ts";
 
 import { kindLabel } from "../format.ts";
 import { StatusText } from "./status.tsx";
 
-type Column = "name" | "cohort" | "assessment" | "report";
+type Column = "name" | "cohort" | "assessment" | "report" | "login";
 
 const STAGE_ORDER = { "not-started": 0, "in-progress": 1, submitted: 2 } as const;
 const REPORT_ORDER = { waiting: 0, released: 1 } as const;
+const LOGIN_ORDER: Record<LoginState, number> = { none: 0, removed: 1, invited: 2, active: 3 };
+const LOGIN_LABEL: Record<LoginState, string> = {
+  none: "No login",
+  invited: "Invitation sent",
+  active: "Has a login",
+  removed: "Access removed",
+};
 
 function compare(a: ClientListItem, b: ClientListItem, by: Column): number {
   const text = (x: string, y: string) => x.localeCompare(y, "en-GB", { sensitivity: "base" });
@@ -32,6 +39,8 @@ function compare(a: ClientListItem, b: ClientListItem, by: Column): number {
       );
     case "report":
       return (a.report ? REPORT_ORDER[a.report] : 2) - (b.report ? REPORT_ORDER[b.report] : 2);
+    case "login":
+      return LOGIN_ORDER[a.login ?? "none"] - LOGIN_ORDER[b.login ?? "none"];
   }
 }
 
@@ -72,6 +81,8 @@ export function ClientsTable({ clients }: { clients: ClientListItem[] }) {
   const [cohort, setCohort] = useState("");
   const [sort, setSort] = useState<Sort>({ by: "name", up: true });
   const cohorts = useMemo(() => [...new Set(clients.flatMap((c) => c.cohorts))].sort(), [clients]);
+  // Admins only: the login column.
+  const logins = clients.some((c) => c.login !== undefined);
 
   const shown = useMemo(() => {
     const words = search.trim().toLowerCase();
@@ -115,9 +126,14 @@ export function ClientsTable({ clients }: { clients: ClientListItem[] }) {
               <Header by="name" sort={sort} onSort={setSort}>Client</Header>
               <Header by="cohort" sort={sort} onSort={setSort}>Cohort</Header>
               <Header by="assessment" sort={sort} onSort={setSort}>Latest assessment</Header>
-              <Header by="report" sort={sort} onSort={setSort} last>
+              <Header by="report" sort={sort} onSort={setSort} last={!logins}>
                 Report
               </Header>
+              {logins && (
+                <Header by="login" sort={sort} onSort={setSort} last>
+                  Login
+                </Header>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -140,7 +156,7 @@ export function ClientsTable({ clients }: { clients: ClientListItem[] }) {
                     <span className="text-muted">None yet</span>
                   )}
                 </td>
-                <td data-label="Report" className="py-3">
+                <td data-label="Report" className={logins ? "py-3 pr-3" : "py-3"}>
                   {c.report === "waiting" ? (
                     <span className="notice !pl-2">Waiting to be released</span>
                   ) : c.report === "released" ? (
@@ -149,6 +165,11 @@ export function ClientsTable({ clients }: { clients: ClientListItem[] }) {
                     <span className="text-muted">Not yet</span>
                   )}
                 </td>
+                {logins && (
+                  <td data-label="Login" className={`py-3 ${c.login === "active" ? "" : "text-muted"}`}>
+                    {LOGIN_LABEL[c.login ?? "none"]}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

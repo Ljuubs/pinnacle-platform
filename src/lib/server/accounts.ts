@@ -58,7 +58,7 @@ export interface LoginEmailRecord {
 export interface AccountsView {
   /** Everyone, including removed logins. */
   accounts: Account[];
-  clients: { id: string; name: string; hasLogin: boolean }[];
+  clients: { id: string; name: string; hasLogin: boolean; email: string | null }[];
   sections: { id: string; name: string }[];
   coachAccess: CoachAccess[];
 }
@@ -94,7 +94,7 @@ export async function listAccounts(): Promise<AccountsView> {
   const db = await userDatabase();
   const [logins, clients, sections, coachClients, coachSections] = await Promise.all([
     db.rpc("team_logins"),
-    db.from("clients").select("id, display_name").order("display_name"),
+    db.from("clients").select("id, display_name, client_details(email)").order("display_name"),
     db.from("sections").select("id, name, position").order("position"),
     db.from("coach_clients").select("coach_user_id, client_id"),
     db.from("coach_sections").select("coach_user_id, client_id, section_id"),
@@ -114,10 +114,17 @@ export async function listAccounts(): Promise<AccountsView> {
   }[];
   return {
     accounts: rows.map(toAccount),
-    clients: (check(clients, "load the clients") as { id: string; display_name: string }[]).map((c) => ({
+    clients: (
+      check(clients, "load the clients") as unknown as {
+        id: string;
+        display_name: string;
+        client_details: { email: string | null } | { email: string | null }[] | null;
+      }[]
+    ).map((c) => ({
       id: c.id,
       name: c.display_name,
       hasLogin: withLogin.has(c.id),
+      email: (Array.isArray(c.client_details) ? c.client_details[0] : c.client_details)?.email ?? null,
     })),
     sections: check(sections, "load the sections") as { id: string; name: string }[],
     coachAccess: (
@@ -209,6 +216,9 @@ export async function createAccount(input: NewAccount): Promise<string> {
 
   const db = await userDatabase();
   let clientId: string | null = null;
+  // An existing client's login carries the client's own name.
+  let loginName = name;
+  let existing: { email: string | null; phone: string | null } | null = null;
   if (input.role === "client") {
     if (input.client === "new") {
       const created = await db.from("clients").insert({ display_name: name }).select("id").single();
@@ -216,6 +226,19 @@ export async function createAccount(input: NewAccount): Promise<string> {
       clientId = created.data.id as string;
     } else if (UUID.test(input.client)) {
       clientId = input.client;
+      const client = await db
+        .from("clients")
+        .select("display_name, client_details(email, phone)")
+        .eq("id", clientId)
+        .maybeSingle();
+      if (client.error) throw new Error(`Could not load the client: ${client.error.message}`);
+      if (!client.data) throw new AccountError("Please choose which client this login is for.");
+      const row = client.data as unknown as {
+        display_name: string;
+        client_details: { email: string | null; phone: string | null } | { email: string | null; phone: string | null }[] | null;
+      };
+      loginName = row.display_name;
+      existing = (Array.isArray(row.client_details) ? row.client_details[0] : row.client_details) ?? null;
     } else {
       throw new AccountError("Please choose which client this login is for.");
     }
@@ -223,7 +246,7 @@ export async function createAccount(input: NewAccount): Promise<string> {
 
   const invite = await db
     .from("account_invites")
-    .insert({ email, role: input.role, display_name: name, client_id: clientId, created_by: session.userId });
+    .insert({ email, role: input.role, display_name: loginName, client_id: clientId, created_by: session.userId });
   if (invite.error) {
     if (invite.error.code === "23505")
       throw new AccountError("That email address or client already has a login being set up.");
@@ -241,6 +264,17 @@ export async function createAccount(input: NewAccount): Promise<string> {
       );
     }
     throw new AccountError(`Supabase did not create the login: ${created.error.message}`);
+  }
+  // A client with no email in their details gets the login's address there,
+  // so the client record and the login agree (recorded like any change).
+  if (clientId && !existing?.email) {
+    const saved = await db.rpc("update_client_details", {
+      p_client_id: clientId,
+      p_name: loginName,
+      p_email: email,
+      p_phone: existing?.phone ?? "",
+    });
+    if (saved.error) throw new Error(`Could not save the client's email: ${saved.error.message}`);
   }
   if (!byInvitation) return "Login created. Share the email address and password with them privately.";
 

@@ -9,7 +9,7 @@ import { requireTeam } from "@/lib/server/session.ts";
 
 import { kindLabel, longDate } from "../../../format.ts";
 import { Frame, Loading } from "../../../frame.tsx";
-import { deleteClient, saveClientDetails } from "../../actions.ts";
+import { deleteClient, inviteClient, saveClientDetails } from "../../actions.ts";
 import { DialogButton } from "../../dialog-button.tsx";
 import { field, ResultForm } from "../../forms.tsx";
 import { teamLinks } from "../../nav.ts";
@@ -27,7 +27,17 @@ function dates(startsOn: string, endsOn: string | null) {
   return endsOn ? `${longDate(startsOn)} to ${longDate(endsOn)}` : `from ${longDate(startsOn)}`;
 }
 
-async function Hub({ id }: { id: string }) {
+const HELD = "the invitation email was not sent. Open “send the invitation again or manage the login” under Login to see why and send it again.";
+const DONE: Record<string, string> = {
+  added: "Client added.",
+  "added-invited": "Client added, and a login invitation emailed to them.",
+  "added-invite-held": `Client added and their login created, but ${HELD}`,
+  "invite-failed": "Client added, but no login was created. Use “Send login invitation” under Login to see why.",
+  invited: "Login invitation emailed.",
+  "invite-held": `Login created, but ${HELD}`,
+};
+
+async function Hub({ id, done }: { id: string; done?: string }) {
   const hub = await getClientHub(id).catch((error) => {
     if (error instanceof NotFoundError) notFound();
     throw error;
@@ -40,6 +50,11 @@ async function Hub({ id }: { id: string }) {
         Client since {longDate(hub.addedAt)}
         {hub.isFake && " · invented person"}
       </p>
+      {done && DONE[done] && (
+        <p role="status" className="mb-10 notice text-sm">
+          {DONE[done]}
+        </p>
+      )}
 
       <section className="mb-12">
         <div className="mb-4 flex items-end justify-between gap-4 border-b border-ink/15 pb-3">
@@ -193,32 +208,6 @@ async function Hub({ id }: { id: string }) {
         </ul>
       </section>
 
-      {hub.login !== undefined && (
-        <section className="mb-12">
-          <h2 className={heading}>Login</h2>
-          {hub.login ? (
-            <p>
-              {hub.login.email}
-              <span className="text-sm text-muted">
-                {" "}
-                · two-factor login {hub.login.twoFactor ? "on" : "not set up (offered, not required)"} ·{" "}
-                <Link href={`/team/accounts/${hub.login.userId}`} className="link">
-                  manage login
-                </Link>
-              </span>
-            </p>
-          ) : (
-            <p className="text-muted">
-              No login yet.{" "}
-              <Link href="/team/accounts" className="link">
-                Create one
-              </Link>
-              .
-            </p>
-          )}
-        </section>
-      )}
-
       {hub.coaches !== undefined && (
         <section className="mb-12">
           <h2 className={heading}>Coaches and therapists</h2>
@@ -242,6 +231,43 @@ async function Hub({ id }: { id: string }) {
         </section>
       )}
 
+      {hub.login !== undefined && (
+        <section className="mb-12">
+          <h2 className={heading}>Login</h2>
+          {hub.login ? (
+            <>
+              <p>
+                {hub.login.state === "invited" ? "Invitation sent, not yet accepted" : "Has a login"}
+                <span className="text-muted"> · {hub.login.email}</span>
+              </p>
+              <p className="mt-1 text-sm text-muted">
+                Two-factor login {hub.login.twoFactor ? "on" : "not set up (offered, not required)"} ·{" "}
+                <Link href={`/team/accounts/${hub.login.userId}`} className="link">
+                  {hub.login.state === "invited" ? "send the invitation again or manage the login" : "manage login"}
+                </Link>
+              </p>
+            </>
+          ) : hub.details.email ? (
+            <>
+              <p className="mb-4 text-muted">
+                No login yet. An invitation emails {hub.details.email} a link to choose a password and see their
+                assessments and released reports.
+              </p>
+              <ResultForm action={inviteClient} submit="Send login invitation">
+                <input type="hidden" name="clientId" value={hub.id} />
+                <input type="hidden" name="name" value={hub.name} />
+                <input type="hidden" name="email" value={hub.details.email} />
+              </ResultForm>
+            </>
+          ) : (
+            <p className="text-muted">
+              No login yet. Add their email with &ldquo;Edit details&rdquo; above, then send them a login invitation
+              from here.
+            </p>
+          )}
+        </section>
+      )}
+
       {hub.login !== undefined && hub.assessments.every((a) => a.stage === "not-started") && (
         <section className="mb-12">
           <h2 className={heading}>Delete this client</h2>
@@ -262,20 +288,27 @@ async function Hub({ id }: { id: string }) {
   );
 }
 
-async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
+async function ClientPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ done?: string }>;
+}) {
   const session = await requireTeam();
   const { id } = await params;
+  const { done } = await searchParams;
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(session.role === "admin")}>
-      <Hub id={id} />
+      <Hub id={id} done={done} />
     </Frame>
   );
 }
 
-export default function Page({ params }: PageProps<"/team/clients/[id]">) {
+export default function Page({ params, searchParams }: PageProps<"/team/clients/[id]">) {
   return (
     <Suspense fallback={<Loading />}>
-      <ClientPage params={params} />
+      <ClientPage params={params} searchParams={searchParams as Promise<{ done?: string }>} />
     </Suspense>
   );
 }

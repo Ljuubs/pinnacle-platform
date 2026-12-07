@@ -66,9 +66,9 @@ function LoginTable({
                 {a.name}
               </Link>
               <span className="block break-all text-muted">{a.email}</span>
-              {a.clientId && clientName.has(a.clientId) && clientName.get(a.clientId) !== a.name && (
+              {a.clientId && clientName.has(a.clientId) && (
                 <span className="block text-muted">
-                  Login for{" "}
+                  Client record:{" "}
                   <Link href={`/team/clients/${a.clientId}`} className="link">
                     {clientName.get(a.clientId)}
                   </Link>
@@ -87,12 +87,13 @@ function LoginTable({
 
 type Tab = "team" | "clients" | "coaches" | "removed" | "new";
 
-async function Accounts({ done, tab }: { done?: string; tab: Tab }) {
+async function Accounts({ done, tab, client }: { done?: string; tab: Tab; client?: string }) {
   const view = await listAccounts();
   const clientName = new Map(view.clients.map((c) => [c.id, c.name]));
   const active = view.accounts.filter((a) => a.state !== "removed");
   const team = active.filter((a) => a.role !== "client");
   const clientLogins = active.filter((a) => a.role === "client");
+  const withoutLogin = view.clients.filter((c) => !c.hasLogin);
   const removed = view.accounts.filter((a) => a.state === "removed");
   const coaches = active.filter((a) => a.role === "coach");
   const shown: Tab = tab === "removed" && removed.length === 0 ? "team" : tab;
@@ -123,12 +124,26 @@ async function Accounts({ done, tab }: { done?: string; tab: Tab }) {
         </section>
       )}
 
-      {shown === "clients" &&
-        (clientLogins.length === 0 ? (
-          <p className="text-sm text-muted">No client logins yet.</p>
-        ) : (
-          <LoginTable accounts={clientLogins} clientName={clientName} />
-        ))}
+      {shown === "clients" && (
+        <>
+          <p className="mb-6 text-sm text-muted">
+            Every client login belongs to a client record on the Clients page.{" "}
+            {withoutLogin.length === 0
+              ? "Every client has a login."
+              : `${withoutLogin.length} ${withoutLogin.length === 1 ? "client has" : "clients have"} no login yet: `}
+            {withoutLogin.length > 0 && (
+              <Link href="/team/accounts?tab=new" className="link">
+                give one access
+              </Link>
+            )}
+          </p>
+          {clientLogins.length === 0 ? (
+            <p className="text-sm text-muted">No client logins yet.</p>
+          ) : (
+            <LoginTable accounts={clientLogins} clientName={clientName} />
+          )}
+        </>
+      )}
 
       {shown === "removed" && (
         <section>
@@ -148,7 +163,7 @@ async function Accounts({ done, tab }: { done?: string; tab: Tab }) {
             test login without an inbox, set a password of at least {MIN_PASSWORD_LENGTH} characters yourself and share
             it privately.
           </p>
-          <NewLoginForm clients={view.clients.filter((c) => !c.hasLogin)} minPassword={MIN_PASSWORD_LENGTH} />
+          <NewLoginForm clients={view.clients} chosen={client} minPassword={MIN_PASSWORD_LENGTH} />
         </section>
       )}
 
@@ -196,9 +211,9 @@ async function Accounts({ done, tab }: { done?: string; tab: Tab }) {
 
 const TABS: Tab[] = ["team", "clients", "coaches", "removed", "new"];
 
-async function AccountsFrame({ searchParams }: { searchParams: Promise<{ done?: string; tab?: string }> }) {
+async function AccountsFrame({ searchParams }: { searchParams: Promise<{ done?: string; tab?: string; client?: string }> }) {
   const session = await requireAdmin();
-  const { done, tab } = await searchParams;
+  const { done, tab, client } = await searchParams;
   const current = TABS.find((t) => t === tab) ?? "team";
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
@@ -211,7 +226,7 @@ async function AccountsFrame({ searchParams }: { searchParams: Promise<{ done?: 
           </Link>
         )}
       </div>
-      <Accounts done={done} tab={current} />
+      <Accounts done={done} tab={current} client={client} />
     </Frame>
   );
 }
@@ -219,7 +234,7 @@ async function AccountsFrame({ searchParams }: { searchParams: Promise<{ done?: 
 export default function AccountsPage({ searchParams }: PageProps<"/team/accounts">) {
   return (
     <Suspense fallback={<Loading />}>
-      <AccountsFrame searchParams={searchParams as Promise<{ done?: string; tab?: string }>} />
+      <AccountsFrame searchParams={searchParams as Promise<{ done?: string; tab?: string; client?: string }>} />
     </Suspense>
   );
 }

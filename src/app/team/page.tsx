@@ -61,13 +61,29 @@ async function TeamHome({ searchParams }: { searchParams: Promise<{ done?: strin
         {isAdmin && (
           <DialogButton label="Add a client" title="Add a client">
             <p className="mb-6 text-sm text-muted">
-              Invented people only until the security review. Add them to a cohort to send assessments, and create
-              their login under User access.
+              Invented people only until the security review. Add them to a cohort to send assessments.
             </p>
-            <ResultForm action={newClient} submit="Add client">
+            <ResultForm action={newClient} submit="Add client" keep>
               <label className="flex flex-col gap-2">
                 <span className="text-sm text-muted">Name</span>
-                <input name="name" required className={field} />
+                <input name="name" required autoComplete="off" className={field} />
+              </label>
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-muted">Email</span>
+                <input name="email" type="email" autoComplete="off" className={field} />
+              </label>
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-muted">Phone, with the country code (optional)</span>
+                <input name="phone" type="tel" autoComplete="off" className={field} />
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" name="invite" className="mt-1" />
+                <span>
+                  Email them a login invitation now
+                  <span className="block text-muted">
+                    A link to choose a password. You can also send it later from their page.
+                  </span>
+                </span>
               </label>
             </ResultForm>
           </DialogButton>
