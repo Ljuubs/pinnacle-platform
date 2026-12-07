@@ -982,7 +982,12 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   differ. `ResultForm` gained `keep` so an editing form keeps what was
   typed after an error. Checked: 229 tests (5 new database tests), build,
   and a local Supabase run with screenshots in
-  /mnt/project-files/client-details/.
+  /mnt/project-files/client-details/. Merged to main 7 Dec 2026 as PR #26;
+  the live database has the two new tables (checked in Supabase).
+  Follow-up (PR to come with the next batch): "Create one" under Login on a
+  client page opens Create a login with that client chosen and their name
+  and saved email filled in (Mike missed that a client without a login
+  appears only in that form's "Which client" list, not in User access).
 
 ## Next steps
 

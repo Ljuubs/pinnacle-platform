@@ -58,7 +58,7 @@ export interface LoginEmailRecord {
 export interface AccountsView {
   /** Everyone, including removed logins. */
   accounts: Account[];
-  clients: { id: string; name: string; hasLogin: boolean }[];
+  clients: { id: string; name: string; hasLogin: boolean; email: string | null }[];
   sections: { id: string; name: string }[];
   coachAccess: CoachAccess[];
 }
@@ -94,7 +94,7 @@ export async function listAccounts(): Promise<AccountsView> {
   const db = await userDatabase();
   const [logins, clients, sections, coachClients, coachSections] = await Promise.all([
     db.rpc("team_logins"),
-    db.from("clients").select("id, display_name").order("display_name"),
+    db.from("clients").select("id, display_name, client_details(email)").order("display_name"),
     db.from("sections").select("id, name, position").order("position"),
     db.from("coach_clients").select("coach_user_id, client_id"),
     db.from("coach_sections").select("coach_user_id, client_id, section_id"),
@@ -114,10 +114,17 @@ export async function listAccounts(): Promise<AccountsView> {
   }[];
   return {
     accounts: rows.map(toAccount),
-    clients: (check(clients, "load the clients") as { id: string; display_name: string }[]).map((c) => ({
+    clients: (
+      check(clients, "load the clients") as unknown as {
+        id: string;
+        display_name: string;
+        client_details: { email: string | null } | { email: string | null }[] | null;
+      }[]
+    ).map((c) => ({
       id: c.id,
       name: c.display_name,
       hasLogin: withLogin.has(c.id),
+      email: (Array.isArray(c.client_details) ? c.client_details[0] : c.client_details)?.email ?? null,
     })),
     sections: check(sections, "load the sections") as { id: string; name: string }[],
     coachAccess: (

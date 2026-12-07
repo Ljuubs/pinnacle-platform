@@ -210,7 +210,7 @@ async function Hub({ id }: { id: string }) {
           ) : (
             <p className="text-muted">
               No login yet.{" "}
-              <Link href="/team/accounts" className="link">
+              <Link href={`/team/accounts?tab=new&client=${hub.id}`} className="link">
                 Create one
               </Link>
               .

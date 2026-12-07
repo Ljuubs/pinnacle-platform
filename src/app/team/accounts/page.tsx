@@ -87,7 +87,7 @@ function LoginTable({
 
 type Tab = "team" | "clients" | "coaches" | "removed" | "new";
 
-async function Accounts({ done, tab }: { done?: string; tab: Tab }) {
+async function Accounts({ done, tab, client }: { done?: string; tab: Tab; client?: string }) {
   const view = await listAccounts();
   const clientName = new Map(view.clients.map((c) => [c.id, c.name]));
   const active = view.accounts.filter((a) => a.state !== "removed");
@@ -148,7 +148,11 @@ async function Accounts({ done, tab }: { done?: string; tab: Tab }) {
             test login without an inbox, set a password of at least {MIN_PASSWORD_LENGTH} characters yourself and share
             it privately.
           </p>
-          <NewLoginForm clients={view.clients.filter((c) => !c.hasLogin)} minPassword={MIN_PASSWORD_LENGTH} />
+          <NewLoginForm
+            clients={view.clients.filter((c) => !c.hasLogin)}
+            chosen={view.clients.find((c) => c.id === client && !c.hasLogin)}
+            minPassword={MIN_PASSWORD_LENGTH}
+          />
         </section>
       )}
 
@@ -196,9 +200,9 @@ async function Accounts({ done, tab }: { done?: string; tab: Tab }) {
 
 const TABS: Tab[] = ["team", "clients", "coaches", "removed", "new"];
 
-async function AccountsFrame({ searchParams }: { searchParams: Promise<{ done?: string; tab?: string }> }) {
+async function AccountsFrame({ searchParams }: { searchParams: Promise<{ done?: string; tab?: string; client?: string }> }) {
   const session = await requireAdmin();
-  const { done, tab } = await searchParams;
+  const { done, tab, client } = await searchParams;
   const current = TABS.find((t) => t === tab) ?? "team";
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
@@ -211,7 +215,7 @@ async function AccountsFrame({ searchParams }: { searchParams: Promise<{ done?: 
           </Link>
         )}
       </div>
-      <Accounts done={done} tab={current} />
+      <Accounts done={done} tab={current} client={client} />
     </Frame>
   );
 }
@@ -219,7 +223,7 @@ async function AccountsFrame({ searchParams }: { searchParams: Promise<{ done?: 
 export default function AccountsPage({ searchParams }: PageProps<"/team/accounts">) {
   return (
     <Suspense fallback={<Loading />}>
-      <AccountsFrame searchParams={searchParams as Promise<{ done?: string; tab?: string }>} />
+      <AccountsFrame searchParams={searchParams as Promise<{ done?: string; tab?: string; client?: string }>} />
     </Suspense>
   );
 }

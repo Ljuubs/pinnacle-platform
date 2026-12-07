@@ -7,7 +7,16 @@ import { PasswordField } from "../../password-field.tsx";
 
 const field = "field";
 
-export function NewLoginForm({ clients, minPassword }: { clients: { id: string; name: string }[]; minPassword: number }) {
+export function NewLoginForm({
+  clients,
+  chosen,
+  minPassword,
+}: {
+  clients: { id: string; name: string }[];
+  /** A client chosen beforehand (from "Create one" on their page): their name and saved email are filled in. */
+  chosen?: { id: string; name: string; email: string | null };
+  minPassword: number;
+}) {
   const [result, action, pending] = useActionState(addAccount, null);
   const [role, setRole] = useState("client");
   const [method, setMethod] = useState("invite");
@@ -24,7 +33,7 @@ export function NewLoginForm({ clients, minPassword }: { clients: { id: string; 
       {role === "client" && (
         <label className="flex flex-col gap-2">
           <span className="text-sm text-muted">Which client</span>
-          <select name="client" defaultValue="new" className={field}>
+          <select name="client" defaultValue={chosen?.id ?? "new"} className={field}>
             <option value="new">A new invented client, with the name below</option>
             {clients.map((c) => (
               <option key={c.id} value={c.id}>
@@ -36,11 +45,11 @@ export function NewLoginForm({ clients, minPassword }: { clients: { id: string; 
       )}
       <label className="flex flex-col gap-2">
         <span className="text-sm text-muted">Name</span>
-        <input name="name" required className={field} />
+        <input name="name" required defaultValue={chosen?.name} className={field} />
       </label>
       <label className="flex flex-col gap-2">
         <span className="text-sm text-muted">Email address</span>
-        <input type="email" name="email" required autoComplete="off" className={field} />
+        <input type="email" name="email" required defaultValue={chosen?.email ?? undefined} autoComplete="off" className={field} />
       </label>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm text-muted">Password</legend>
