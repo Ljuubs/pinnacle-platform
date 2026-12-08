@@ -9,17 +9,19 @@ import Link from "next/link";
 import { listAccounts } from "@/lib/server/accounts.ts";
 import { needsAttention, type AttentionItem } from "@/lib/server/campaigns.ts";
 
+import { Arrow, initials } from "./cohorts/parts.tsx";
+
 const INVITATION_DAYS = 7;
 
 /** Invitations sent before this time count as not accepted. */
 const invitationCutOff = () => Date.now() - INVITATION_DAYS * 24 * 60 * 60 * 1000;
 
-type Line = { key: string; who: string; what: string; about?: string; href: string; action: string };
+type Line = { key: string; who: string; what: string; tone: string; about?: string; href: string; action: string };
 
-const WHAT: Record<AttentionItem["kind"], { what: string; action: string }> = {
-  release: { what: "Report waiting to be released", action: "Open the report" },
-  overdue: { what: "Past its due date, not submitted", action: "Open the cohort" },
-  "not-sent": { what: "Assessment not sent yet", action: "Open the cohort" },
+const WHAT: Record<AttentionItem["kind"], { what: string; tone: string; action: string }> = {
+  release: { what: "Report to release", tone: "status-sent", action: "Open the report" },
+  overdue: { what: "Past due date", tone: "status-overdue", action: "Open the cohort" },
+  "not-sent": { what: "Assessment not sent", tone: "status-not-sent", action: "Open the cohort" },
 };
 
 export async function Attention() {
@@ -33,6 +35,7 @@ export async function Attention() {
         key: `${i.kind}:${i.href}:${i.clientId}:${i.about}`,
         who: i.clientName,
         what: WHAT[i.kind].what,
+        tone: WHAT[i.kind].tone,
         about: i.about,
         href: i.href,
         action: WHAT[i.kind].action,
@@ -42,39 +45,45 @@ export async function Attention() {
       .map((a) => ({
         key: `invite:${a.userId}`,
         who: a.name,
-        what: `Invitation not accepted after ${INVITATION_DAYS} days`,
+        what: `Invitation not accepted in ${INVITATION_DAYS} days`,
+        tone: "status-not-sent",
         href: `/team/accounts/${a.userId}`,
         action: "Open the login",
       })),
   ];
 
+  // Nothing waiting: the counts above already say so, so the panel is left out (Mike, 8 Dec 2026).
+  if (lines.length === 0) return null;
   return (
-    <section className="mb-14" aria-labelledby="attention">
-      <h2 id="attention" className="mb-4 flex items-baseline gap-3 border-b border-ink/15 pb-3 heading-2">
-        Needs your attention
-        {lines.length > 0 && <span className="text-base text-muted">{lines.length}</span>}
-      </h2>
-      {lines.length === 0 ? (
-        <p className="text-sm text-muted">Nothing is waiting on the team.</p>
-      ) : (
-        <ul className="text-sm">
-          {lines.map((l) => (
-            <li
-              key={l.key}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-ink/10 py-2 sm:grid-cols-[14rem_minmax(0,1fr)_auto]"
-            >
-              <span className="min-w-0 truncate">{l.who}</span>
-              <span className="order-last col-span-2 min-w-0 text-muted sm:order-none sm:col-span-1">
-                <span className="text-ink">{l.what}</span>
-                {l.about && <span>, {l.about}</span>}
+    <section className="client-panel mb-10 bg-panel" aria-labelledby="attention">
+      <div className="flex items-center gap-3 px-6 pt-6 sm:px-7 sm:pt-7">
+        <h2 id="attention" className="heading-2">
+          Needs your attention
+        </h2>
+        <span className="tag tag-alert">{lines.length}</span>
+      </div>
+      <ul className="mt-4 px-6 pb-3 sm:px-7">
+        {lines.map((l) => (
+          <li key={l.key} className="attention-row">
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="face" aria-hidden>
+                {initials(l.who)}
               </span>
-              <Link href={l.href} className="link inline-flex min-h-11 items-center whitespace-nowrap sm:min-h-0">
-                {l.action}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+              <span className="min-w-0 truncate">{l.who}</span>
+            </span>
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="attention-what">
+                <span className={`status-label ${l.tone}`}>{l.what}</span>
+              </span>
+              {l.about && <span className="min-w-0 truncate text-sm" title={l.about}>{l.about}</span>}
+            </span>
+            <Link href={l.href} className="tag tag-link attention-action">
+              {l.action}
+              <Arrow />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

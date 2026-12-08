@@ -1022,7 +1022,7 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   locally; a clean build fixed it.
 - Cohorts pages redesign (8 Dec 2026, Mike: plain lines of text, dates
   and client counts blending together; branch `claude/project-thread-gasuxn`,
-  PR #32, not merged). Same visual language
+  PR #32, merged 8 Dec 2026). Same visual language
   as the client page, whole screen width. Cohorts page: four count tiles
   (under way, upcoming, reports to release, past due date; the last two
   edged in violet when above zero), a small Active / Past menu (Active:
@@ -1055,6 +1055,28 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   the left-out counts, the formula note, the cohort start date. The view
   is in `analytics/view.tsx` (drawn from figures alone), the lists in
   `analytics/group-picker.tsx`. No database change.
+- Clients page redesign (8 Dec 2026, Mike: a boring list of names in grey
+  text, a Report column that did not say which report, and a Login column
+  that does not belong in this view; branch `claude/project-thread-v8br26`,
+  not merged). Same visual language as the client and cohort pages, whole
+  screen width. Four count tiles (clients, awaiting answers, reports to
+  release, past due date). "Needs your attention" is a white panel with a
+  label and a button for each line, and is left out when nothing is
+  waiting. The list is a white panel with a search box, the cohort list
+  and quick filters (All, Report to release, Awaiting answers, No
+  assessment sent, each with its count). Each row: initials, name, cohort
+  as a tag, then a Pre-program and a Post-program column with one label
+  each: Not sent, Sent not started, 32 of 70 answered, Report to release
+  (violet) or Report released (black), with "past due date" in the label
+  when late. A report label opens that report; the rest of the row opens
+  the client. The Login column is gone (Mike's call; it was added on 7 Dec
+  in PR #27, and a client's login still shows on their own page and in
+  User access). `listClients` now returns each client's latest pre and
+  post assessment instead of one "latest" and no longer reads logins. The
+  labels come from `src/lib/campaigns/client-list.ts` (tested). No
+  database change. Checked against a full local Supabase in a real browser
+  at 1280, 1440, 1920 and phone width, as an Admin; edges and row centres
+  measured level.
 
 ## Next steps
 

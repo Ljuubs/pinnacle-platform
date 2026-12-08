@@ -496,23 +496,16 @@ export interface ClientListItem {
   id: string;
   name: string;
   cohorts: string[];
-  /** The most recent assessment's status, if any. */
-  latest: AssessmentStatus | null;
-  /** The most recent assessment's report: released to the client, or submitted and waiting for release. */
-  report: "released" | "waiting" | null;
-  /** Admins only (undefined for coaches): whether the client has a login, and where it stands. */
-  login?: LoginState;
+  /** The most recent pre-program and post-program assessment, if any; each carries its report's release. */
+  pre: AssessmentStatus | null;
+  post: AssessmentStatus | null;
 }
-
-/** A client's login: none, invitation sent but not yet accepted, in use, or access removed. */
-export type LoginState = "none" | "invited" | "active" | "removed";
 
 /** Clients this team member may see (all for an Admin, assigned ones for a coach), with where each stands. */
 export async function listClients(): Promise<ClientListItem[]> {
-  const session = await requireTeam();
-  const isAdmin = session.role === "admin";
+  await requireTeam();
   const db = await userDatabase();
-  const [clients, assignments, progress, campaigns, releases, logins] = await Promise.all([
+  const [clients, assignments, progress, campaigns] = await Promise.all([
     db.from("clients").select("id, display_name, cohort_members(cohorts(name))").order("display_name"),
     db
       .from("assignments")
@@ -520,42 +513,28 @@ export async function listClients(): Promise<ClientListItem[]> {
       .order("created_at", { ascending: false }),
     progressById(db),
     db.from("campaigns").select("id, due_on"),
-    db.from("report_releases").select("assignment_id").is("withdrawn_at", null),
-    isAdmin ? db.rpc("team_logins") : Promise.resolve({ data: [], error: null }),
   ]);
-  // A client can have a removed login and a newer one; the newer one counts.
-  const loginOf = new Map<string, LoginState>();
-  for (const l of check(logins, "list the logins") as { client_id: string | null; state: string }[]) {
-    if (!l.client_id) continue;
-    const state = (["invited", "active", "removed"].includes(l.state) ? l.state : "active") as LoginState;
-    if (state !== "removed" || !loginOf.has(l.client_id)) loginOf.set(l.client_id, state);
-  }
-  const released = new Set(
-    (check(releases, "load the releases") as { assignment_id: string }[]).map((r) => r.assignment_id),
-  );
   const dueOf = new Map(
     (check(campaigns, "load the campaigns") as { id: string; due_on: string | null }[]).map((k) => [k.id, k.due_on]),
   );
   const rows = check(assignments, "load the assessments") as AssignmentRow[];
+  const latest = (clientId: string, kind: Kind) => {
+    const a = rows.find((r) => r.subject_client_id === clientId && r.kind === kind);
+    return a ? status(a, progress.get(a.id), a.campaign_id ? (dueOf.get(a.campaign_id) ?? null) : null) : null;
+  };
   return (
     check(clients, "load the clients") as unknown as {
       id: string;
       display_name: string;
       cohort_members: { cohorts: { name: string } }[];
     }[]
-  ).map((c) => {
-    const latest = rows.find((a) => a.subject_client_id === c.id);
-    return {
-      id: c.id,
-      name: c.display_name,
-      cohorts: c.cohort_members.map((m) => m.cohorts.name).sort(),
-      latest: latest
-        ? status(latest, progress.get(latest.id), latest.campaign_id ? (dueOf.get(latest.campaign_id) ?? null) : null)
-        : null,
-      report: !latest ? null : released.has(latest.id) ? "released" : latest.completed_at ? "waiting" : null,
-      login: isAdmin ? (loginOf.get(c.id) ?? "none") : undefined,
-    };
-  });
+  ).map((c) => ({
+    id: c.id,
+    name: c.display_name,
+    cohorts: c.cohort_members.map((m) => m.cohorts.name).sort(),
+    pre: latest(c.id, "pre"),
+    post: latest(c.id, "post"),
+  }));
 }
 
 /** Admins only: adds an invented client (no login; create one on the logins page). */
