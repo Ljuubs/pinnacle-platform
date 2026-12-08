@@ -1539,8 +1539,10 @@ input[type="checkbox"] {
     text-overflow: ellipsis;
     font-size: 0.75rem;
     padding: 0.0625rem 0.5rem;
-    background: var(--canvas);
-    border-color: color-mix(in srgb, var(--ink) 10%, transparent);
+    /* Cohorts in Pinnacle gray-blue (Mike, 8 Dec 2026). */
+    background: color-mix(in srgb, var(--pinnacle-gray-blue) 12%, transparent);
+    border-color: color-mix(in srgb, var(--pinnacle-gray-blue) 40%, transparent);
+    color: var(--pinnacle-gray-blue);
   }
   .tag-alert {
     border-color: color-mix(in srgb, var(--pinnacle-violet) 45%, transparent);
@@ -1560,7 +1562,8 @@ input[type="checkbox"] {
   .attention-head h3 {
     grid-column: 1 / -1;
   }
-  /* Which assessment: Pre-program in gray-blue, Post-program in violet. */
+  /* Which assessment: Pre-program in Pinnacle light blue, Post-program in
+     violet (Mike, 8 Dec 2026). */
   .kind-label {
     display: inline-flex;
     align-items: center;
@@ -1572,9 +1575,9 @@ input[type="checkbox"] {
     border: 1px solid transparent;
   }
   .kind-pre {
-    background: color-mix(in srgb, var(--pinnacle-gray-blue) 12%, transparent);
-    border-color: color-mix(in srgb, var(--pinnacle-gray-blue) 40%, transparent);
-    color: var(--pinnacle-gray-blue);
+    background: var(--pinnacle-light);
+    border-color: color-mix(in srgb, var(--pinnacle-gray-blue) 30%, var(--pinnacle-light));
+    color: var(--ink);
   }
   .kind-post {
     background: color-mix(in srgb, var(--pinnacle-violet) 10%, transparent);
