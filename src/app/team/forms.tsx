@@ -20,7 +20,7 @@ export function ResultForm({
   submit: string;
   className?: string;
   /** "risky": an outlined button, for changes that reset or remove (review item 6). */
-  look?: "main" | "risky";
+  look?: "main" | "risky" | "quiet";
   /** Keep what was typed after sending (a form action otherwise clears the fields), for editing forms. */
   keep?: boolean;
   children: React.ReactNode;
@@ -48,7 +48,7 @@ export function ResultForm({
     >
       {children}
       <div className="flex flex-wrap items-baseline gap-4">
-        <button type="submit" disabled={pending} className={look === "risky" ? "button-risky" : "button"}>
+        <button type="submit" disabled={pending} className={look === "risky" ? "button-risky" : look === "quiet" ? "button-quiet !py-[0.6875rem]" : "button"}>
           {pending ? "Working…" : submit}
         </button>
         {result?.error && (

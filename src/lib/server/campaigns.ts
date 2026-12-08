@@ -159,7 +159,22 @@ export interface CohortSummary {
   startsOn: string;
   endsOn: string | null;
   members: number;
-  campaigns: { id: string; kind: Kind; dueOn: string | null; tally: Tally }[];
+  /** The members' names this viewer may see, alphabetical (for the initials on the cohort's card). */
+  memberNames: string[];
+  campaigns: CohortCampaignSummary[];
+}
+
+export interface CohortCampaignSummary {
+  id: string;
+  kind: Kind;
+  dueOn: string | null;
+  tally: Tally;
+  /** Reports released to the client (and not withdrawn). */
+  released: number;
+  /** Submitted, report not yet released. */
+  toRelease: number;
+  /** Sent, not submitted, past the due date. */
+  overdue: number;
 }
 
 interface CohortRow {
@@ -167,7 +182,7 @@ interface CohortRow {
   name: string;
   starts_on: string;
   ends_on: string | null;
-  cohort_members: { client_id: string }[];
+  cohort_members: { client_id: string; clients: { display_name: string } | null }[];
   campaigns: { id: string; kind: Kind; due_on: string | null }[];
 }
 
@@ -178,7 +193,7 @@ export async function listCohorts(): Promise<CohortSummary[]> {
   const [cohorts, assignments, progress] = await Promise.all([
     db
       .from("cohorts")
-      .select("id, name, starts_on, ends_on, cohort_members(client_id), campaigns(id, kind, due_on)")
+      .select("id, name, starts_on, ends_on, cohort_members(client_id, clients(display_name)), campaigns(id, kind, due_on)")
       .order("starts_on", { ascending: false }),
     db
       .from("assignments")
@@ -187,20 +202,29 @@ export async function listCohorts(): Promise<CohortSummary[]> {
     progressById(db),
   ]);
   const rows = check(assignments, "load the assessments") as AssignmentRow[];
-  return (check(cohorts, "load the cohorts") as CohortRow[]).map((c) => ({
+  return (check(cohorts, "load the cohorts") as unknown as CohortRow[]).map((c) => ({
     id: c.id,
     name: c.name,
     startsOn: c.starts_on,
     endsOn: c.ends_on,
     members: c.cohort_members.length,
+    memberNames: c.cohort_members
+      .flatMap((m) => (m.clients ? [m.clients.display_name] : []))
+      .sort((x, y) => x.localeCompare(y)),
     campaigns: [...c.campaigns]
       .sort((x, y) => (x.kind === y.kind ? 0 : x.kind === "pre" ? -1 : 1))
-      .map((k) => ({
-        id: k.id,
-        kind: k.kind,
-        dueOn: k.due_on,
-        tally: tally(rows.filter((a) => a.campaign_id === k.id).map((a) => status(a, progress.get(a.id), k.due_on))),
-      })),
+      .map((k) => {
+        const list = rows.filter((a) => a.campaign_id === k.id).map((a) => status(a, progress.get(a.id), k.due_on));
+        return {
+          id: k.id,
+          kind: k.kind,
+          dueOn: k.due_on,
+          tally: tally(list),
+          released: list.filter((a) => a.releasedAt).length,
+          toRelease: list.filter((a) => a.submitted && !a.releasedAt).length,
+          overdue: list.filter((a) => a.overdue).length,
+        };
+      }),
   }));
 }
 
