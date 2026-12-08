@@ -11,6 +11,9 @@
 // tried again, and the page says so. Resume: answers already saved are kept,
 // and the survey opens at the first statement not yet answered.
 //
+// The answer buttons stay on one fixed line from statement to statement: the
+// space above them is sized for the longest statement.
+//
 // Every statement stays in the form (only the current one is shown), so
 // submitting sends every answer and nothing depends on the last autosave.
 
@@ -198,46 +201,63 @@ export function SurveyForm({
 
       <div className="flex flex-1 flex-col px-5 pb-10 pt-14 sm:px-10 md:pl-[11.5rem] md:pr-[4.5rem] md:pt-24">
         <div className="w-full max-w-[56rem]">
-          {statements.map((s, i) => (
-            <fieldset key={s.code} id={`statement-${s.code}`} hidden={i !== index} className="fade-in relative">
-              <legend className="contents">
-                <span className="mb-6 block font-display text-lg text-pinnacle-violet md:absolute md:-left-[4.25rem] md:top-3 md:mb-0">
-                  {i + 1}
-                </span>
-                <span className="heading-1 block !text-[1.875rem] sm:!text-[2.5rem] md:!text-[3.125rem]">
-                  {s.needsStem && "… "}
-                  {s.text}
-                </span>
-              </legend>
-              {s.needsStem && (
-                <p className="mt-4 text-sm text-muted">
-                  This statement completes an opening phrase whose wording is still to be confirmed.
-                </p>
-              )}
-              <div className="mt-12 grid grid-cols-5 gap-2 sm:gap-2.5 md:mt-[4.5rem]">
-                {SCALE.map((value) => (
-                  <label key={value} className="cursor-pointer">
-                    <input
-                      type="radio"
-                      name={s.code}
-                      value={value}
-                      checked={answers[s.code] === value}
-                      onChange={() => choose(s.code, value)}
-                      className="peer sr-only"
-                    />
-                    <span className="flex min-h-20 flex-col justify-between border border-ink/20 p-3 transition-colors hover:border-ink/60 peer-checked:border-ink peer-checked:bg-ink peer-checked:text-canvas peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pinnacle-violet sm:min-h-[6.75rem] sm:px-5 sm:pb-5 sm:pt-4">
-                      <span className="font-display text-xl sm:text-[1.625rem]">{value}</span>
-                      <span className="hidden text-xs opacity-60 sm:block">{SCALE_LABEL[value] ?? ""}</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-              <div className="mt-3 flex justify-between text-xs text-muted sm:hidden">
-                <span>{SCALE_LABEL[1]}</span>
-                <span>{SCALE_LABEL[5]}</span>
-              </div>
-            </fieldset>
-          ))}
+          {/* Every statement sits in the same grid cell, so the cell is as
+              tall as the longest statement and the answer buttons (pushed to
+              the bottom of each) stay on one fixed line, whatever the length
+              of the statement on screen (Ori's suggestion, 8 Dec 2026). The
+              others are invisible: kept for the layout and the form, but not
+              seen, read out or reached with the Tab key. */}
+          <div className="grid">
+            {statements.map((s, i) => (
+              <fieldset
+                key={s.code}
+                id={`statement-${s.code}`}
+                className={`relative col-start-1 row-start-1 flex min-w-0 flex-col ${i === index ? "" : "invisible"}`}
+              >
+                {/* Only the words arrive with a fade; the buttons never move. */}
+                <legend className="contents">
+                  <span
+                    className={`${i === index ? "fade-in" : ""} mb-6 block font-display text-lg text-pinnacle-violet md:absolute md:-left-[4.25rem] md:top-3 md:mb-0`}
+                  >
+                    {i + 1}
+                  </span>
+                  <span
+                    className={`${i === index ? "fade-in" : ""} heading-1 block !text-[1.875rem] sm:!text-[2.5rem] md:!text-[3.125rem]`}
+                  >
+                    {s.needsStem && "… "}
+                    {s.text}
+                  </span>
+                </legend>
+                {s.needsStem && (
+                  <p className="mt-4 text-sm text-muted">
+                    This statement completes an opening phrase whose wording is still to be confirmed.
+                  </p>
+                )}
+                <div className="mt-auto grid grid-cols-5 gap-2 pt-12 sm:gap-2.5 md:pt-[4.5rem]">
+                  {SCALE.map((value) => (
+                    <label key={value} className="cursor-pointer">
+                      <input
+                        type="radio"
+                        name={s.code}
+                        value={value}
+                        checked={answers[s.code] === value}
+                        onChange={() => choose(s.code, value)}
+                        className="peer sr-only"
+                      />
+                      <span className="flex min-h-20 flex-col justify-between border border-ink/20 p-3 transition-colors hover:border-ink/60 peer-checked:border-ink peer-checked:bg-ink peer-checked:text-canvas peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pinnacle-violet sm:min-h-[6.75rem] sm:px-5 sm:pb-5 sm:pt-4">
+                        <span className="font-display text-xl sm:text-[1.625rem]">{value}</span>
+                        <span className="hidden text-xs opacity-60 sm:block">{SCALE_LABEL[value] ?? ""}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <div className="mt-3 flex justify-between text-xs text-muted sm:hidden">
+                  <span>{SCALE_LABEL[1]}</span>
+                  <span>{SCALE_LABEL[5]}</span>
+                </div>
+              </fieldset>
+            ))}
+          </div>
 
           {error && (
             <p role="alert" className="notice mt-10">

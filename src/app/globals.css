@@ -606,3 +606,122 @@ input[type="checkbox"] {
     width: auto;
   }
 }
+
+/* The report reader (client portal): pages turn like a magazine's. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.viewer-arrow {
+  height: 2.75rem;
+  width: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(238 245 253 / 0.25);
+  color: var(--ink);
+  font-size: 1.125rem;
+  background: rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(6px);
+  transition:
+    border-color 150ms,
+    background-color 150ms;
+}
+.viewer-arrow:hover {
+  border-color: var(--ink);
+  background: rgb(0 0 0 / 0.6);
+}
+.book {
+  perspective: 3600px;
+  filter: drop-shadow(0 30px 40px rgb(0 0 0 / 0.55));
+}
+.book-page {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+/* The gutter: a soft shadow where each page meets the spine. */
+.book-page::after,
+.book-face::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+.book-page-left::after,
+.book-leaf-back .book-face-front::after,
+.book-leaf-forward .book-face-back::after {
+  background: linear-gradient(to left, rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.06) 4%, transparent 9%);
+}
+.book-page-right::after,
+.book-leaf-forward .book-face-front::after,
+.book-leaf-back .book-face-back::after {
+  background: linear-gradient(to right, rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.06) 4%, transparent 9%);
+}
+.book-leaf {
+  z-index: 10;
+  transform-style: preserve-3d;
+  animation-timing-function: cubic-bezier(0.645, 0.045, 0.355, 1);
+  animation-fill-mode: both;
+}
+.book-leaf-forward {
+  transform-origin: left center;
+  animation-name: leaf-forward;
+}
+.book-leaf-back {
+  transform-origin: right center;
+  animation-name: leaf-back;
+}
+.book-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.book-face-back {
+  transform: rotateY(180deg);
+}
+/* Light falling across the leaf as it lifts and lands. */
+.book-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(to right, rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.05) 60%, rgb(255 255 255 / 0.08));
+  animation-name: leaf-shade;
+  animation-fill-mode: both;
+  animation-timing-function: ease-in-out;
+  opacity: 0;
+}
+.book-leaf-forward .book-shade-back,
+.book-leaf-back .book-shade:not(.book-shade-back) {
+  background: linear-gradient(to left, rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.05) 60%, rgb(255 255 255 / 0.08));
+}
+@keyframes leaf-forward {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+@keyframes leaf-back {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(180deg);
+  }
+}
+@keyframes leaf-shade {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

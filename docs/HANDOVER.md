@@ -1001,6 +1001,28 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   2026. PR #28 (merged 7 Dec 2026): a form in a box (Edit details, Add a
   cohort) closes once saved; on the cohort page only the pressed send
   button shows "Sending…", in its own style.
+- Ori's two suggestions (8 Dec 2026, Mike agreed), on branch
+  `claude/project-thread-vjw4oz`, not yet merged:
+  - Survey: the five answer buttons stay on one fixed line whatever the
+    length of the statement. Every statement sits in the same grid cell
+    (the others invisible), so the space above the buttons is sized for
+    the longest statement; only the words fade in. Checked: the buttons'
+    position is identical for all 70 statements at desktop, tablet and
+    phone widths.
+  - Client portal: "Read your report" opens `/portal/report/[id]`, a
+    page-by-page reader instead of the browser's PDF viewer. The frozen
+    PDF from `/released/[id]` (same database guard) is drawn in the
+    browser with PDF.js (`pdfjs-dist`, Apache-2.0, Mozilla). Wide screens
+    (900 px and over): an open book, the cover and any lone back page
+    centred, pages turning over at the spine with shading. Narrower: one
+    page at a time, sliding, with swipe. Page numbers above jump to any
+    page; arrows and the arrow, Home and End keys. Page text is kept for
+    screen readers; "reduce motion" turns the animation off. The PDF
+    download is unchanged. Written by hand rather than with a page-flip
+    library (the main one, `page-flip`, has not been updated since 2022).
+    Checked in a real browser at desktop and phone size with the sample
+    report (screenshots in /mnt/project-files/magazine-report/); not yet
+    checked against a local Supabase with a real release.
 
 ## Next steps
 
