@@ -141,8 +141,8 @@ function Fact({ label, value }: { label: string; value: string }) {
 /** One assessment (or the place for one not sent yet), as a card. */
 function AssessmentCard({ kind, a, hub }: { kind: "pre" | "post"; a: Assessment | null; hub: ClientHub }) {
   const back = `/team/clients/${hub.id}`;
-  const isAdmin = hub.login !== undefined;
-  const canRelease = isAdmin && hub.login !== null;
+  // Admins and the client's coaches release reports and send reminders (coaches since 8 Dec 2026).
+  const canRelease = hub.hasLogin;
 
   if (!a) {
     return (
@@ -188,7 +188,7 @@ function AssessmentCard({ kind, a, hub }: { kind: "pre" | "post"; a: Assessment 
         </dl>
       </div>
 
-      {(a.submitted || isAdmin) && (
+      {(
       <div className="mt-auto flex flex-wrap items-start gap-3 pt-7">
         {a.submitted ? (
           <>
@@ -204,16 +204,14 @@ function AssessmentCard({ kind, a, hub }: { kind: "pre" | "post"; a: Assessment 
             </Link>
           </>
         ) : (
-          isAdmin && (
-            <ReminderButton
-              assessmentId={a.id}
-              lastInvitedAt={a.lastInvitedAt}
-              lastRemindedAt={a.lastRemindedAt}
-              back={back}
-              look="quiet"
-              withNote={false}
-            />
-          )
+          <ReminderButton
+            assessmentId={a.id}
+            lastInvitedAt={a.lastInvitedAt}
+            lastRemindedAt={a.lastRemindedAt}
+            back={back}
+            look="quiet"
+            withNote={false}
+          />
         )}
       </div>
       )}

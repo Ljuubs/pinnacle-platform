@@ -1,6 +1,6 @@
-// A released report: the frozen PDF made when an Admin released it. For the
-// client it belongs to (while it is not withdrawn) and for Admins; the
-// database refuses everyone else, who get "not found".
+// A released report: the frozen PDF made when it was released. For the
+// client it belongs to (while it is not withdrawn), Admins and the client's
+// coaches; the database refuses everyone else, who get "not found".
 
 import { notFound } from "next/navigation";
 
@@ -12,7 +12,7 @@ export async function GET(request: Request, ctx: RouteContext<"/released/[id]">)
   const { id } = await ctx.params;
   const session = await getSession();
   const home = homeFor(session);
-  if (home !== "/portal" && home !== "/team") notFound();
+  if (home !== "/portal" && !home.startsWith("/team")) notFound();
   const { pdf, kind } = await releasedPdf(id).catch((error) => {
     if (error instanceof NotFoundError) notFound();
     throw error;

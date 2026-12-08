@@ -1056,6 +1056,47 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   is in `analytics/view.tsx` (drawn from figures alone), the lists in
   `analytics/group-picker.tsx`. No database change.
 
+- Coach and therapist dashboard (8 Dec 2026, branch
+  `claude/project-thread-cvkzgt`, not merged). Mike approved the mock-up
+  (draft PR #34, not to be merged) and answered five questions; he
+  confirmed coaches see only assigned clients and Admins read coaches'
+  conversations about clients.
+  - `supabase/migrations/20261211010000_coach_dashboard.sql`: coaches of a
+    client see all of its results (`can_see_result`), release and withdraw
+    its reports and read the released copy (`can_release_for`); the
+    `coach_sections` table is gone. New tables `client_notes` (subject and
+    note, author's name kept), `conversations` (about one client, or
+    between two team members), `messages` and `conversation_reads`. Notes
+    and messages are written only through `add_client_note` and
+    `send_message`, and are never changed or deleted (trigger). Read-only
+    helpers: `team_directory`, `client_team`, `client_has_login`,
+    `team_activity` (a coach's own, or any coach's for an Admin; never a
+    private conversation between two other people) and
+    `team_member_totals`. `delete_empty_client` now keeps a client the team
+    has written about.
+  - App: `/team/dashboard` (coach home; sign-in sends coaches there),
+    `/team/dashboard/clients/[id]` (one client: steps, assessments with
+    Release / Open report / Send reminder, notes library, conversation,
+    who works with them), `/team/coaches/[id]` and
+    `/team/coaches/[id]/clients/[clientId]` (Admin's view, "Open dashboard"
+    on User access, Coach access tab), `/team/messages` (everyone's
+    conversations, new message to a team member or about a client; Admins
+    have it in their menu too). User access's coach tab lost its
+    report-section tick boxes. Server code `src/lib/server/team.ts`; pure
+    logic (steps, card label, notes paging and search) in
+    `src/lib/team/caseload.ts`, tested.
+  - Tests: 246 pass with a test database (`coach-dashboard.test.ts`: 9 new
+    database tests; release, access and campaign tests updated for the new
+    rule). Checked against a full local Supabase in a real browser (38
+    checks: coach lands on dashboard, notes paging, search, author filter,
+    writing a note, messaging, a coach releasing a report and opening the
+    full PDF and the released copy, private conversations hidden from
+    Admins, another coach's client not found, phone width). Screenshots in
+    the project files, `coach-dashboard/built/`.
+  - Not built (asked for later if wanted): email or on-screen alerts when a
+    message arrives; editing a note (notes are a permanent record); file
+    attachments on notes; booking.
+
 ## Next steps
 
 1. Finish Mike's two-sided test (client side, release, post-program).
@@ -1064,6 +1105,13 @@ logins (switched off by Mike and checked, 30 Nov 2026).
    production deploy.
 
 ## Open items
+
+- Therapy notes (8 Dec 2026): notes and messages may hold sensitive
+  therapeutic information. Before any real client data they need the
+  security specialist's review and the lawyer's view (which privacy laws
+  apply, how long notes are kept, whether clients may ask to see them).
+  Today they are stored like everything else (encrypted at rest by
+  Supabase, readable only through the access rules).
 
 - Real person before the security review (Mike, 6 Dec 2026): Mike's
   colleague Orri Helgason is being set up as a test client with his real

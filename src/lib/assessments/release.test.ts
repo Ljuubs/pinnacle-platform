@@ -158,9 +158,11 @@ describe("report release and notification emails", { skip: skipDatabase }, () =>
     assert.throws(() => as(coach, `select public.send_reminder(${q(averys)})`), /already been submitted/);
   });
 
-  test("only an Admin releases, only a submitted report, and only with the stored scores", () => {
-    assert.throws(() => as(coach, `select public.release_report(${q(averys)}, ${q(PDF)}, ${q(snapshot(averys))}::jsonb, 'v3')`), /Only an Admin/);
-    assert.throws(() => client(avery, `select public.release_report(${q(averys)}, ${q(PDF)}, ${q(snapshot(averys))}::jsonb, 'v3')`), /Only an Admin/);
+  test("only an Admin or the client's coach releases, only a submitted report, and only with the stored scores", () => {
+    assert.throws(() => as(otherCoach, `select public.release_report(${q(averys)}, ${q(PDF)}, ${q(snapshot(averys))}::jsonb, 'v3')`), /Only an Admin or the client's coach/);
+    assert.throws(() => as(coach, `select public.release_report(${q(averys)}, ${q(PDF)}, ${q(snapshot(averys))}::jsonb, 'v3')`, "aal1"), /Only an Admin or the client's coach/, "not before two-factor login");
+    assert.throws(() => client(avery, `select public.release_report(${q(averys)}, ${q(PDF)}, ${q(snapshot(averys))}::jsonb, 'v3')`), /Only an Admin or the client's coach/);
+    assert.throws(() => release(coach, averys, snapshot(averys, (d) => (d[0].range = d[0].range === 5 ? 4 : 5))), /do not match/, "the coach is held to the same checks");
     assert.throws(() => release(admin, jordans, snapshot(averys)), /not been submitted/);
     assert.throws(() => release(admin, averys, snapshot(averys, (d) => (d[0].range = d[0].range === 5 ? 4 : 5))), /do not match/, "a wrong score range");
     assert.throws(() => release(admin, averys, snapshot(averys, (d) => (d[0].displayScore += 0.1))), /do not match/, "a wrong score");
@@ -190,7 +192,8 @@ describe("report release and notification emails", { skip: skipDatabase }, () =>
     assert.equal(client(jordan, `select public.released_report_pdf(${q(released)})`), "");
     assert.equal(n(client(jordan, "select count(*) from public.report_releases")), 0);
     assert.equal(as(coach, "select id from public.report_releases"), released, "the client's coach sees that it is released");
-    assert.equal(as(coach, `select public.released_report_pdf(${q(released)})`), "", "but not the copy");
+    assert.equal(as(coach, `select public.released_report_pdf(${q(released)})`).replace(/\s/g, ""), PDF, "and, since 8 Dec 2026, the copy");
+    assert.equal(as(otherCoach, `select public.released_report_pdf(${q(released)})`), "");
     assert.equal(n(as(otherCoach, "select count(*) from public.report_releases")), 0);
     // The PDF and snapshot columns are not readable directly, even by the client it belongs to.
     assert.throws(() => client(avery, "select pdf from public.report_releases"), /permission denied/);
@@ -203,7 +206,7 @@ describe("report release and notification emails", { skip: skipDatabase }, () =>
     assert.throws(() => psql(`update public.report_releases set template_version = 'x' where id = ${q(released)}`), /only withdrawn/);
     assert.throws(() => psql(`delete from public.report_releases where id = ${q(released)}`), /cannot be deleted/);
     assert.throws(() => as(admin, `update public.report_releases set withdrawn_at = now() where id = ${q(released)}`), /permission denied/);
-    assert.throws(() => as(coach, `select public.withdraw_report(${q(released)})`), /Only an Admin/);
+    assert.throws(() => as(otherCoach, `select public.withdraw_report(${q(released)})`), /No such released report/);
     as(admin2, `select public.withdraw_report(${q(released)})`);
     assert.throws(() => as(admin, `select public.withdraw_report(${q(released)})`), /No such released report/);
     assert.equal(n(client(avery, "select count(*) from public.report_releases")), 0);
@@ -211,6 +214,18 @@ describe("report release and notification emails", { skip: skipDatabase }, () =>
     const again = release(admin, averys);
     assert.notEqual(again, released);
     assert.equal(n(psql(`select count(*) from public.report_releases where assignment_id = ${q(averys)}`)), 2, "the withdrawn copy is kept");
+  });
+
+  test("the client's own coach withdraws and releases too (Mike, 8 Dec 2026)", () => {
+    const current = psql(`select id from public.report_releases where assignment_id = ${q(averys)} and withdrawn_at is null`);
+    as(coach, `select public.withdraw_report(${q(current)})`);
+    assert.equal(psql(`select withdrawn_by from public.report_releases where id = ${q(current)}`), coach);
+    psql("delete from public.email_outbox");
+    const byCoach = release(coach, averys);
+    assert.equal(psql(`select released_by from public.report_releases where id = ${q(byCoach)}`), coach);
+    assert.deepEqual(outbox(), [{ kind: "report_ready", to_email: "avery@example.com", status: "pending" }]);
+    assert.equal(n(as(coach, "select count(*) from public.claim_emails(10)")), 1, "the coach delivers the email their release caused");
+    assert.equal(client(avery, "select id from public.report_releases"), byCoach);
   });
 
   test("a client with no login is released to silently, with no email", () => {

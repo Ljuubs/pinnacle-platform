@@ -72,7 +72,7 @@ export function ReminderButton({
   return <SmallForm action={remindClient} label="Send reminder" fields={{ assessmentId, back }} note={withNote ? note : null} look={look} />;
 }
 
-/** Admins: "Release the report", as a full button wherever it appears. */
+/** Admins and the client's coaches: "Release the report", as a full button wherever it appears. */
 export function ReleaseButton({ assessmentId, back }: { assessmentId: string; back: string }) {
   return <SmallForm action={releaseToClient} label="Release the report" fields={{ assessmentId, back }} look="button" />;
 }
