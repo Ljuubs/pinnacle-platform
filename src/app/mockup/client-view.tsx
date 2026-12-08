@@ -5,6 +5,7 @@
 import Link from "next/link";
 
 import { AVERY_MESSAGES, AVERY_NOTES, COACH, type MockClient } from "./data.ts";
+import { NotesLibrary } from "./notes-library.tsx";
 import { Icon, initials, PanelSection, StageLabel } from "./ui.tsx";
 
 const STEPS = [
@@ -232,46 +233,7 @@ export function CoachClientView({ c, viewer }: { c: MockClient; viewer: "coach" 
               </AssessmentRow>
             </div>
           </section>
-          <section>
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-              <h2 className="heading-2">Notes</h2>
-              <span className="tag">{notes.length} notes</span>
-            </div>
-            {viewer === "coach" && (
-              <form className="client-panel mb-5 bg-panel p-6 sm:p-7">
-                <label htmlFor="note" className="eyebrow mb-3 block">
-                  New note
-                </label>
-                <textarea id="note" rows={3} className="field w-full resize-y" placeholder={`Write a note about ${first}`} />
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap gap-1.5">
-                    <span className="status-label status-sent">Seen by Admins</span>
-                    <span className="status-label status-sent">Seen by Sasha Quinn</span>
-                  </div>
-                  <button type="button" className="button">
-                    Save note
-                  </button>
-                </div>
-              </form>
-            )}
-            <ol className="flex flex-col gap-5">
-              {notes.map((n, i) => (
-                <li key={i} className="client-panel bg-panel p-6 sm:p-7">
-                  <div className="mb-4 flex flex-wrap items-center gap-3">
-                    <span className="client-avatar client-avatar-small" aria-hidden>
-                      {initials(n.author)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p>{viewer === "coach" && n.author === COACH.name ? "You" : n.author}</p>
-                      <p className="text-xs text-muted">{n.when}</p>
-                    </div>
-                    <span className="status-label status-not-sent">{n.role}</span>
-                  </div>
-                  <p className="max-w-[70ch] leading-relaxed">{n.text}</p>
-                </li>
-              ))}
-            </ol>
-          </section>
+          <NotesLibrary notes={notes} canWrite={viewer === "coach"} you={viewer === "coach" ? COACH.name : undefined} first={first} />
 
         </div>
       </div>

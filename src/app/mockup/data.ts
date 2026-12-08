@@ -69,27 +69,24 @@ export const ACTIVITY: Activity[] = [
   { kind: "Note", text: "You added a note for Priya Raman", client: "Priya Raman", when: "4 Dec" },
 ];
 
-export type Note = { author: string; role: string; when: string; text: string };
+export type Note = { id: number; subject: string; author: string; role: string; when: string; text: string };
 
+const n = (id: number, subject: string, author: string, role: string, when: string, text: string): Note => ({ id, subject, author, role, when, text });
+
+/** Twelve notes, newest first: enough to show how the library behaves once it fills up. */
 export const AVERY_NOTES: Note[] = [
-  {
-    author: "Morgan Ellis",
-    role: "Coach",
-    when: "6 Dec 2026, 4:30 PM",
-    text: "Third coaching session. Avery is clearer about the shift from directing the executive team to drawing out their thinking, and wants to test it in the January planning offsite. We agreed to revisit delegation after the second immersion.",
-  },
-  {
-    author: "Sasha Quinn",
-    role: "Therapist",
-    when: "3 Dec 2026, 10:15 AM",
-    text: "Integration conversation following the first immersion. Avery spoke openly about the pace they set for themselves. Shared with Morgan so coaching can pick up the theme of rest and recovery.",
-  },
-  {
-    author: "Morgan Ellis",
-    role: "Coach",
-    when: "28 Nov 2026, 2:00 PM",
-    text: "Read the pre-program report together. Strongest in Purposeful Impact and Creative Problem Solving; Avery chose Enduring Resilience as the domain to work on through Summit.",
-  },
+  n(12, "Post-program report: what to cover", "Morgan Ellis", "Coach", "8 Dec 2026, 11:20 AM", "Avery submitted the post-program assessment this morning. Before releasing it I want to walk through the Self-Mastery change with Sharon, then share it with Avery in our session on Friday so the conversation comes first and the report second."),
+  n(11, "Coaching session 6: delegation in practice", "Morgan Ellis", "Coach", "6 Dec 2026, 4:30 PM", "Third session since the first immersion. Avery is clearer about the shift from directing the executive team to drawing out their thinking, and wants to test it in the January planning offsite. We agreed to revisit delegation after the second immersion."),
+  n(10, "Integration conversation after the first immersion", "Sasha Quinn", "Therapist", "3 Dec 2026, 10:15 AM", "Avery spoke openly about the pace they set for themselves. Shared with Morgan so coaching can pick up the theme of rest and recovery."),
+  n(9, "Board presentation: preparation", "Morgan Ellis", "Coach", "29 Nov 2026, 9:00 AM", "Avery asked for help framing the reorganisation for the board. We practised opening with purpose rather than the numbers; they felt noticeably steadier by the end."),
+  n(8, "Reading the pre-program report together", "Morgan Ellis", "Coach", "28 Nov 2026, 2:00 PM", "Strongest in Purposeful Impact and Creative Problem Solving; Avery chose Enduring Resilience as the domain to work on through Summit."),
+  n(7, "Preparation conversation before the immersion", "Sasha Quinn", "Therapist", "24 Nov 2026, 3:30 PM", "Talked through intentions for the first immersion. Avery would like to understand where their drive comes from and how to hold it more lightly."),
+  n(6, "Intentions for Summit", "Morgan Ellis", "Coach", "20 Nov 2026, 10:00 AM", "Three intentions agreed: lead the executive team through questions, protect two evenings a week, and decide what to stop doing before the second immersion."),
+  n(5, "Check-in with the coach", "Sharon Toye", "Admin", "14 Nov 2026, 1:15 PM", "Caught up with Morgan on Avery's progress. On track; no changes to the programme needed."),
+  n(4, "Coaching session 2: the executive team", "Morgan Ellis", "Coach", "10 Nov 2026, 4:00 PM", "Mapped the executive team and where Avery spends their energy with each person. Two relationships stand out as draining; we will come back to them."),
+  n(3, "First conversation", "Sasha Quinn", "Therapist", "5 Nov 2026, 11:00 AM", "Introductions and a first look at what Avery hopes for from Summit. Warm, curious and a little guarded about slowing down."),
+  n(2, "Coaching session 1: getting to know Avery", "Morgan Ellis", "Coach", "30 Oct 2026, 3:00 PM", "Background, career story and the leadership moments Avery is proudest of. Agreed fortnightly sessions through the programme."),
+  n(1, "Welcome and introductions", "Morgan Ellis", "Coach", "22 Oct 2026, 9:30 AM", "Introductory call after Avery joined. Explained how coaching and the assessments fit together; Avery will complete the pre-program survey this week."),
 ];
 
 export type Message = { from: string; role: string; when: string; text: string; mine?: boolean };
