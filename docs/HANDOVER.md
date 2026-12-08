@@ -1025,8 +1025,9 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   built on the client page branch above, not merged). Same visual language
   as the client page, whole screen width. Cohorts page: four count tiles
   (under way, upcoming, reports to release, past due date; the last two
-  edged in violet when above zero), then every cohort as a card in one
-  grid, under way first, then upcoming (soonest first), then finished.
+  edged in violet when above zero), a small Active / Past menu (Active:
+  under way, then upcoming soonest first; Past: finished, most recent
+  first; `?show=past`), then the cohorts as cards in one grid.
   A card shows a phase label, the dates as two calendar leaves, a bar for
   how far through the programme it is ("Week 6 of 26", "Starts in 9
   weeks"), members' initials and count, a ring for each assessment (how

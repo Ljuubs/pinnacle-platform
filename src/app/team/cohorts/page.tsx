@@ -113,7 +113,7 @@ function Counts({ cohorts, phases }: { cohorts: CohortSummary[]; phases: Map<str
     { label: "Past due date", value: overdue, alert: overdue > 0 },
   ];
   return (
-    <dl className="mb-12 grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-5">
+    <dl className="mb-10 grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-5">
       {tiles.map((t) => (
         <div key={t.label} className={`client-panel count-tile bg-panel ${t.alert ? "count-tile-alert" : ""}`}>
           <dt className="text-sm text-muted">{t.label}</dt>
@@ -124,7 +124,7 @@ function Counts({ cohorts, phases }: { cohorts: CohortSummary[]; phases: Map<str
   );
 }
 
-async function Cohorts({ isAdmin }: { isAdmin: boolean }) {
+async function Cohorts({ isAdmin, show }: { isAdmin: boolean; show: "active" | "past" }) {
   const cohorts = await listCohorts();
   if (cohorts.length === 0) {
     return (
@@ -134,28 +134,53 @@ async function Cohorts({ isAdmin }: { isAdmin: boolean }) {
     );
   }
   const phases = new Map(cohorts.map((c) => [c.id, phaseOf(c.startsOn, c.endsOn)]));
-  // One grid, under way first (the most recent start first), then upcoming
-  // (the soonest first), then finished (the most recent first); each card's
-  // label says which. Groups with headings left half-empty rows (Mike: use the space).
+  // Active (under way, then upcoming soonest first) or past (most recent
+  // first), chosen in a small menu under the counts (Mike, 8 Dec 2026).
   const rank = (c: CohortSummary) => PHASE_ORDER.indexOf(phases.get(c.id)!.phase);
   const sorted = [...cohorts].sort(
     (x, y) =>
       rank(x) - rank(y) ||
       (phases.get(x.id)!.phase === "upcoming" ? x.startsOn.localeCompare(y.startsOn) : y.startsOn.localeCompare(x.startsOn)),
   );
+  const active = sorted.filter((c) => phases.get(c.id)!.phase !== "finished");
+  const past = sorted.filter((c) => phases.get(c.id)!.phase === "finished");
+  const shown = show === "past" ? past : active;
+  const views = [
+    { key: "active", label: "Active", n: active.length, href: "/team/cohorts" },
+    { key: "past", label: "Past", n: past.length, href: "/team/cohorts?show=past" },
+  ];
   return (
     <>
       <Counts cohorts={cohorts} phases={phases} />
-      <div className="grid gap-5 lg:grid-cols-2 lg:gap-6 2xl:grid-cols-3">
-        {sorted.map((c) => (
-          <CohortCard key={c.id} c={c} phase={phases.get(c.id)!} isAdmin={isAdmin} />
+      <nav className="mb-6 flex items-center gap-6 text-sm" aria-label="Which cohorts">
+        {views.map((v) => (
+          <Link
+            key={v.key}
+            href={v.href}
+            aria-current={v.key === show ? "page" : undefined}
+            className={`cohort-filter ${v.key === show ? "cohort-filter-on" : ""}`}
+          >
+            {v.label}
+            <span className="tabular-nums">{v.n}</span>
+          </Link>
         ))}
-      </div>
+      </nav>
+      {shown.length === 0 ? (
+        <div className="border border-dashed border-ink/25 p-10 text-muted">
+          {show === "past" ? "No past cohorts yet." : "No active cohorts."}
+        </div>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-2 lg:gap-6 2xl:grid-cols-3">
+          {shown.map((c) => (
+            <CohortCard key={c.id} c={c} phase={phases.get(c.id)!} isAdmin={isAdmin} />
+          ))}
+        </div>
+      )}
     </>
   );
 }
 
-async function CohortsHome() {
+async function CohortsHome({ show }: { show: "active" | "past" }) {
   const session = await requireTeam();
   const isAdmin = session.role === "admin";
   return (
@@ -184,15 +209,20 @@ async function CohortsHome() {
           </DialogButton>
         )}
       </div>
-      <Cohorts isAdmin={isAdmin} />
+      <Cohorts isAdmin={isAdmin} show={show} />
     </Frame>
   );
 }
 
-export default function CohortsPage() {
+async function CohortsView({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
+  const { show } = await searchParams;
+  return <CohortsHome show={show === "past" ? "past" : "active"} />;
+}
+
+export default function CohortsPage({ searchParams }: PageProps<"/team/cohorts">) {
   return (
     <Suspense fallback={<Loading />}>
-      <CohortsHome />
+      <CohortsView searchParams={searchParams as Promise<{ show?: string }>} />
     </Suspense>
   );
 }
