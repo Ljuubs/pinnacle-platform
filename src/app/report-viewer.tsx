@@ -6,10 +6,17 @@
 // - The frozen PDF is drawn page by page in the browser (PDF.js), so what the
 //   reader sees is exactly the PDF that downloads. Used for the client's
 //   released report (portal) and the team's report page.
-// - Larger screens: an open book, two pages side by side, with the cover
-//   and back page on their own. Pages turn over at the spine.
+// - Larger screens have two views:
+//   - Reading view: one page as wide as comfortable reading needs (body
+//     text about 15 px on a laptop), scrolling down the page; pages turn
+//     over from the left edge. The default wherever a two-page spread would
+//     make the text too small to read (Mike, 8 Dec 2026: "too small").
+//   - Book view: an open book, two pages side by side, the cover and back
+//     page on their own, pages turning at the spine. The default only on
+//     screens tall enough for its text to stay legible. Clicking a page in
+//     the book opens it in Reading view.
 // - Phones and narrow windows: one page at a time, sliding sideways, with
-//   swipe.
+//   swipe; pinch to zoom.
 // - Everywhere: a row of page numbers above to jump to any page, arrows at
 //   the sides, and the arrow keys (also Home and End).
 // - The text of each page is kept on the page for screen readers.
@@ -19,14 +26,22 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 
 /** A4, the report's page size. */
 const PAGE_RATIO = 595.28 / 841.89;
-/** At least this wide (in CSS pixels) for two pages side by side. */
+/** At least this wide (in CSS pixels) for two pages side by side, or a wide reading page. */
 const SPREAD_MIN_WIDTH = 760;
+/** Reading view: the page is never wider than this (CSS pixels); about 15 px body text. */
+const READ_MAX_WIDTH = 1120;
+/**
+ * Book view is the default only when its pages are at least this tall (CSS
+ * pixels): the report's 8.4 pt body text is then about 10 px.
+ */
+const BOOK_LEGIBLE_HEIGHT = 1000;
+const READ_TURN_MS = 750;
 const TURN_MS = 950;
 const SLIDE_MS = 480;
 /** A swipe must travel this far (px) to change page. */
 const SWIPE_PX = 50;
 /** Pixel width pages are drawn at, before the screen's pixel density. */
-const DRAW_WIDTH = 900;
+const DRAW_WIDTH = 1200;
 
 interface Page {
   src: string;
@@ -34,6 +49,7 @@ interface Page {
 }
 
 type Turn = { from: number; to: number; dir: "forward" | "back" };
+type View = "book" | "read";
 
 /** Spread s shows pages 2s and 2s+1 (1-based); page 1, the cover, is alone on the right. */
 const spreadOf = (page: number) => Math.floor(page / 2);
@@ -68,7 +84,7 @@ function usePdfPages(url: string) {
       if (cancelled) return void task.destroy();
       setCount(doc.numPages);
       setPages(Array.from({ length: doc.numPages }));
-      const density = Math.min(window.devicePixelRatio || 1, 2.5);
+      const density = Math.min(window.devicePixelRatio || 1, 2);
       for (let n = 1; n <= doc.numPages && !cancelled; n++) {
         const page = await doc.getPage(n);
         const base = page.getViewport({ scale: 1 });
@@ -133,7 +149,12 @@ export function ReportViewer({ url, title }: { url: string; title: string }) {
   const [page, setPage] = useState(1);
   const [turn, setTurn] = useState<Turn | null>(null);
   const [drag, setDrag] = useState<{ x: number; dx: number } | null>(null);
+  /** The view chosen with the switch; until then, the default for the screen. */
+  const [chosen, setChosen] = useState<View | null>(null);
+  /** Reading view: the page being turned away from, while it turns. */
+  const [leaf, setLeaf] = useState<{ from: number; dir: "forward" | "back" } | null>(null);
   const pager = useRef<HTMLOListElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
 
   // Fit the pages to the space available.
   useEffect(() => {
@@ -151,7 +172,13 @@ export function ReportViewer({ url, title }: { url: string; title: string }) {
     return () => observer.disconnect();
   }, []);
 
-  const spread = size.width >= SPREAD_MIN_WIDTH;
+  const wide = size.width >= SPREAD_MIN_WIDTH;
+  const bookHeight = Math.min(size.height, size.width / 2 / PAGE_RATIO);
+  const view: View = chosen ?? (bookHeight >= BOOK_LEGIBLE_HEIGHT ? "book" : "read");
+  /** "slide" is the phone's one page at a time. */
+  const mode = !wide ? "slide" : view;
+  const spread = mode === "book";
+  const readWidth = Math.floor(Math.min(size.width, READ_MAX_WIDTH));
   // Whole pixels, so a sliding page never shows a sliver of its neighbour.
   const pageHeight = Math.floor(
     spread ? Math.min(size.height, size.width / 2 / PAGE_RATIO) : Math.min(size.height, size.width / PAGE_RATIO),
@@ -165,16 +192,20 @@ export function ReportViewer({ url, title }: { url: string; title: string }) {
 
   const goTo = useCallback(
     (target: number) => {
-      if (count === 0 || turn) return;
+      if (count === 0 || turn || leaf) return;
       const to = Math.min(count, Math.max(1, target));
+      if (to === page) return;
       const from = spreadOf(page);
       const toSpread = spreadOf(to);
       setPage(to);
-      if (spread && !reduceMotion && toSpread !== from) {
+      if (mode === "read") {
+        scroller.current?.scrollTo({ top: 0 });
+        if (!reduceMotion) setLeaf({ from: page, dir: to > page ? "forward" : "back" });
+      } else if (spread && !reduceMotion && toSpread !== from) {
         setTurn({ from, to: toSpread, dir: toSpread > from ? "forward" : "back" });
       }
     },
-    [count, turn, page, spread, reduceMotion],
+    [count, turn, leaf, page, mode, spread, reduceMotion],
   );
 
   /** Forward or back by one spread (or one page on a phone). */
@@ -200,6 +231,7 @@ export function ReportViewer({ url, title }: { url: string; title: string }) {
         PageUp: () => step(-1),
         Home: () => goTo(1),
         End: () => goTo(count),
+        Escape: () => wide && mode === "read" && setChosen("book"),
       }[event.key];
       if (action) {
         event.preventDefault();
@@ -208,7 +240,14 @@ export function ReportViewer({ url, title }: { url: string; title: string }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [step, goTo, count]);
+  }, [step, goTo, count, wide, mode]);
+
+  // Reading view: the turning page settles.
+  useEffect(() => {
+    if (!leaf) return;
+    const timer = setTimeout(() => setLeaf(null), READ_TURN_MS);
+    return () => clearTimeout(timer);
+  }, [leaf]);
 
   // Keep the current page number in view in the row above.
   useEffect(() => {
@@ -218,7 +257,7 @@ export function ReportViewer({ url, title }: { url: string; title: string }) {
 
   // Swipe (touch, pen or mouse drag) to turn.
   const onPointerDown = (event: ReactPointerEvent) => {
-    if (event.pointerType === "mouse" && spread) return;
+    if (event.pointerType === "mouse" && mode !== "slide") return;
     setDrag({ x: event.clientX, dx: 0 });
   };
   const onPointerMove = (event: ReactPointerEvent) => {
@@ -250,10 +289,10 @@ export function ReportViewer({ url, title }: { url: string; title: string }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <nav aria-label="Pages" className="relative z-30 mx-auto mb-6 w-full max-w-full md:mb-8">
+      <nav aria-label="Pages" className="relative z-30 mx-auto mb-4 flex w-full max-w-full items-center md:mb-6">
         <ol
           ref={pager}
-          className="no-scrollbar flex snap-x gap-1 overflow-x-auto px-1 py-1 sm:justify-center"
+          className="no-scrollbar flex min-w-0 flex-1 snap-x gap-1 overflow-x-auto px-1 py-1 sm:justify-center"
           aria-label={`${title}: ${count || "…"} pages`}
         >
           {Array.from({ length: count }, (_, i) => i + 1).map((n) => {
@@ -276,6 +315,26 @@ export function ReportViewer({ url, title }: { url: string; title: string }) {
             );
           })}
         </ol>
+        {wide && (
+          <div role="group" aria-label="View" className="ml-4 flex shrink-0 border border-ink/25 text-xs">
+            {(
+              [
+                ["read", "Reading view"],
+                ["book", "Book view"],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => setChosen(v)}
+                className={`h-9 px-3.5 transition-colors ${view === v ? "bg-ink text-canvas" : "text-muted hover:text-ink"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </nav>
 
       <div className="relative flex min-h-0 flex-1 items-center justify-center">
@@ -300,7 +359,7 @@ export function ReportViewer({ url, title }: { url: string; title: string }) {
 
         <div
           ref={stage}
-          className="relative flex h-full min-h-0 w-full touch-pan-y items-center justify-center md:px-16"
+          className="relative flex h-full min-h-0 w-full touch-pan-y items-center justify-center [touch-action:pan-y_pinch-zoom] md:px-16"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
@@ -318,12 +377,42 @@ export function ReportViewer({ url, title }: { url: string; title: string }) {
               shift={bookShift}
               reduceMotion={reduceMotion}
               onTurned={() => setTurn(null)}
-              onPageClick={(n) => (n % 2 === 0 ? step(-1) : step(1))}
+              onPageClick={(n) => {
+                setChosen("read");
+                setPage(n);
+              }}
             />
           )}
-          {pageHeight > 0 && !spread && (
+          {size.width > 0 && mode === "read" && (
+            <div ref={scroller} className="no-scrollbar absolute inset-y-0 inset-x-0 overflow-y-auto md:inset-x-16">
+              <div
+                className="read-page relative mx-auto shadow-[0_24px_60px_-20px_rgba(0,0,0,0.7)]"
+                style={{ width: readWidth, height: Math.round(readWidth / PAGE_RATIO) }}
+              >
+                <Sheet
+                  page={pages[(leaf?.dir === "back" ? leaf.from : page) - 1]}
+                  number={leaf?.dir === "back" ? leaf.from : page}
+                  count={count}
+                />
+                {leaf && (
+                  <div
+                    aria-hidden
+                    className={`read-leaf absolute inset-0 ${leaf.dir === "forward" ? "read-leaf-forward" : "read-leaf-back"}`}
+                    style={{ animationDuration: `${READ_TURN_MS}ms` }}
+                  >
+                    <Sheet
+                      page={pages[(leaf.dir === "forward" ? leaf.from : page) - 1]}
+                      number={leaf.dir === "forward" ? leaf.from : page}
+                      count={count}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          {pageHeight > 0 && mode === "slide" && (
             <div
-              className="overflow-hidden shadow-[0_24px_60px_-20px_rgba(0,0,0,0.7)]"
+              className="overflow-hidden shadow-[0_24px_60px_-20px_rgba(0,0,0,0.7)] [clip-path:inset(0_1px_0_0)]"
               style={{ width: pageWidth, height: pageHeight }}
             >
               <div
@@ -437,7 +526,7 @@ function Book({
           tabIndex={-1}
           aria-hidden
           onClick={() => onPageClick(left)}
-          className="book-page book-page-left absolute inset-y-0 left-0 cursor-w-resize"
+          className="book-page book-page-left absolute inset-y-0 left-0 cursor-zoom-in"
           style={{ width }}
         >
           {sheet(left)}
@@ -449,7 +538,7 @@ function Book({
           tabIndex={-1}
           aria-hidden
           onClick={() => onPageClick(right)}
-          className="book-page book-page-right absolute inset-y-0 right-0 cursor-e-resize"
+          className="book-page book-page-right absolute inset-y-0 right-0 cursor-zoom-in"
           style={{ width }}
         >
           {sheet(right)}

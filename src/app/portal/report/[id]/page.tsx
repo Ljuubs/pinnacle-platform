@@ -3,15 +3,14 @@
 // /released/[id], which the database guards: a client reaches only their own
 // released reports.
 
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { myReports } from "@/lib/server/releases.ts";
 import { requireClient } from "@/lib/server/session.ts";
 
-import { Loading, Logo } from "../../../frame.tsx";
-import { ReportViewer } from "../../../report-viewer.tsx";
+import { Loading } from "../../../frame.tsx";
+import { ReaderShell } from "../../../reader-shell.tsx";
 
 export const metadata = { title: "Your report · Pinnacle" };
 
@@ -20,27 +19,14 @@ async function Report({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const report = (await myReports()).find((r) => r.id === id);
   if (!report) notFound();
-  const title = `Summit ${report.kind === "pre" ? "Pre-Program" : "Post-Program"} Profile`;
   return (
-    <>
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-6 sm:px-10 md:px-[4.5rem] md:py-8">
-        <Link href="/portal" aria-label="Pinnacle: your assessments">
-          <Logo className="w-28 md:w-[8.25rem]" />
-        </Link>
-        <nav className="flex items-center gap-6 text-sm text-muted">
-          <Link href="/portal" className="link">
-            Your assessments
-          </Link>
-          <a href={`/released/${report.id}?download=1`} className="link">
-            Download PDF
-          </a>
-        </nav>
-      </header>
-      <main className="flex flex-1 flex-col px-3 pb-8 sm:px-10 md:px-[4.5rem]">
-        <h1 className="sr-only">{title}</h1>
-        <ReportViewer url={`/released/${report.id}`} title={title} />
-      </main>
-    </>
+    <ReaderShell
+      title={`Summit ${report.kind === "pre" ? "Pre-Program" : "Post-Program"} Profile`}
+      pdf={`/released/${report.id}`}
+      download={`/released/${report.id}?download=1`}
+      back="/portal"
+      backLabel="Your assessments"
+    />
   );
 }
 

@@ -725,3 +725,34 @@ input[type="checkbox"] {
     opacity: 0;
   }
 }
+/* Reading view: one page at reading size, turning over from its left edge. */
+.read-page {
+  perspective: 3000px;
+}
+.read-leaf {
+  z-index: 5;
+  transform-origin: left center;
+  animation-timing-function: cubic-bezier(0.645, 0.045, 0.355, 1);
+  animation-fill-mode: both;
+  box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.6);
+}
+.read-leaf-forward {
+  animation-name: read-leaf-away;
+}
+.read-leaf-back {
+  animation-name: read-leaf-away;
+  animation-direction: reverse;
+}
+@keyframes read-leaf-away {
+  0% {
+    transform: rotateY(0deg);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotateY(-100deg);
+    opacity: 0;
+  }
+}

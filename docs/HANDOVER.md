@@ -1025,7 +1025,18 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     report (screenshots in /mnt/project-files/magazine-report/). The team's
     report page uses the same reader in place of its scrolling PDF box
     (added after Mike opened Ori's report as an Admin on the preview and
-    saw the old view). Not yet
+    saw the old view).
+  - Round 2 (Mike, 8 Dec 2026: too small inside the dashboard). The
+    report's body text is 8.4 pt; in the dashboard box it showed at about
+    6 px. Now: the team's report page has a "Read the report" panel that
+    opens `/team/report/[id]/read`, full screen like the client's
+    (`src/app/reader-shell.tsx`). Wide screens get two views: Reading view
+    (one page up to 1,120 px wide, body text about 15.7 px, scroll down the
+    page, the page turns over from its left edge) and Book view (the open
+    book). Book view is the default only when its pages are at least
+    1,000 px tall (large monitors); otherwise Reading view. Clicking a page
+    in the book opens it in Reading view; Escape goes back. Phones: one
+    page sliding, pinch to zoom. Not yet
     checked against a local Supabase with a real release.
 
 ## Next steps
