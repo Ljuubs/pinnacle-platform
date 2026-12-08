@@ -7,7 +7,7 @@
 
 import "server-only";
 
-import { longDate, parseDate, stageOf, tally, type Progress, type Stage, type Tally } from "../campaigns/status.ts";
+import { parseDate, stageOf, tally, type Progress, type Stage, type Tally } from "../campaigns/status.ts";
 import { deliverPendingEmails } from "./email.ts";
 import { requireAdmin, requireTeam, type Role } from "./session.ts";
 import { loginAdmin, userDatabase } from "./supabase.ts";
@@ -789,8 +789,12 @@ export interface AttentionItem {
   kind: "release" | "overdue" | "not-sent";
   clientId: string;
   clientName: string;
-  /** The cohort and assessment it is about, such as "Summit March 2027 (fake), pre-program". */
-  about: string;
+  /** Which assessment it is about. */
+  assessment: Kind;
+  /** The cohort it was sent through (null for an assessment sent outside a cohort). */
+  cohort: string | null;
+  /** The date that matters: submitted (release), due (overdue); null for not sent. */
+  date: string | null;
   /** Where to act on it. */
   href: string;
 }
@@ -832,15 +836,21 @@ export async function needsAttention(): Promise<AttentionItem[]> {
     completed_at: string | null;
   }[];
   const released = new Set((check(releases, "load the releases") as { assignment_id: string }[]).map((r) => r.assignment_id));
-  const label = (kind: Kind) => (kind === "pre" ? "pre-program" : "post-program");
   const items: AttentionItem[] = [];
 
   for (const a of rows) {
     const campaign = a.campaign_id ? campaignOf.get(a.campaign_id) : undefined;
     const clientName = nameOf.get(a.subject_client_id) ?? "Client";
-    const about = campaign ? `${campaign.cohorts.name}, ${label(a.kind)}` : `${label(a.kind)} assessment`;
+    const about = { assessment: a.kind, cohort: campaign?.cohorts.name ?? null };
     if (a.completed_at && !released.has(a.id) && a.respondent_client_id === a.subject_client_id)
-      items.push({ kind: "release", clientId: a.subject_client_id, clientName, about, href: `/team/report/${a.id}` });
+      items.push({
+        kind: "release",
+        clientId: a.subject_client_id,
+        clientName,
+        ...about,
+        date: a.completed_at,
+        href: `/team/report/${a.id}`,
+      });
     else if (
       !a.completed_at &&
       stageOf({ completedAt: null, answered: 0, total: 0, lastSavedAt: null }, campaign?.due_on ?? null).overdue
@@ -849,7 +859,8 @@ export async function needsAttention(): Promise<AttentionItem[]> {
         kind: "overdue",
         clientId: a.subject_client_id,
         clientName,
-        about: `${about}, due ${longDate(campaign!.due_on!)}`,
+        ...about,
+        date: campaign!.due_on,
         href: campaign ? `/team/cohorts/${campaign.cohort_id}` : `/team/clients/${a.subject_client_id}`,
       });
   }
@@ -861,7 +872,9 @@ export async function needsAttention(): Promise<AttentionItem[]> {
         kind: "not-sent",
         clientId: m.client_id,
         clientName: nameOf.get(m.client_id) ?? "Client",
-        about: `${campaign.cohorts.name}, ${label(campaign.kind)}`,
+        assessment: campaign.kind,
+        cohort: campaign.cohorts.name,
+        date: null,
         href: `/team/cohorts/${campaign.cohort_id}`,
       });
     }
