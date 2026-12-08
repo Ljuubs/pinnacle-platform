@@ -1063,9 +1063,11 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   release, past due date). "Needs your attention" is a white panel with a
   label and a button for each line, and is left out when nothing is
   waiting; it is grouped by task (Report to release, Past due date,
-  Assessment not sent, Invitation not accepted), each with a count, and
+  Assessments not yet sent, Invitations not accepted), each under a
+  proper heading with a count (no status labels as headings), and
   each line has its own columns: client, assessment, cohort, the date that
-  matters (Submitted, Was due, Invited) and a button (Mike, 8 Dec 2026:
+  matters (Submitted, Was due, Invited) and a button; Pre-program is a
+  gray-blue label and Post-program a violet one (Mike, 8 Dec 2026:
   no more facts joined by commas). `needsAttention` now returns the
   assessment, cohort and date as separate fields. The list is a white panel with a search box, the cohort list
   and quick filters (All, Report to release, Awaiting answers, No

@@ -5,7 +5,8 @@
 // a started campaign who has not been sent it.
 //
 // Laid out with Mike on 8 Dec 2026: one group per kind of task, each with
-// its own count, and the facts in their own labelled columns (client,
+// its own heading and count, Pre-program and Post-program told apart by
+// colour, and the facts in their own labelled columns (client,
 // assessment, cohort, the date that matters) instead of one line joined by
 // commas. Left out when nothing is waiting.
 
@@ -34,7 +35,6 @@ type Line = {
 type Group = {
   key: string;
   title: string;
-  tone: string;
   /** The heading of the date column, or null when the group has no date. */
   dateLabel: string | null;
   action: string;
@@ -45,10 +45,11 @@ function GroupBlock({ g }: { g: Group }) {
   return (
     <div className="attention-group">
       <div className="attention-head">
-        <h3 className="flex items-center gap-2.5 text-sm font-medium">
-          <span className={`status-label ${g.tone}`}>{g.title}</span>
-          <span className="tabular-nums text-muted">{g.lines.length}</span>
+        <h3 className="flex items-center gap-3 heading-3">
+          {g.title}
+          <span className="tag tabular-nums">{g.lines.length}</span>
         </h3>
+        <span className="attention-col">Client</span>
         <span className="attention-col">Assessment</span>
         <span className="attention-col">Cohort</span>
         <span className="attention-col">{g.dateLabel ?? ""}</span>
@@ -64,7 +65,11 @@ function GroupBlock({ g }: { g: Group }) {
               <span className="min-w-0 truncate">{l.who}</span>
             </span>
             <span className="attention-cell" data-label="Assessment">
-              {l.assessment ? <span className="tag tag-cohort">{kindLabel(l.assessment)}</span> : <span className="text-muted">–</span>}
+              {l.assessment ? (
+                <span className={`kind-label kind-${l.assessment}`}>{kindLabel(l.assessment)}</span>
+              ) : (
+                <span className="text-muted">–</span>
+              )}
             </span>
             <span className="attention-cell" data-label="Cohort">
               {l.cohort ? <span className="tag tag-cohort">{l.cohort}</span> : <span className="text-muted">–</span>}
@@ -99,13 +104,12 @@ export async function Attention() {
         href: i.href,
       }));
   const groups: Group[] = [
-    { key: "release", title: "Report to release", tone: "status-sent", dateLabel: "Submitted", action: "Open the report", lines: of("release") },
-    { key: "overdue", title: "Past due date", tone: "status-overdue", dateLabel: "Was due", action: "Open the cohort", lines: of("overdue") },
-    { key: "not-sent", title: "Assessment not sent", tone: "status-not-sent", dateLabel: null, action: "Open the cohort", lines: of("not-sent") },
+    { key: "release", title: "Reports to release", dateLabel: "Submitted", action: "Open the report", lines: of("release") },
+    { key: "overdue", title: "Past their due date", dateLabel: "Was due", action: "Open the cohort", lines: of("overdue") },
+    { key: "not-sent", title: "Assessments not yet sent", dateLabel: null, action: "Open the cohort", lines: of("not-sent") },
     {
       key: "invite",
-      title: `Invitation not accepted in ${INVITATION_DAYS} days`,
-      tone: "status-not-sent",
+      title: `Invitations not accepted after ${INVITATION_DAYS} days`,
       dateLabel: "Invited",
       action: "Open the login",
       lines: logins.accounts
