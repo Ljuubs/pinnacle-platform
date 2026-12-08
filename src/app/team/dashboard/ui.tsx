@@ -216,7 +216,7 @@ const withParams = (base: string, f: Filters) => {
 function ActivityPanel({ d, base, filters, clientHref }: { d: Dashboard; base: string; filters: Filters; clientHref: (id: string) => string }) {
   const coachFirst = firstName(d.person.name);
   const chosen = ACTIVITY_FILTERS.find(([key]) => key === filters.show) ?? ACTIVITY_FILTERS[0];
-  const shown = d.activity.filter((a) => !chosen[2] || chosen[2].includes(a.kind)).slice(0, 12);
+  const shown = d.activity.filter((a) => !chosen[2] || chosen[2].includes(a.kind));
   return (
     <section className="client-panel bg-panel" id="activity">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-ink/10 px-6 py-5 sm:px-7">
@@ -232,7 +232,7 @@ function ActivityPanel({ d, base, filters, clientHref }: { d: Dashboard; base: s
       {shown.length === 0 ? (
         <p className="px-6 py-8 sm:px-7">Nothing yet. Notes, messages, reminders and released reports appear here.</p>
       ) : (
-        <ol>
+        <ol className="activity-scroll" tabIndex={0} aria-label="Recent activity">
           {shown.map((a, i) => {
             const body = (
               <>
@@ -412,14 +412,20 @@ export function CoachDashboard({ d, viewerId, base, filters }: { d: Dashboard; v
             </div>
           </div>
         </div>
-        {!d.own && (
-          <div className="flex flex-wrap gap-3">
+        <div className="flex flex-col gap-4 lg:items-end">
+          <a href={`mailto:${d.person.email}`} className="flex min-w-0 items-center gap-3 transition-colors hover:text-pinnacle-violet">
+            <span className="contact-icon">
+              <Icon name="mail" />
+            </span>
+            <span className="break-all">{d.person.email}</span>
+          </a>
+          {!d.own && (
             <Link href="/team/accounts?tab=coaches" className="button-quiet gap-2">
               Assign clients
               <Icon name="arrow" />
             </Link>
-          </div>
-        )}
+          )}
+        </div>
       </header>
 
       <div className="mb-10 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
@@ -433,17 +439,75 @@ export function CoachDashboard({ d, viewerId, base, filters }: { d: Dashboard; v
         )}
       </div>
 
+      {(toRelease.length > 0 || overdue.length > 0) && (
+        <section className="mb-10">
+          <h2 className="heading-2 mb-6">Needs attention</h2>
+          <ul className="client-panel bg-panel">
+            {toRelease.map((c) => (
+              <li key={c.id} className="flex flex-col gap-4 border-t border-ink/10 px-6 py-5 first:border-t-0 sm:flex-row sm:items-center sm:px-7">
+                <div className="flex min-w-0 flex-1 items-start gap-4 sm:items-center">
+                  <span className="client-avatar client-avatar-small" aria-hidden>
+                    {initials(c.name)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p>
+                      {c.name} submitted the {c.current?.kind === "post" ? "post-program" : "pre-program"} assessment
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      <StageLabel stage={c.stage} />
+                      {c.current?.submittedAt && (
+                        <span className="status-label status-not-sent">
+                          <When iso={c.current.submittedAt} />
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <Link href={clientHref(c.id)} className="button gap-2 self-start sm:self-auto">
+                  Review and release
+                  <Icon name="arrow" />
+                </Link>
+              </li>
+            ))}
+            {overdue.map((c) => (
+              <li key={c.id} className="flex flex-col gap-4 border-t border-ink/10 px-6 py-5 first:border-t-0 sm:flex-row sm:items-center sm:px-7">
+                <div className="flex min-w-0 flex-1 items-start gap-4 sm:items-center">
+                  <span className="client-avatar client-avatar-small" aria-hidden>
+                    {initials(c.name)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p>
+                      {c.name}’s {c.current?.kind === "post" ? "post-program" : "pre-program"} survey is past its due date
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      <StageLabel stage={c.stage} />
+                      <span className="status-label status-not-sent">
+                        {c.current?.answered ?? 0} of {c.current?.total ?? 70} answered
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                {c.current && (
+                  <div className="self-start sm:self-auto">
+                    <ReminderButton
+                      assessmentId={c.current.id}
+                      lastInvitedAt={c.current.lastInvitedAt}
+                      lastRemindedAt={c.current.lastRemindedAt}
+                      back={base}
+                      look="quiet"
+                      withNote={false}
+                    />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="grid gap-8 xl:grid-cols-[25rem_minmax(0,1fr)] xl:gap-10 2xl:grid-cols-[27rem_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-8 xl:gap-10">
           <aside className="client-panel bg-panel">
-            <PanelSection title="Contact">
-              <div className="flex items-center gap-3">
-                <span className="contact-icon">
-                  <Icon name="mail" />
-                </span>
-                <span className="break-all">{d.person.email}</span>
-              </div>
-            </PanelSection>
             <PanelSection title={d.cohorts.length === 1 ? "Cohort" : "Cohorts"}>
               {d.cohorts.length === 0 ? (
                 <p className="text-sm text-muted">No cohorts yet</p>
@@ -456,23 +520,6 @@ export function CoachDashboard({ d, viewerId, base, filters }: { d: Dashboard; v
                   ))}
                 </div>
               )}
-            </PanelSection>
-            <PanelSection title="With Pinnacle">
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-5">
-                {(
-                  [
-                    [d.totals.clients, "Clients"],
-                    [d.totals.reportsReleased, "Reports released"],
-                    [d.totals.notes, "Notes written"],
-                    [d.totals.messages, "Messages sent"],
-                  ] as const
-                ).map(([n, l]) => (
-                  <div key={l} className="flex flex-col-reverse">
-                    <dt className="mt-1.5 text-xs text-muted">{l}</dt>
-                    <dd className="font-display text-2xl leading-none">{n}</dd>
-                  </div>
-                ))}
-              </dl>
             </PanelSection>
             {d.person.login && (
               <PanelSection title="Login">
@@ -495,72 +542,6 @@ export function CoachDashboard({ d, viewerId, base, filters }: { d: Dashboard; v
         </div>
 
         <div className="order-first flex min-w-0 flex-col gap-10 xl:order-none">
-          {(toRelease.length > 0 || overdue.length > 0) && (
-            <section>
-              <h2 className="heading-2 mb-6">Needs attention</h2>
-              <ul className="client-panel bg-panel">
-                {toRelease.map((c) => (
-                  <li key={c.id} className="flex flex-col gap-4 border-t border-ink/10 px-6 py-5 first:border-t-0 sm:flex-row sm:items-center sm:px-7">
-                    <div className="flex min-w-0 flex-1 items-start gap-4 sm:items-center">
-                      <span className="client-avatar client-avatar-small" aria-hidden>
-                        {initials(c.name)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p>
-                          {c.name} submitted the {c.current?.kind === "post" ? "post-program" : "pre-program"} assessment
-                        </p>
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          <StageLabel stage={c.stage} />
-                          {c.current?.submittedAt && (
-                            <span className="status-label status-not-sent">
-                              <When iso={c.current.submittedAt} />
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <Link href={clientHref(c.id)} className="button gap-2 self-start sm:self-auto">
-                      Review and release
-                      <Icon name="arrow" />
-                    </Link>
-                  </li>
-                ))}
-                {overdue.map((c) => (
-                  <li key={c.id} className="flex flex-col gap-4 border-t border-ink/10 px-6 py-5 first:border-t-0 sm:flex-row sm:items-center sm:px-7">
-                    <div className="flex min-w-0 flex-1 items-start gap-4 sm:items-center">
-                      <span className="client-avatar client-avatar-small" aria-hidden>
-                        {initials(c.name)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p>
-                          {c.name}’s {c.current?.kind === "post" ? "post-program" : "pre-program"} survey is past its due date
-                        </p>
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          <StageLabel stage={c.stage} />
-                          <span className="status-label status-not-sent">
-                            {c.current?.answered ?? 0} of {c.current?.total ?? 70} answered
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    {c.current && (
-                      <div className="self-start sm:self-auto">
-                        <ReminderButton
-                          assessmentId={c.current.id}
-                          lastInvitedAt={c.current.lastInvitedAt}
-                          lastRemindedAt={c.current.lastRemindedAt}
-                          back={base}
-                          look="quiet"
-                          withNote={false}
-                        />
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
           <section>
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
               <h2 className="heading-2">Clients</h2>

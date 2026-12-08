@@ -309,7 +309,6 @@ export interface Dashboard {
   };
   /** True when the coach is looking at their own dashboard. */
   own: boolean;
-  totals: { clients: number; reportsReleased: number; notes: number; messages: number };
   clients: CaseloadClient[];
   cohorts: string[];
   conversations: ConversationSummary[];
@@ -426,12 +425,6 @@ export async function getDashboard(coachId: string): Promise<Dashboard> {
   return {
     person,
     own,
-    totals: {
-      clients: total?.clients ?? ids.length,
-      reportsReleased: total?.reports_released ?? 0,
-      notes: total?.notes ?? 0,
-      messages: total?.messages ?? 0,
-    },
     clients: caseload,
     cohorts: [...cohortNames].sort(),
     conversations,
