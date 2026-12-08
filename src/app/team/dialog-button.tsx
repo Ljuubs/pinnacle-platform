@@ -5,11 +5,22 @@
 
 import { useRef } from "react";
 
-export function DialogButton({ label, title, children }: { label: string; title: string; children: React.ReactNode }) {
+export function DialogButton({
+  label,
+  title,
+  look = "main",
+  children,
+}: {
+  label: string;
+  title: string;
+  /** "risky": an outlined button, for deleting or removing. */
+  look?: "main" | "risky";
+  children: React.ReactNode;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
-      <button type="button" className="button" onClick={() => dialog.current?.showModal()}>
+      <button type="button" className={look === "risky" ? "button-risky" : "button"} onClick={() => dialog.current?.showModal()}>
         {label}
       </button>
       <dialog

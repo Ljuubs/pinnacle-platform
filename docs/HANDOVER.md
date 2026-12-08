@@ -1023,6 +1023,25 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     attempt has to solve that first (for example a reflowing web version
     of the report, which is a separate decision as the report must match
     the Evolve PDF).
+- Client page redesign (8 Dec 2026, Mike: too much scrolling, lines of
+  text, underlined links; branch `claude/project-thread-ccniym`, not
+  merged). The page now uses the whole screen width (Frame `full`): the
+  name with initials and tags (client since, invented person, login
+  state); a row of seven programme steps (joined, pre sent / submitted /
+  released, post sent / submitted / released) that stacks on a phone; a
+  profile panel on the left (contact, cohort, coaches with their open
+  report sections as tags, login, and "Delete this client" in a dialog);
+  the assessments on the right as cards with a progress ring, dates and
+  buttons (Release the report, Open report, Send reminder). Name, email
+  and phone are edited in place: a pencil on hover, click to type, Enter
+  or clicking away saves, Escape cancels (`saveClientField` keeps the
+  other two details and goes through `update_client_details`, so every
+  change is still recorded). The "Edit details" dialog, the changes list
+  and the cohort dates are gone from the page (Mike; the history is still
+  kept in `client_detail_changes`). No database change. Checked against a
+  full local Supabase in a real browser at laptop and phone width, as an
+  Admin and as a coach. Note: a stale `.next` cache once served old CSS
+  locally; a clean build fixed it.
 
 ## Next steps
 

@@ -30,6 +30,7 @@ import {
   createCohort,
   deleteEmptyClient,
   updateClientDetails,
+  updateClientField,
   removeMember,
   sendCampaignTo,
   setDueDate,
@@ -130,6 +131,21 @@ export async function saveClientDetails(_previous: FormResult, form: FormData): 
   const clientId = text(form, "clientId");
   const result = await attempt(async () => {
     await updateClientDetails(clientId, { name: text(form, "name"), email: text(form, "email"), phone: text(form, "phone") });
+    return "Saved.";
+  });
+  if (result?.error) return result;
+  revalidatePath(`/team/clients/${clientId}`);
+  revalidatePath("/team");
+  return result;
+}
+
+/** Editing one detail in place on the client page. */
+export async function saveClientField(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const clientId = text(form, "clientId");
+  const field = text(form, "field");
+  if (field !== "name" && field !== "email" && field !== "phone") return { error: "That detail cannot be changed here." };
+  const result = await attempt(async () => {
+    await updateClientField(clientId, field, text(form, "value"));
     return "Saved.";
   });
   if (result?.error) return result;
