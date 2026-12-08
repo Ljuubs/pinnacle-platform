@@ -1079,3 +1079,287 @@ input[type="checkbox"] {
     border-bottom-color: var(--pinnacle-violet);
   }
 }
+
+/* The Analytics page (Mike, 8 Dec 2026): a list to choose the group, with
+   "+ Compare with"; headline figures; one panel per section. */
+@layer components {
+  .picker {
+    position: relative;
+    display: block;
+  }
+  .picker select {
+    appearance: none;
+    width: 100%;
+    min-width: 15rem;
+    min-height: 2.875rem;
+    padding: 0.625rem 2.75rem 0.625rem 1rem;
+    font-size: 0.9375rem;
+    color: var(--ink);
+    background: var(--panel);
+    border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+    border-radius: 0;
+    cursor: pointer;
+    transition: border-color 150ms;
+  }
+  .picker select:hover,
+  .picker select:focus {
+    outline: none;
+    border-color: var(--ink);
+  }
+  .picker-second select {
+    border-color: var(--pinnacle-violet);
+    box-shadow: inset 3px 0 0 var(--pinnacle-violet);
+  }
+  .picker-chevron {
+    position: absolute;
+    top: 50%;
+    right: 0.875rem;
+    width: 1.125rem;
+    height: 1.125rem;
+    transform: translateY(-50%);
+    pointer-events: none;
+    color: var(--muted);
+  }
+  .picker-add {
+    min-height: 2.875rem;
+    padding-inline: 1.125rem;
+  }
+  .picker-remove {
+    display: grid;
+    place-items: center;
+    width: 2.875rem;
+    height: 2.875rem;
+    flex: none;
+    border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+    color: var(--muted);
+    transition: border-color 150ms, color 150ms;
+  }
+  .picker-remove:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+  [aria-busy="true"] .picker select {
+    opacity: 0.6;
+  }
+
+  /* Headline figures: large numbers side by side, hairlines between. */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    container-type: inline-size;
+  }
+  .stat {
+    min-width: 0;
+    padding: 1.75rem 1.75rem 1.875rem;
+  }
+
+  .stat + .stat {
+    border-left: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+  .stat-value {
+    font-family: var(--font-nohemi);
+    /* Sized to the panel, so two panels side by side still fit their figures. */
+    font-size: clamp(1.75rem, 6.5cqi, 3.5rem);
+    line-height: 1;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  .stat-of {
+    font-size: 0.45em;
+    color: var(--muted);
+    letter-spacing: 0;
+  }
+  @media (max-width: 639px) {
+    .stat {
+      padding: 1.25rem 1rem 1.375rem;
+    }
+    /* Clients and domains up side by side; the largest rise beneath. */
+    .stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .stat:nth-child(3) {
+      grid-column: 1 / -1;
+      border-left: 0;
+      border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+    }
+    .stat-value {
+      font-size: 2.25rem;
+    }
+  }
+
+  .tag-small {
+    padding: 0.125rem 0.5rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  /* One group: domain, chart, pre, post, change. On a phone the chart takes
+     a line of its own under the name and figures. */
+  .movement-row {
+    display: grid;
+    grid-template-columns: minmax(12rem, 22%) minmax(0, 1fr) 4.5rem 4.5rem 6rem;
+    align-items: center;
+    column-gap: 1.5rem;
+    padding: 1rem 1.75rem;
+    border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+  .movement-head {
+    padding-block: 0.875rem;
+    border-top: 0;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .movement-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .movement-pre {
+    color: var(--muted);
+  }
+  .movement-change {
+    font-family: var(--font-nohemi);
+    font-size: 1.25rem;
+  }
+  @media (max-width: 767px) {
+    .movement-row {
+      grid-template-columns: minmax(0, 1fr) auto auto auto;
+      grid-template-areas:
+        "name pre post change"
+        "chart chart chart chart";
+      column-gap: 0.875rem;
+      row-gap: 0.5rem;
+      padding: 1rem 1.25rem;
+    }
+    .movement-head {
+      grid-template-areas: "name pre post change";
+    }
+    .movement-head .movement-chart {
+      display: none;
+    }
+    .movement-row > :nth-child(1) {
+      grid-area: name;
+    }
+    .movement-chart {
+      grid-area: chart;
+    }
+    .movement-pre {
+      grid-area: pre;
+      font-size: 0.875rem;
+    }
+    .movement-post {
+      grid-area: post;
+      font-size: 0.875rem;
+    }
+    .movement-change {
+      grid-area: change;
+      min-width: 4rem;
+      font-size: 1.0625rem;
+    }
+  }
+
+  /* Two groups side by side: pre, post and change under each name. */
+  .compare-table {
+    width: 100%;
+    min-width: 40rem;
+    border-collapse: collapse;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .compare-table col.compare-name {
+    width: 30%;
+  }
+  .compare-table th,
+  .compare-table td {
+    padding: 0.875rem 1rem;
+    font-weight: 400;
+  }
+  .compare-table thead th {
+    font-size: 0.75rem;
+    color: var(--muted);
+    padding-block: 0.625rem;
+  }
+  .compare-table thead tr:first-child th {
+    padding-top: 1rem;
+  }
+  .compare-table .compare-group {
+    font-size: 0.875rem;
+    color: var(--ink);
+    text-align: center;
+    border-bottom: 1px solid color-mix(in srgb, var(--ink) 15%, transparent);
+  }
+  .compare-table .compare-group + .compare-group {
+    border-left: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+  .compare-table .compare-domain,
+  .compare-table .compare-domain-head {
+    text-align: left;
+    padding-left: 1.75rem;
+  }
+  .compare-table .compare-domain-head {
+    vertical-align: bottom;
+  }
+  .compare-table tbody tr {
+    border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+  .compare-table td.compare-pre {
+    color: var(--muted);
+  }
+  .compare-table .compare-split {
+    border-left: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+  .compare-table td.compare-change {
+    font-family: var(--font-nohemi);
+    font-size: 1.125rem;
+  }
+  .compare-table tr > :last-child {
+    padding-right: 1.75rem;
+  }
+
+  /* A phone shows only the change for each group. */
+  .compare-phone {
+    display: none;
+    width: 100%;
+    border-collapse: collapse;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .compare-phone th,
+  .compare-phone td {
+    padding: 0.875rem 0.75rem;
+    font-weight: 400;
+    vertical-align: middle;
+  }
+  .compare-phone thead th {
+    font-size: 0.75rem;
+    color: var(--muted);
+    vertical-align: bottom;
+  }
+  .compare-phone thead th:not(:first-child) {
+    color: var(--ink);
+    width: 28%;
+  }
+  .compare-phone .compare-domain,
+  .compare-phone .compare-domain-head {
+    text-align: left;
+    padding-left: 1.25rem;
+  }
+  .compare-phone tr > :last-child {
+    padding-right: 1.25rem;
+  }
+  .compare-phone tbody tr {
+    border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+  .compare-phone td {
+    font-family: var(--font-nohemi);
+    font-size: 1.0625rem;
+  }
+  @media (max-width: 639px) {
+    .compare-phone {
+      display: table;
+    }
+    .compare-wide {
+      display: none;
+    }
+  }
+}
