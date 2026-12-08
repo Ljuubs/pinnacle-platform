@@ -402,26 +402,13 @@ async function Hub({ id, done }: { id: string; done?: string }) {
               {hub.coaches.length === 0 ? (
                 <p className="mb-4 text-sm text-muted">None assigned</p>
               ) : (
-                <ul className="mb-5 flex flex-col gap-4">
+                <ul className="mb-5 flex flex-col gap-3">
                   {hub.coaches.map((c) => (
-                    <li key={c.name} className="flex items-start gap-3">
+                    <li key={c.name} className="flex items-center gap-3">
                       <span className="client-avatar client-avatar-small" aria-hidden>
                         {initials(c.name)}
                       </span>
-                      <div className="min-w-0">
-                        <p>{c.name}</p>
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {c.sections.length ? (
-                            c.sections.map((s) => (
-                              <span key={s} className="status-label status-sent">
-                                {s}
-                              </span>
-                            ))
-                          ) : (
-                            <span className="status-label status-not-sent">No report sections open</span>
-                          )}
-                        </div>
-                      </div>
+                      <p className="min-w-0">{c.name}</p>
                     </li>
                   ))}
                 </ul>
