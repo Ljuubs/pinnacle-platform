@@ -846,6 +846,240 @@ input[type="checkbox"] {
   }
 }
 
+/* The Cohorts pages (Mike, 8 Dec 2026): calendar leaves for the dates, a bar
+   for how far through the programme it is, members' initials, count tiles. */
+@layer components {
+  .cohort-card {
+    color: inherit;
+  }
+  .cohort-card-open {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid color-mix(in srgb, var(--ink) 15%, transparent);
+    transition: background-color 150ms, color 150ms, border-color 150ms;
+  }
+  .cohort-card:hover .cohort-card-open,
+  .cohort-card:focus-visible .cohort-card-open {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--canvas);
+  }
+
+  .date-leaf {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 4.25rem;
+    padding: 0.4375rem 0 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+    background: var(--canvas);
+    line-height: 1;
+  }
+  .date-leaf-month {
+    font-size: 0.6875rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--pinnacle-violet);
+  }
+  .date-leaf-day {
+    margin: 0.3125rem 0 0.25rem;
+    font-family: var(--font-nohemi);
+    font-size: 1.75rem;
+  }
+  .date-leaf-year {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .date-leaf-open .date-leaf-month {
+    color: var(--muted);
+  }
+  .date-span-line {
+    width: 1.75rem;
+    height: 1px;
+    background: color-mix(in srgb, var(--ink) 30%, transparent);
+  }
+
+  .phase-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.625rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border: 1px solid transparent;
+  }
+  .phase-dot {
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: 9999px;
+    background: currentColor;
+  }
+  .phase-under-way {
+    background: color-mix(in srgb, var(--pinnacle-violet) 10%, transparent);
+    border-color: color-mix(in srgb, var(--pinnacle-violet) 40%, transparent);
+    color: var(--pinnacle-violet);
+  }
+  .phase-under-way .phase-dot {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pinnacle-violet) 22%, transparent);
+  }
+  .phase-upcoming {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+  .phase-upcoming .phase-dot {
+    background: transparent;
+    border: 1.5px solid currentColor;
+  }
+  .phase-finished {
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+    color: var(--muted);
+  }
+
+  .timeline {
+    position: relative;
+    height: 4px;
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+  .timeline-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: var(--pinnacle-violet);
+  }
+  .timeline-now {
+    position: absolute;
+    top: 50%;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 9999px;
+    background: var(--panel);
+    border: 2px solid var(--pinnacle-violet);
+    transform: translate(-50%, -50%);
+  }
+
+  .faces {
+    display: flex;
+  }
+  .face {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-left: -0.3125rem;
+    border-radius: 9999px;
+    background: var(--pinnacle-black);
+    color: var(--pinnacle-light);
+    font-family: var(--font-nohemi);
+    font-size: 0.6875rem;
+    letter-spacing: 0.02em;
+    box-shadow: 0 0 0 2px var(--panel);
+  }
+  .face:first-child {
+    margin-left: 0;
+  }
+  .face-more {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: inherit;
+  }
+
+  .count-tile {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    padding: 1.25rem 1.5rem 1.375rem;
+  }
+  .count-tile-alert {
+    box-shadow:
+      inset 3px 0 0 var(--pinnacle-violet),
+      0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent),
+      0 12px 32px -18px rgb(16 20 40 / 0.22);
+  }
+  .count-tile-alert dd {
+    color: var(--pinnacle-violet);
+  }
+
+  /* A client's name in the cohort's table: initials, then the name. */
+  .person-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: -0.25rem -0.5rem;
+    padding: 0.25rem 0.5rem;
+    transition: background-color 150ms;
+  }
+  .person-link:hover {
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
+  }
+  .person-link .face {
+    margin: 0;
+    box-shadow: none;
+  }
+
+  /* The breakdown under a campaign's ring: a small square in each state's colour. */
+  .key {
+    width: 0.625rem;
+    height: 0.625rem;
+    flex: none;
+  }
+  .key-completed {
+    background: var(--pinnacle-violet);
+  }
+  .key-in-progress {
+    background: color-mix(in srgb, var(--pinnacle-violet) 35%, transparent);
+  }
+  .key-not-started {
+    border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  }
+  .key-not-sent {
+    border: 1px dashed color-mix(in srgb, var(--ink) 35%, transparent);
+  }
+}
+
+/* A cohort's table: buttons and labels in a cell share one height, so rows line up. */
+@layer components {
+  .cohort-cell .button,
+  .cohort-cell .button-quiet,
+  .cohort-cell .tag {
+    min-height: 2.125rem;
+    padding-top: 0.3125rem !important;
+    padding-bottom: 0.3125rem !important;
+    font-size: 0.8125rem;
+  }
+  .cohort-cell .button {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
+
+/* Active / Past under the counts on the Cohorts page: quiet grey words,
+   the chosen one in ink with a violet rule (Mike, 8 Dec 2026). */
+@layer components {
+  .cohort-filter {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding-bottom: 0.25rem;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    transition: color 150ms;
+  }
+  .cohort-filter span {
+    font-size: 0.75rem;
+  }
+  .cohort-filter:hover {
+    color: var(--ink);
+  }
+  .cohort-filter-on {
+    color: var(--ink);
+    border-bottom-color: var(--pinnacle-violet);
+  }
+}
+
 /* The Analytics page (Mike, 8 Dec 2026): a list to choose the group, with
    "+ Compare with"; headline figures; one panel per section. */
 @layer components {

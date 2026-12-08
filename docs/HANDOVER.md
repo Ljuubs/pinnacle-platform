@@ -1020,6 +1020,27 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   full local Supabase in a real browser at laptop and phone width, as an
   Admin and as a coach. Note: a stale `.next` cache once served old CSS
   locally; a clean build fixed it.
+- Cohorts pages redesign (8 Dec 2026, Mike: plain lines of text, dates
+  and client counts blending together; branch `claude/project-thread-gasuxn`,
+  PR #32, not merged). Same visual language
+  as the client page, whole screen width. Cohorts page: four count tiles
+  (under way, upcoming, reports to release, past due date; the last two
+  edged in violet when above zero), a small Active / Past menu (Active:
+  under way, then upcoming soonest first; Past: finished, most recent
+  first; `?show=past`), then the cohorts as cards in one grid.
+  A card shows a phase label, the dates as two calendar leaves, a bar for
+  how far through the programme it is ("Week 6 of 26", "Starts in 9
+  weeks"), members' initials and count, a ring for each assessment (how
+  many completed, reports released), and what is waiting on the team; the
+  whole card opens the cohort. A cohort's page: Programme, Pre-program and
+  Post-program side by side (ring, breakdown, reports released, question
+  set, due date saved in the card; a campaign not set up shows its set-up
+  form in a dashed card), then the clients table in a panel with initials,
+  labels and same-height buttons. Phases come from the dates
+  (`src/lib/campaigns/phase.ts`, tested). No database change. Checked
+  against a full local Supabase in a real browser at laptop, wide screen
+  and phone width, as an Admin; bottoms of side-by-side cards measured
+  equal.
 - Analytics redesign (8 Dec 2026, Mike: no grey explanatory text, no row
   of cohort links, one strong figure at the top; PR #33, merged 8 Dec
   2026). One list chooses the group (All cohorts by default); "+ Compare
