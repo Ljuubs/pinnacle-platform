@@ -1002,8 +1002,8 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   cohort) closes once saved; on the cohort page only the pressed send
   button shows "Sending…", in its own style.
 - Client page redesign (8 Dec 2026, Mike: too much scrolling, lines of
-  text, underlined links; branch `claude/project-thread-ccniym`, not
-  merged). The page now uses the whole screen width (Frame `full`): the
+  text, underlined links; PR #31, merged 8 Dec
+  2026). The page now uses the whole screen width (Frame `full`): the
   name with initials and tags (client since, invented person, login
   state); a row of seven programme steps (joined, pre sent / submitted /
   released, post sent / submitted / released) that stacks on a phone; a
@@ -1020,6 +1020,20 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   full local Supabase in a real browser at laptop and phone width, as an
   Admin and as a coach. Note: a stale `.next` cache once served old CSS
   locally; a clean build fixed it.
+- Analytics redesign (8 Dec 2026, Mike: no grey explanatory text, no row
+  of cohort links, one strong figure at the top; PR #33, merged 8 Dec
+  2026). One list chooses the group (All cohorts by default); "+ Compare
+  with" adds a second list, and × stops comparing. The choice is kept in
+  the address (`?a=<cohort>&b=<cohort>`; the old `?view=<cohort>` still
+  works). At the top, a panel of headline figures: clients (matched pairs,
+  with a "Small group" tag under 5), domains up (of 17), and the largest
+  rise with its domain. Each section is a white panel; the legend is two
+  tags; "Lower is healthier" is a tag. A comparison shows both groups'
+  figures side by side, then pre, post and change under each group; on a
+  phone only the change. Removed: the intro line, "Based on N clients…",
+  the left-out counts, the formula note, the cohort start date. The view
+  is in `analytics/view.tsx` (drawn from figures alone), the lists in
+  `analytics/group-picker.tsx`. No database change.
 
 ## Next steps
 
