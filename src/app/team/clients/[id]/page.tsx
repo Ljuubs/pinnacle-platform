@@ -146,11 +146,12 @@ function AssessmentCard({ kind, a, hub }: { kind: "pre" | "post"; a: Assessment 
 
   if (!a) {
     return (
-      <article className="border border-dashed border-ink/25 p-6 sm:p-7">
-        <div className="flex items-start justify-between gap-4">
+      <article className="border border-dashed border-ink/25 p-6 last:flex-1 sm:p-7">
+        <div className="mb-6 flex items-start justify-between gap-4">
           <h3 className="heading-3">{kindLabel(kind)}</h3>
           <StageLabel a={null} />
         </div>
+        <div className="h-24 w-24 rounded-full border border-dashed border-ink/25" aria-hidden />
       </article>
     );
   }
@@ -162,7 +163,7 @@ function AssessmentCard({ kind, a, hub }: { kind: "pre" | "post"; a: Assessment 
       : { small: "Not started", big: "Awaiting answers" };
 
   return (
-    <article className="client-card @container flex flex-col bg-panel p-6 sm:p-7">
+    <article className="client-card @container flex flex-col bg-panel p-6 last:flex-1 sm:p-7">
       <div className="mb-6 flex items-start justify-between gap-4">
         <h3 className="heading-3">{kindLabel(kind)}</h3>
         <StageLabel a={a} />
@@ -188,7 +189,7 @@ function AssessmentCard({ kind, a, hub }: { kind: "pre" | "post"; a: Assessment 
       </div>
 
       {(a.submitted || isAdmin) && (
-      <div className="mt-7 flex flex-wrap items-start gap-3">
+      <div className="mt-auto flex flex-wrap items-start gap-3 pt-7">
         {a.submitted ? (
           <>
             {!a.releasedAt && canRelease && <ReleaseButton assessmentId={a.id} back={back} />}
@@ -221,30 +222,29 @@ function AssessmentCard({ kind, a, hub }: { kind: "pre" | "post"; a: Assessment 
 }
 
 /** A cohort's two assessments, pre-program then post-program. */
-function CohortAssessments({ hub, cohortId, name, items }: { hub: ClientHub; cohortId: string | null; name: string | null; items: Assessment[] }) {
+function CohortAssessments({
+  hub,
+  name,
+  items,
+  showName,
+}: {
+  hub: ClientHub;
+  name: string | null;
+  items: Assessment[];
+  /** Only when the client is in more than one cohort. */
+  showName: boolean;
+}) {
   const pre = items.filter((a) => a.kind === "pre");
   const post = items.filter((a) => a.kind === "post");
   const slots: { kind: "pre" | "post"; a: Assessment | null }[] = [
     ...(pre.length ? pre.map((a) => ({ kind: "pre" as const, a })) : [{ kind: "pre" as const, a: null }]),
     ...(post.length ? post.map((a) => ({ kind: "post" as const, a })) : [{ kind: "post" as const, a: null }]),
   ];
-  const done = items.filter((a) => a.submitted).length;
   return (
-    <section className="mb-10 last:mb-0">
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        {cohortId && name ? (
-          <Link href={`/team/cohorts/${cohortId}`} className="tag tag-link">
-            {name}
-            <Icon name="arrow" />
-          </Link>
-        ) : (
-          <span className="tag">{name ?? "Sent before campaigns"}</span>
-        )}
-        <span className="text-sm text-muted">
-          {done} of {slots.length} completed
-        </span>
-      </div>
-      <div className="grid gap-5 2xl:grid-cols-2">
+    <section className="mb-10 flex flex-col last:mb-0 xl:last:flex-1">
+      {showName && <p className="mb-4 text-sm text-muted">{name ?? "Sent before campaigns"}</p>}
+      {/* Stacked, the last card grows so its foot lines up with the profile panel's. */}
+      <div className="flex flex-1 flex-col gap-5 2xl:grid 2xl:grid-cols-2">
         {slots.map((s, i) => (
           <AssessmentCard key={s.a?.id ?? `${s.kind}-${i}`} kind={s.kind} a={s.a} hub={hub} />
         ))}
@@ -350,7 +350,7 @@ async function Hub({ id, done }: { id: string; done?: string }) {
 
       {groups.size > 0 && <Journey hub={hub} items={[...groups.values()][0].items} />}
 
-      <div className="grid items-start gap-8 xl:grid-cols-[25rem_minmax(0,1fr)] xl:gap-10 2xl:grid-cols-[27rem_minmax(0,1fr)]">
+      <div className="grid gap-8 xl:grid-cols-[25rem_minmax(0,1fr)] xl:gap-10 2xl:grid-cols-[27rem_minmax(0,1fr)]">
         {/* Profile */}
         <aside className="client-panel bg-panel">
           <PanelSection title="Contact">
@@ -486,7 +486,7 @@ async function Hub({ id, done }: { id: string; done?: string }) {
         </aside>
 
         {/* Assessments */}
-        <div className="min-w-0">
+        <div className="flex min-w-0 flex-col">
           <h2 className="heading-2 mb-6">Assessments</h2>
           {groups.size === 0 ? (
             <div className="border border-dashed border-ink/20 p-8 text-muted">
@@ -494,7 +494,7 @@ async function Hub({ id, done }: { id: string; done?: string }) {
             </div>
           ) : (
             [...groups.values()].map((g) => (
-              <CohortAssessments key={g.cohortId ?? "none"} hub={hub} cohortId={g.cohortId} name={g.name} items={g.items} />
+              <CohortAssessments key={g.cohortId ?? "none"} hub={hub} name={g.name} items={g.items} showName={groups.size > 1} />
             ))
           )}
         </div>
