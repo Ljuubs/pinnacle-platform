@@ -58,6 +58,7 @@ export function Frame({
   role,
   links = [],
   wide = false,
+  full = false,
   children,
 }: {
   name: string;
@@ -65,6 +66,8 @@ export function Frame({
   links?: NavLink[];
   /** Wider working area, for the designed report and analytics. */
   wide?: boolean;
+  /** The whole width of the screen, for pages laid out in columns (the client page). */
+  full?: boolean;
   children: React.ReactNode;
 }) {
   if (role === "client") return <PortalFrame name={name}>{children}</PortalFrame>;
@@ -85,7 +88,7 @@ export function Frame({
         </aside>
       </div>
       <main className="min-w-0 flex-1">
-        <div className={`w-full px-5 py-10 sm:px-10 md:py-14 lg:px-16 ${wide ? "max-w-6xl" : "max-w-5xl"}`}>
+        <div className={`w-full px-5 py-10 sm:px-10 md:py-14 lg:px-16 ${full ? "max-w-[112rem]" : wide ? "max-w-6xl" : "max-w-5xl"}`}>
           {children}
         </div>
       </main>
