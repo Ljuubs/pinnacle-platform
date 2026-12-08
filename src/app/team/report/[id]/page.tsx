@@ -67,11 +67,11 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
   if ("nothingOpen" in report) {
     return (
       <>
-        <ReleasePanel id={id} clientName={report.clientName} isAdmin={isAdmin} />
-        <p className="text-muted">
-          No report sections have been opened to you for {report.clientName}. An Admin chooses which sections each coach
-          or therapist can see.
-        </p>
+      <ReleasePanel id={id} clientName={report.clientName} isAdmin={isAdmin} />
+      <p className="text-muted">
+        No report sections have been opened to you for {report.clientName}. An Admin chooses which sections each coach
+        or therapist can see.
+      </p>
       </>
     );
   }
@@ -83,7 +83,10 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
         <p className="text-sm text-muted">
           {report.clientName} · {label}
         </p>
-        <a href={`/team/report/${id}/pdf`} className="button-quiet">
+        <a
+          href={`/team/report/${id}/pdf`}
+          className="button-quiet"
+        >
           Download PDF
         </a>
       </div>
@@ -99,30 +102,16 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
           Showing only the sections an Admin has opened to you for this client.
         </p>
       )}
-      {/* The report opens full screen, page by page, so it is large enough to read (Mike, 8 Dec 2026). It shows
-          the same PDF that downloads, so screen and file always match. */}
-      <Link
-        href={`/team/report/${id}/read`}
-        className="surface-dark relative flex min-h-72 flex-col justify-between overflow-hidden px-8 pb-7 pt-8 sm:px-10"
-      >
-        <p className="relative flex items-center gap-2.5 text-xs text-muted">
-          <span className="marker" aria-hidden />
-          Summit {report.kind === "pre" ? "pre-program" : "post-program"} profile
-        </p>
-        <div className="relative mt-10">
-          <p className="heading-2 mb-3 !text-[2rem]">{report.clientName}</p>
-          <p className="max-w-md text-sm text-muted">
-            Read it full screen, page by page, as {report.clientName.split(/\s+/)[0]} reads a released report.
-          </p>
-        </div>
-        <span className="relative mt-8 flex items-center justify-between border-t border-ink/15 pt-4 text-sm font-medium">
-          Read the report <span aria-hidden>→</span>
-        </span>
-      </Link>
+      {/* The page shows the same PDF that downloads, so screen and file always match. */}
+      <iframe
+        src={`/team/report/${id}/pdf?inline=1#view=FitH`}
+        title={`${report.clientName} · ${label}`}
+        className="h-[85vh] w-full border border-ink/15 bg-pinnacle-gray-blue"
+      />
       <footer className="mt-4 text-xs text-muted">
-        Scores use formula {designed.formulaVersion}; narratives from {designed.libraryVersion}; fixed text from
-        template {designed.templateVersion}. Each time this report is shown, the scores are worked out again from the
-        raw answers and checked against the stored ones.
+        Scores use formula {designed.formulaVersion}; narratives from {designed.libraryVersion}; fixed text from template{" "}
+        {designed.templateVersion}. Each time this report is shown, the scores are worked out again from the raw answers
+        and checked against the stored ones.
       </footer>
     </>
   );
@@ -131,12 +120,7 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
 async function ReportFrame({ params }: { params: Promise<{ id: string }> }) {
   const [session, { id }] = await Promise.all([requireTeam(), params]);
   return (
-    <Frame
-      name={session.displayName ?? session.email}
-      role={session.role}
-      links={teamLinks(session.role === "admin")}
-      wide
-    >
+    <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(session.role === "admin")} wide>
       <main>
         <p className="mb-6 text-sm">
           <Link href="/team" className="text-muted link">

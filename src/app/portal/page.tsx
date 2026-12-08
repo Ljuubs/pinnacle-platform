@@ -65,12 +65,9 @@ async function Portal({ searchParams }: { searchParams: Promise<{ submitted?: st
                     Your report is ready. Take your time with it.
                   </p>
                   <div className="relative mt-auto flex flex-wrap items-center justify-between gap-4 border-t border-ink/10 pt-4 text-sm">
-                    <Link
-                      href={`/portal/report/${report.id}`}
-                      className="flex flex-1 items-center justify-between font-medium"
-                    >
+                    <a href={`/released/${report.id}`} target="_blank" rel="noopener" className="flex flex-1 items-center justify-between font-medium">
                       Read your report <span aria-hidden>→</span>
-                    </Link>
+                    </a>
                   </div>
                   <a
                     href={`/released/${report.id}?download=1`}

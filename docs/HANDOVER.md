@@ -1002,42 +1002,27 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   cohort) closes once saved; on the cohort page only the pressed send
   button shows "Sending…", in its own style.
 - Ori's two suggestions (8 Dec 2026, Mike agreed), on branch
-  `claude/project-thread-vjw4oz`, not yet merged:
+  `claude/project-thread-vjw4oz` (PR #30), not yet merged:
   - Survey: the five answer buttons stay on one fixed line whatever the
     length of the statement. Every statement sits in the same grid cell
     (the others invisible), so the space above the buttons is sized for
     the longest statement; only the words fade in. Checked: the buttons'
     position is identical for all 70 statements at desktop, tablet and
     phone widths.
-  - Reports read page by page (`src/app/report-viewer.tsx`). Client
-    portal: "Read your report" opens `/portal/report/[id]`, a
-    page-by-page reader instead of the browser's PDF viewer. The frozen
-    PDF from `/released/[id]` (same database guard) is drawn in the
-    browser with PDF.js (`pdfjs-dist`, Apache-2.0, Mozilla). Wide screens
-    (900 px and over): an open book, the cover and any lone back page
-    centred, pages turning over at the spine with shading. Narrower: one
-    page at a time, sliding, with swipe. Page numbers above jump to any
-    page; arrows and the arrow, Home and End keys. Page text is kept for
-    screen readers; "reduce motion" turns the animation off. The PDF
-    download is unchanged. Written by hand rather than with a page-flip
-    library (the main one, `page-flip`, has not been updated since 2022).
-    Checked in a real browser at desktop and phone size with the sample
-    report (screenshots in /mnt/project-files/magazine-report/). The team's
-    report page uses the same reader in place of its scrolling PDF box
-    (added after Mike opened Ori's report as an Admin on the preview and
-    saw the old view).
-  - Round 2 (Mike, 8 Dec 2026: too small inside the dashboard). The
-    report's body text is 8.4 pt; in the dashboard box it showed at about
-    6 px. Now: the team's report page has a "Read the report" panel that
-    opens `/team/report/[id]/read`, full screen like the client's
-    (`src/app/reader-shell.tsx`). Wide screens get two views: Reading view
-    (one page up to 1,120 px wide, body text about 15.7 px, scroll down the
-    page, the page turns over from its left edge) and Book view (the open
-    book). Book view is the default only when its pages are at least
-    1,000 px tall (large monitors); otherwise Reading view. Clicking a page
-    in the book opens it in Reading view; Escape goes back. Phones: one
-    page sliding, pinch to zoom. Not yet
-    checked against a local Supabase with a real release.
+  - Magazine-style report reader: built, then set aside by Mike (8 Dec
+    2026: "still a lot of work to do here. May not be a good idea after
+    all"). Reports are shown as before. The work in progress is saved on
+    branch `claude/magazine-report-reader-wip` (not for merging): a
+    PDF.js page-by-page reader with a page-turn effect, a full-screen
+    reader for team and clients, "Reading view" and "Book view".
+    Mike's objections to that version: Reading view still scrolls, so
+    scrolling plus arrows is two ways of moving at once; Book view on a
+    laptop is still too small to read. The underlying limit: the
+    report's body text is 8.4 pt, so a whole A4 page on a laptop shows it
+    at about 8 px (comfortable reading needs about 15 px). Any future
+    attempt has to solve that first (for example a reflowing web version
+    of the report, which is a separate decision as the report must match
+    the Evolve PDF).
 
 ## Next steps
 
