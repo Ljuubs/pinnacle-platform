@@ -1,10 +1,11 @@
 "use client";
 
-// The released report, read page by page like a magazine (Ori's suggestion,
+// A report, read page by page like a magazine (Ori's suggestion,
 // 8 Dec 2026), instead of a PDF scrolled in the browser's own viewer.
 //
 // - The frozen PDF is drawn page by page in the browser (PDF.js), so what the
-//   client reads is exactly the copy that was released.
+//   reader sees is exactly the PDF that downloads. Used for the client's
+//   released report (portal) and the team's report page.
 // - Larger screens: an open book, two pages side by side, with the cover
 //   and back page on their own. Pages turn over at the spine.
 // - Phones and narrow windows: one page at a time, sliding sideways, with
@@ -19,7 +20,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 /** A4, the report's page size. */
 const PAGE_RATIO = 595.28 / 841.89;
 /** At least this wide (in CSS pixels) for two pages side by side. */
-const SPREAD_MIN_WIDTH = 900;
+const SPREAD_MIN_WIDTH = 760;
 const TURN_MS = 950;
 const SLIDE_MS = 480;
 /** A swipe must travel this far (px) to change page. */

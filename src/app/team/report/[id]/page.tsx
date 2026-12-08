@@ -12,6 +12,7 @@ import { longDate } from "../../../format.ts";
 import { Frame, Loading } from "../../../frame.tsx";
 import { teamLinks } from "../../nav.ts";
 import { ReleaseButton } from "../../notify.tsx";
+import { ReportViewer } from "../../../report-viewer.tsx";
 import { WithdrawButton } from "../../undoable.tsx";
 
 export const metadata = { title: "Report · Pinnacle" };
@@ -67,11 +68,11 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
   if ("nothingOpen" in report) {
     return (
       <>
-      <ReleasePanel id={id} clientName={report.clientName} isAdmin={isAdmin} />
-      <p className="text-muted">
-        No report sections have been opened to you for {report.clientName}. An Admin chooses which sections each coach
-        or therapist can see.
-      </p>
+        <ReleasePanel id={id} clientName={report.clientName} isAdmin={isAdmin} />
+        <p className="text-muted">
+          No report sections have been opened to you for {report.clientName}. An Admin chooses which sections each coach
+          or therapist can see.
+        </p>
       </>
     );
   }
@@ -83,10 +84,7 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
         <p className="text-sm text-muted">
           {report.clientName} · {label}
         </p>
-        <a
-          href={`/team/report/${id}/pdf`}
-          className="button-quiet"
-        >
+        <a href={`/team/report/${id}/pdf`} className="button-quiet">
           Download PDF
         </a>
       </div>
@@ -102,16 +100,15 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
           Showing only the sections an Admin has opened to you for this client.
         </p>
       )}
-      {/* The page shows the same PDF that downloads, so screen and file always match. */}
-      <iframe
-        src={`/team/report/${id}/pdf?inline=1#view=FitH`}
-        title={`${report.clientName} · ${label}`}
-        className="h-[85vh] w-full border border-ink/15 bg-pinnacle-gray-blue"
-      />
+      {/* The page shows the same PDF that downloads, so screen and file always match, read page by page
+          as the client reads their released copy (Ori's suggestion, 8 Dec 2026). */}
+      <div className="surface-dark flex h-[85vh] min-h-[36rem] flex-col px-3 pb-4 pt-6 sm:px-6">
+        <ReportViewer url={`/team/report/${id}/pdf?inline=1`} title={`${report.clientName} · ${label}`} />
+      </div>
       <footer className="mt-4 text-xs text-muted">
-        Scores use formula {designed.formulaVersion}; narratives from {designed.libraryVersion}; fixed text from template{" "}
-        {designed.templateVersion}. Each time this report is shown, the scores are worked out again from the raw answers
-        and checked against the stored ones.
+        Scores use formula {designed.formulaVersion}; narratives from {designed.libraryVersion}; fixed text from
+        template {designed.templateVersion}. Each time this report is shown, the scores are worked out again from the
+        raw answers and checked against the stored ones.
       </footer>
     </>
   );
@@ -120,7 +117,12 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
 async function ReportFrame({ params }: { params: Promise<{ id: string }> }) {
   const [session, { id }] = await Promise.all([requireTeam(), params]);
   return (
-    <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(session.role === "admin")} wide>
+    <Frame
+      name={session.displayName ?? session.email}
+      role={session.role}
+      links={teamLinks(session.role === "admin")}
+      wide
+    >
       <main>
         <p className="mb-6 text-sm">
           <Link href="/team" className="text-muted link">

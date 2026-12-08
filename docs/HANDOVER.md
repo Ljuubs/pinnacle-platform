@@ -1009,7 +1009,8 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     the longest statement; only the words fade in. Checked: the buttons'
     position is identical for all 70 statements at desktop, tablet and
     phone widths.
-  - Client portal: "Read your report" opens `/portal/report/[id]`, a
+  - Reports read page by page (`src/app/report-viewer.tsx`). Client
+    portal: "Read your report" opens `/portal/report/[id]`, a
     page-by-page reader instead of the browser's PDF viewer. The frozen
     PDF from `/released/[id]` (same database guard) is drawn in the
     browser with PDF.js (`pdfjs-dist`, Apache-2.0, Mozilla). Wide screens
@@ -1021,7 +1022,10 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     download is unchanged. Written by hand rather than with a page-flip
     library (the main one, `page-flip`, has not been updated since 2022).
     Checked in a real browser at desktop and phone size with the sample
-    report (screenshots in /mnt/project-files/magazine-report/); not yet
+    report (screenshots in /mnt/project-files/magazine-report/). The team's
+    report page uses the same reader in place of its scrolling PDF box
+    (added after Mike opened Ori's report as an Admin on the preview and
+    saw the old view). Not yet
     checked against a local Supabase with a real release.
 
 ## Next steps

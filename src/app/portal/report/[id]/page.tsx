@@ -11,7 +11,7 @@ import { myReports } from "@/lib/server/releases.ts";
 import { requireClient } from "@/lib/server/session.ts";
 
 import { Loading, Logo } from "../../../frame.tsx";
-import { ReportViewer } from "./report-viewer.tsx";
+import { ReportViewer } from "../../../report-viewer.tsx";
 
 export const metadata = { title: "Your report · Pinnacle" };
 
