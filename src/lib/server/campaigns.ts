@@ -117,6 +117,8 @@ export interface AssessmentStatus extends Stage {
   total: number;
   lastSavedAt: string | null;
   submitted: boolean;
+  /** When it was submitted (null if not yet). */
+  submittedAt: string | null;
   /** When the report was released to the client (null if not, or withdrawn). */
   releasedAt: string | null;
   /** When the client was last emailed an invitation or a reminder (team only; null if never). */
@@ -142,6 +144,7 @@ function status(a: AssignmentRow, p: (ProgressRow & Extras) | undefined, dueOn: 
     total: progress.total,
     lastSavedAt: progress.lastSavedAt,
     submitted: a.completed_at !== null,
+    submittedAt: a.completed_at,
     releasedAt: p?.releasedAt ?? null,
     lastInvitedAt: p?.lastInvitedAt ?? null,
     lastRemindedAt: p?.lastRemindedAt ?? null,
@@ -568,6 +571,29 @@ export async function updateClientDetails(
 }
 
 /**
+ * Admins only: changes one of a client's details (name, email or phone),
+ * keeping the other two as they are. Used by editing in place on the client
+ * page; the change is recorded like any other (update_client_details).
+ */
+export async function updateClientField(clientId: string, field: "name" | "email" | "phone", value: string): Promise<void> {
+  id(clientId, "client");
+  const db = await userDatabase();
+  const [client, details] = await Promise.all([
+    db.from("clients").select("display_name").eq("id", clientId).maybeSingle(),
+    db.from("client_details").select("email, phone").eq("client_id", clientId).maybeSingle(),
+  ]);
+  if (client.error) throw new Error(`Could not load the client: ${client.error.message}`);
+  if (!client.data) throw new CampaignError("There is no such client.");
+  if (details.error) throw new Error(`Could not load the client's details: ${details.error.message}`);
+  const now = {
+    name: (client.data as { display_name: string }).display_name,
+    email: (details.data as { email: string | null } | null)?.email ?? "",
+    phone: (details.data as { phone: string | null } | null)?.phone ?? "",
+  };
+  await updateClientDetails(clientId, { ...now, [field]: value });
+}
+
+/**
  * Admins only: deletes a client profile made by mistake, with its login.
  * The database refuses once any answer has been saved or a report released.
  */
@@ -589,7 +615,7 @@ export interface ClientHub {
   isFake: boolean;
   addedAt: string;
   cohorts: { id: string; name: string; startsOn: string; endsOn: string | null }[];
-  assessments: (AssessmentStatus & { campaignLabel: string | null; dueOn: string | null })[];
+  assessments: (AssessmentStatus & { campaignLabel: string | null; cohortId: string | null; dueOn: string | null })[];
   /** Admins only (null for coaches): the client's login, and the coaches who work with them. */
   login: { userId: string; email: string; twoFactor: boolean; state: "invited" | "active" } | null | undefined;
   coaches: { name: string; sections: string[] }[] | undefined;
@@ -636,7 +662,7 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
       .eq("subject_client_id", clientId)
       .order("created_at", { ascending: false }),
     progressById(db),
-    db.from("campaigns").select("id, kind, due_on, cohorts(name)"),
+    db.from("campaigns").select("id, kind, due_on, cohort_id, cohorts(name)"),
     isAdmin
       ? db.from("app_users").select("user_id, role, display_name, client_id")
       : Promise.resolve({ data: [], error: null }),
@@ -664,6 +690,7 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
         id: string;
         kind: Kind;
         due_on: string | null;
+        cohort_id: string;
         cohorts: { name: string };
       }[]
     ).map((k) => [k.id, k]),
@@ -744,6 +771,7 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
       return {
         ...status(a, progress.get(a.id), k?.due_on ?? null),
         campaignLabel: k ? k.cohorts.name : null,
+        cohortId: k?.cohort_id ?? null,
         dueOn: k?.due_on ?? null,
       };
     }),
