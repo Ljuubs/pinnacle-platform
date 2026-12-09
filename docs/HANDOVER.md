@@ -1080,7 +1080,7 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 - Clients page redesign (8 Dec 2026, Mike: a boring list of names in grey
   text, a Report column that did not say which report, and a Login column
   that does not belong in this view; branch `claude/project-thread-v8br26`,
-  not merged). Same visual language as the client and cohort pages, whole
+  PR #35, merged 9 Dec 2026 together with PR #30 and PR #36 in one deploy). Same visual language as the client and cohort pages, whole
   screen width. Four count tiles (clients, awaiting answers, reports to
   release, past due date). "Needs your attention" is a white panel with a
   label and a button for each line, and is left out when nothing is
