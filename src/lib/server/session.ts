@@ -60,7 +60,8 @@ export function homeFor(session: Session | null): string {
   if (!session.role) return "/no-access";
   const needsTwoFactor = session.role === "admin" || session.role === "coach" || session.twoFactorSetUp;
   if (needsTwoFactor && !session.twoFactorPassed) return "/two-factor";
-  return session.role === "client" ? "/portal" : "/team";
+  // Coaches and therapists land on their own dashboard (Mike, 8 Dec 2026).
+  return session.role === "client" ? "/portal" : session.role === "coach" ? "/team/dashboard" : "/team";
 }
 
 /** The signed-in person, ready to use the pages for one of these roles; anyone else is sent where they belong. */

@@ -63,7 +63,7 @@ interface Extras {
  * How far each visible assessment has got, by assessment id, with when its
  * report was released and when the client was last emailed (build step 6).
  */
-async function progressById(db: SupabaseClient): Promise<Map<string, ProgressRow & Extras>> {
+export async function progressById(db: SupabaseClient): Promise<Map<string, ProgressRow & Extras>> {
   const [progress, releases, emails] = await Promise.all([
     db.rpc("assessment_progress"),
     db.from("report_releases").select("assignment_id, released_at").is("withdrawn_at", null),
@@ -98,7 +98,7 @@ async function progressById(db: SupabaseClient): Promise<Map<string, ProgressRow
   );
 }
 
-interface AssignmentRow {
+export interface AssignmentRow {
   id: string;
   kind: Kind;
   subject_client_id: string;
@@ -126,7 +126,7 @@ export interface AssessmentStatus extends Stage {
   lastRemindedAt: string | null;
 }
 
-function status(a: AssignmentRow, p: (ProgressRow & Extras) | undefined, dueOn: string | null): AssessmentStatus {
+export function status(a: AssignmentRow, p: (ProgressRow & Extras) | undefined, dueOn: string | null): AssessmentStatus {
   const progress: Progress = {
     completedAt: a.completed_at,
     answered: p?.answered ?? 0,
@@ -621,7 +621,9 @@ export interface ClientHub {
   assessments: (AssessmentStatus & { campaignLabel: string | null; cohortId: string | null; dueOn: string | null })[];
   /** Admins only (null for coaches): the client's login, and the coaches who work with them. */
   login: { userId: string; email: string; twoFactor: boolean; state: "invited" | "active" } | null | undefined;
-  coaches: { name: string; sections: string[] }[] | undefined;
+  coaches: { name: string }[] | undefined;
+  /** Whether the client has a login, so a released report reaches them. */
+  hasLogin: boolean;
   /** Name, email and phone (Admins, and coaches for their own clients). */
   details: { email: string | null; phone: string | null };
   /** Admins only (undefined for coaches): every change to the details, newest first. */
@@ -658,7 +660,7 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
     cohort_members: { cohorts: { id: string; name: string; starts_on: string; ends_on: string | null } }[];
   };
 
-  const [assignments, progress, campaigns, users, coachClients, coachSections, sections, details, history] = await Promise.all([
+  const [assignments, progress, campaigns, users, coachClients, hasLogin, details, history] = await Promise.all([
     db
       .from("assignments")
       .select("id, kind, subject_client_id, campaign_id, created_at, completed_at")
@@ -672,10 +674,7 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
     isAdmin
       ? db.from("coach_clients").select("coach_user_id").eq("client_id", clientId)
       : Promise.resolve({ data: [], error: null }),
-    isAdmin
-      ? db.from("coach_sections").select("coach_user_id, section_id").eq("client_id", clientId)
-      : Promise.resolve({ data: [], error: null }),
-    db.from("sections").select("id, name, position").order("position"),
+    db.rpc("client_has_login", { p_client_id: clientId }),
     db.from("client_details").select("email, phone").eq("client_id", clientId).maybeSingle(),
     isAdmin
       ? db
@@ -724,15 +723,8 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
     } else {
       login = null;
     }
-    const sectionName = new Map(
-      (check(sections, "load the sections") as { id: string; name: string }[]).map((s) => [s.id, s.name]),
-    );
-    const opened = check(coachSections, "load the opened sections") as { coach_user_id: string; section_id: string }[];
     coaches = (check(coachClients, "load the coaches") as { coach_user_id: string }[]).map((k) => ({
       name: userRows.find((u) => u.user_id === k.coach_user_id)?.display_name ?? "Unknown",
-      sections: opened
-        .filter((s) => s.coach_user_id === k.coach_user_id)
-        .map((s) => sectionName.get(s.section_id) ?? s.section_id),
     }));
   }
 
@@ -780,6 +772,7 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
     }),
     login,
     coaches,
+    hasLogin: hasLogin.data === true,
   };
 }
 

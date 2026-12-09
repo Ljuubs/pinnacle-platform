@@ -13,7 +13,7 @@ import { renderReportPdf } from "../report/pdf.tsx";
 import { templateFor } from "../report/template.ts";
 import { getReport, NotFoundError } from "./assessments.ts";
 import { deliverPendingEmails } from "./email.ts";
-import { requireAdmin, requireClient, requireTeam } from "./session.ts";
+import { requireClient, requireTeam } from "./session.ts";
 import { userDatabase } from "./supabase.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -30,6 +30,7 @@ const PLAIN_REFUSALS = [
   "A reminder was already sent in the last 24 hours.",
   "This client has no login yet, so there is no one to email.",
   "This assessment has already been submitted.",
+  "Only an Admin or the client's coach can release this report.",
 ];
 
 function refusal(message: string): ReleaseError | null {
@@ -57,9 +58,9 @@ export async function releasesOf(assignmentId: string): Promise<ReleaseInfo[]> {
   return (rows.data ?? []).map((r) => ({ id: r.id, releasedAt: r.released_at, withdrawnAt: r.withdrawn_at }));
 }
 
-/** Admins: releases a submitted, complete report to its client. */
+/** Admins and the client's coaches: releases a submitted, complete report to its client. */
 export async function releaseReport(assignmentId: string): Promise<void> {
-  await requireAdmin();
+  await requireTeam();
   const report = await getReport(assignmentId);
   if ("notSubmitted" in report) throw new ReleaseError("This assessment has not been submitted yet.");
   if ("nothingOpen" in report || !report.complete) throw new ReleaseError("Only a complete report can be released.");
@@ -78,13 +79,16 @@ export async function releaseReport(assignmentId: string): Promise<void> {
   await deliverPendingEmails();
 }
 
-/** Admins: withdraws a release; the client no longer sees it. */
+/** Admins and the client's coaches: withdraws a release; the client no longer sees it. */
 export async function withdrawReport(releaseId: string): Promise<void> {
-  await requireAdmin();
+  await requireTeam();
   if (!UUID.test(releaseId)) throw new NotFoundError("No such released report.");
   const db = await userDatabase();
   const done = await db.rpc("withdraw_report", { p_release_id: releaseId });
-  if (done.error) throw new Error(`Could not withdraw the report: ${done.error.message}`);
+  if (done.error) {
+    if (done.error.message.includes("No such released report")) throw new ReleaseError("This report is not released, or not yours to withdraw.");
+    throw new Error(`Could not withdraw the report: ${done.error.message}`);
+  }
 }
 
 /** An Admin or the client's coach reminds a client who has not yet submitted. */
@@ -124,7 +128,7 @@ export async function myReports(): Promise<MyReport[]> {
 
 /**
  * The frozen PDF of a release: for the client it belongs to (while it is not
- * withdrawn) or an Admin. Anyone else gets "not found".
+ * withdrawn), an Admin, or the client's coach. Anyone else gets "not found".
  */
 export async function releasedPdf(releaseId: string): Promise<{ pdf: Buffer; kind: "pre" | "post" }> {
   if (!UUID.test(releaseId)) throw new NotFoundError("No such report.");

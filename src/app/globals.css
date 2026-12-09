@@ -690,6 +690,12 @@ input[type="checkbox"] {
       0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent),
       0 18px 40px -18px rgb(16 20 40 / 0.3);
   }
+  /* Recent activity shows about six entries and scrolls inside its panel. */
+  .activity-scroll {
+    max-height: 32rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
   .contact-icon {
     display: grid;
     place-items: center;
