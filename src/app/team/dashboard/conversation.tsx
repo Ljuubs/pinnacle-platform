@@ -2,14 +2,14 @@
 // one. Used on a client's view (the team's conversation about the client)
 // and on the Messages page.
 
-import type { Message, TeamRole } from "@/lib/server/team.ts";
+import type { Message } from "@/lib/server/team.ts";
 
 import type { FormResult } from "../actions.ts";
 import { ResultForm } from "../forms.tsx";
 import { initials } from "./ui.tsx";
 import { When } from "./when.tsx";
 
-const ROLE = { admin: "Admin", coach: "Coach / therapist" } as const satisfies Record<TeamRole, string>;
+const ROLE = { admin: "Admin", coach: "Coach", therapist: "Therapist" } as const;
 
 export function MessageList({ messages, viewerId, empty }: { messages: Message[]; viewerId: string; empty: string }) {
   if (messages.length === 0) return <p className="flex-1 p-6 sm:p-7">{empty}</p>;
@@ -24,7 +24,7 @@ export function MessageList({ messages, viewerId, empty }: { messages: Message[]
             </span>
             <div className={`flex min-w-0 flex-col ${mine ? "items-end text-right" : ""}`}>
               <p className="mb-1.5 text-xs text-muted">
-                {mine ? "You" : `${m.authorName}, ${ROLE[m.authorRole]}`} · <When iso={m.at} />
+                {mine ? "You" : `${m.authorName}, ${ROLE[m.authorTitle]}`} · <When iso={m.at} />
               </p>
               <p
                 className={`whitespace-pre-line px-4 py-3 text-left text-sm leading-relaxed ${mine ? "bg-pinnacle-black text-pinnacle-light" : "bg-canvas"}`}

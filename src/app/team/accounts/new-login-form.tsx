@@ -33,7 +33,8 @@ export function NewLoginForm({
         <span className="text-sm text-muted">Access level</span>
         <select name="role" value={role} onChange={(e) => setRole(e.target.value)} className={field}>
           <option value="client">Client</option>
-          <option value="coach">Coach / therapist</option>
+          <option value="coach">Coach</option>
+          <option value="therapist">Therapist</option>
           <option value="admin">Admin</option>
         </select>
       </label>

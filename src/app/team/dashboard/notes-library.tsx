@@ -18,7 +18,7 @@ const initials = (name: string) => {
   return ((w[0]?.[0] ?? "?") + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase();
 };
 
-const ROLE = { admin: "Admin", coach: "Coach / therapist" } as const;
+const ROLE = { admin: "Admin", coach: "Coach", therapist: "Therapist" } as const;
 
 function Chevron({ open }: { open: boolean }) {
   return (
@@ -232,7 +232,7 @@ export function NotesLibrary({
                             <FullWhen iso={n.at} />
                           </p>
                         </div>
-                        <span className="status-label status-not-sent">{ROLE[n.authorRole]}</span>
+                        <span className="status-label status-not-sent">{ROLE[n.authorTitle]}</span>
                       </div>
                       <p className="max-w-[70ch] whitespace-pre-line leading-relaxed">{n.body}</p>
                     </div>

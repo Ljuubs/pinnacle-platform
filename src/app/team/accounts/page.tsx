@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { listAccounts, MIN_PASSWORD_LENGTH, type Account } from "@/lib/server/accounts.ts";
+import { accessName, listAccounts, MIN_PASSWORD_LENGTH, type Account } from "@/lib/server/accounts.ts";
 import { requireAdmin } from "@/lib/server/session.ts";
 
 import { Frame, Loading } from "../../frame.tsx";
@@ -17,12 +17,6 @@ import { CoachAccess } from "./coach-access.tsx";
 import { NewLoginForm } from "./new-login-form.tsx";
 
 export const metadata = { title: "User access · Pinnacle" };
-
-const ROLE = {
-  admin: "Admin",
-  coach: "Coach / therapist",
-  client: "Client",
-} as const;
 
 const when = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", {
@@ -75,7 +69,7 @@ function LoginTable({
                 </span>
               )}
             </td>
-            <td className="py-2 pr-3">{ROLE[a.role]}</td>
+            <td className="py-2 pr-3">{accessName(a)}</td>
             <td className="py-2 pr-3">{a.twoFactor ? "On" : a.role === "client" ? "Off (optional)" : "Not set up"}</td>
             <td className="py-2">{status(a)}</td>
           </tr>
@@ -176,7 +170,7 @@ async function Accounts({ done, tab, client }: { done?: string; tab: Tab; client
           {coaches.length === 0 && (
             <p className="text-sm text-muted">
               Each coach and therapist appears here once they have a login. Use &ldquo;Create a login&rdquo; with the
-              access level Coach / therapist, then assign their clients here.
+              access level Coach or Therapist, then assign their clients here.
             </p>
           )}
           <div className="flex flex-col gap-14">
@@ -185,7 +179,10 @@ async function Accounts({ done, tab, client }: { done?: string; tab: Tab; client
               return (
                 <div key={coach.userId}>
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-ink/15 pb-3">
-                    <h2 className="heading-2">{coach.name}</h2>
+                    <h2 className="heading-2 flex items-center gap-3">
+                      {coach.name}
+                      <span className="status-label status-not-sent !font-sans">{accessName(coach)}</span>
+                    </h2>
                     <Link href={`/team/coaches/${coach.userId}`} className="button-quiet !py-2">
                       Open dashboard
                     </Link>
@@ -196,7 +193,6 @@ async function Accounts({ done, tab, client }: { done?: string; tab: Tab; client
                     assigned={assigned.map((a) => ({
                       clientId: a.clientId,
                       name: clientName.get(a.clientId) ?? "Client",
-                      relationship: a.relationship,
                     }))}
                     unassigned={view.clients
                       .filter((c) => !assigned.some((a) => a.clientId === c.id))

@@ -14,7 +14,7 @@ import { directConversationWith, listConversations, openConversation, teamDirect
 import { Frame, Loading } from "../../frame.tsx";
 import { postMessage } from "../dashboard/actions.ts";
 import { MessageForm, MessageList } from "../dashboard/conversation.tsx";
-import { ConversationRow, Icon, ROLE_NAME } from "../dashboard/ui.tsx";
+import { ConversationRow, Icon, TITLE_NAME } from "../dashboard/ui.tsx";
 import { ResultForm } from "../forms.tsx";
 import { teamLinks } from "../nav.ts";
 
@@ -91,7 +91,7 @@ async function NewMessage({ to, about }: { to?: string; about?: string }) {
                 </option>
                 {people.map((p) => (
                   <option key={p.userId} value={`user:${p.userId}`}>
-                    {p.name}, {ROLE_NAME[p.role]}
+                    {p.name}, {TITLE_NAME[p.title]}
                   </option>
                 ))}
               </select>
@@ -122,7 +122,7 @@ async function OpenConversation({ opened }: { opened: Awaited<ReturnType<typeof 
           <div className="mt-2 flex flex-wrap gap-1.5">
             {summary.other ? (
               <>
-                <span className="status-label status-not-sent">{ROLE_NAME[summary.other.role]}</span>
+                <span className="status-label status-not-sent">{TITLE_NAME[summary.other.title]}</span>
                 <span className="status-label status-sent">Only the two of you</span>
               </>
             ) : (

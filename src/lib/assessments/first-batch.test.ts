@@ -1,5 +1,5 @@
 // Database tests for the first batch of fixes before testers (audit, 9 Dec
-// 2026): coach or therapist on each client link, email alerts for new
+// 2026): Coach or Therapist label per team member, email alerts for new
 // messages, the unread count, one email address per client, and the note
 // templates groundwork. Each test signs in as a person (see psqlAs) and
 // checks what the database itself allows. Run with PINNACLE_TEST_DATABASE_URL
@@ -46,22 +46,31 @@ describe("first batch: team roles, message alerts, client email, note templates"
     avery = createLogin("avery@example.com");
     psql(`insert into public.coach_clients (coach_user_id, client_id) values
       (${q(coach)}, ${q(averyClient)}), (${q(otherCoach)}, ${q(jordanClient)})`);
-    psql(`insert into public.coach_clients (coach_user_id, client_id, relationship) values (${q(therapist)}, ${q(averyClient)}, 'therapist')`);
+    psql(`insert into public.coach_clients (coach_user_id, client_id) values (${q(therapist)}, ${q(averyClient)})`);
+    as(admin, `select public.set_team_title(${q(therapist)}, 'therapist')`);
   });
 
-  test("each client link records coach or therapist; only an Admin changes it", () => {
+  test("each team member is labelled Coach or Therapist; only an Admin sets it", () => {
     assert.equal(n(psql(`select count(*) from public.client_team(${q(averyClient)})`)), 0, "nobody signed in sees no one");
-    const asCoach = JSON.parse(
-      as(coach, `select json_agg(relationship order by display_name) from public.client_team(${q(averyClient)})`),
+    const asCoach = JSON.parse(as(coach, `select json_agg(title order by display_name) from public.client_team(${q(averyClient)})`));
+    assert.deepEqual(asCoach, ["coach", "therapist"], "Casey is a coach (the default) and Sasha a therapist");
+    const directory = JSON.parse(
+      as(coach, `select json_object_agg(display_name, title) from public.team_directory() where user_id in (${q(therapist)}, ${q(admin)})`),
     );
-    assert.deepEqual(asCoach, ["coach", "therapist"], "Casey is the coach and Sasha the therapist");
-    assert.throws(() => psql(`update public.coach_clients set relationship = 'guide' where coach_user_id = ${q(coach)}`), /check constraint/);
-    as(coach, `update public.coach_clients set relationship = 'therapist' where coach_user_id = ${q(coach)}`);
-    assert.equal(psql(`select relationship from public.coach_clients where coach_user_id = ${q(coach)}`), "coach", "a coach changes nothing");
-    as(admin, `update public.coach_clients set relationship = 'therapist' where coach_user_id = ${q(coach)}`);
-    assert.equal(psql(`select relationship from public.coach_clients where coach_user_id = ${q(coach)}`), "therapist");
-    as(admin, `update public.coach_clients set relationship = 'coach' where coach_user_id = ${q(coach)}`);
-    assert.throws(() => as(admin, `update public.coach_clients set client_id = ${q(jordanClient)} where coach_user_id = ${q(coach)}`), /permission denied/);
+    assert.equal(directory["Sasha Therapist (fake)"], "therapist");
+    assert.equal(n(as(coach, "select count(*) from public.team_titles")), 1, "the team reads the labels");
+    assert.equal(as(therapist, `select public.team_title_of(${q(therapist)})`), "therapist");
+    assert.equal(as(therapist, `select public.team_title_of(${q(admin)})`), "admin");
+
+    assert.throws(() => as(coach, `select public.set_team_title(${q(therapist)}, 'coach')`), /Only an Admin/);
+    assert.throws(() => as(coach, `insert into public.team_titles (user_id, title) values (${q(coach)}, 'therapist')`), /permission denied/);
+    assert.throws(() => as(admin, `update public.team_titles set title = 'coach'`), /permission denied/, "only through the function");
+    assert.throws(() => as(admin, `select public.set_team_title(${q(admin)}, 'coach')`), /your own login/);
+    assert.throws(() => as(admin, `select public.set_team_title(${q(admin2)}, 'therapist')`), /Only a coach or therapist login/);
+    assert.throws(() => as(admin, `select public.set_team_title(${q(avery)}, 'therapist')`), /Only a coach or therapist login/);
+    assert.throws(() => as(admin, `select public.set_team_title(${q(coach)}, 'guide')`), /Coach or a Therapist/);
+    assert.throws(() => as(admin, `select public.set_team_title(${q(coach)}, 'therapist')`, "aal1"));
+    assert.equal(as(admin, `select public.team_title_of(${q(therapist)})`), "therapist", "nothing changed");
   });
 
   test("a message about a client emails its other readers once, never the writer, never the client", () => {

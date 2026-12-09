@@ -1160,14 +1160,19 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   be retired).
 - First batch of fixes (9 Dec 2026, branch `claude/project-thread-q1zmlp`,
   not merged). Migration `20261212010000_first_batch_fixes.sql`:
-  - One email address per client: changing a client's email on their page
-    also changes their login's address (through Supabase's admin API, put
-    back if saving fails); a client with a login cannot be left without
-    an email. Admin-only helpers `client_login`, `email_has_other_login`.
-  - Coach or therapist: `coach_clients.relationship` ('coach' or
-    'therapist', same access). Admins set it on the client page (assign,
-    change in place, remove with Undo) and in User access; the client page
-    and the coach's view of a client show the label. `on_client_team`
+  - One email address per client (Mike, 9 Dec 2026: Admins only, in a
+    settings panel): the client page shows the email read-only for
+    everyone; an Admin changes it in User access on the client's login
+    page ("Email address"), which changes the login and the client record
+    together (through Supabase's admin API, put back if saving fails). A
+    client without a login gets a "Create a login" button instead. A
+    client with a login cannot be left without an email. Admin-only helpers `client_login`, `email_has_other_login`.
+  - Coach or Therapist (Mike, 9 Dec 2026: "people should be labelled as
+    what they are"): a fixed label per person in `team_titles`, set only
+    by an Admin with the access level (Admin, Coach, Therapist) on the
+    login page or when creating the login (`set_team_title`). No row means
+    Coach. Shown as a tag beside the name on the client page, Coach
+    access, messages, notes and the menu; there is no per-client choice. `on_client_team`
     names the old `can_release_for` question (which stays, for releasing).
   - Messages: an email alert ("New message", the seventh built-in email,
     wording editable on the Emails page) to each other reader of a
@@ -1191,7 +1196,8 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     assessment card (30 seconds with Undo), "Waiting on the team" counts
     what is still to send and clients without a login, a "No login" tag
     in the client list, and "Program" (not "Programme").
-  - Client page: Add to cohort, and coaches and therapists, in place.
+  - Client page: Add to cohort, and assign or remove coaches and
+    therapists (remove with Undo), in place.
     Initials ignore bracketed text.
   - Analytics explains its empty state.
   - Note templates groundwork: table `note_templates` (Admins add and
@@ -1203,7 +1209,8 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     login and the invitation going to the new address, add to cohort,
     send with Undo, message alert emails and the unread count, release
     with Undo storing the file and the client downloading it with a
-    matching fingerprint, coach redirect. Screenshots in the project
+    matching fingerprint, coach redirect; after Mike's 9 Dec feedback, the
+    read-only email, the Admin email change and the fixed labels. Screenshots in the project
     files, `first-batch/`.
 
 ## Next steps

@@ -1,9 +1,9 @@
 -- First batch of fixes after the 9 Dec 2026 audit (Mike agreed the whole
 -- batch on 9 Dec 2026). Five parts:
 --
---  1. Who is on a client's team: each link between a client and a team
---     member now says whether that person is the client's coach or their
---     therapist, and the rule "this person is on the client's team" has its
+--  1. Who is on a client's team: each coach-level team member is labelled
+--     a Coach or a Therapist (what they are, set by an Admin with their
+--     access level; Mike, 9 Dec 2026), and the rule "this person is on the client's team" has its
 --     own plain name, on_client_team. (can_release_for asked the same
 --     question but its name only spoke of releasing reports; it stays, for
 --     releasing, and now simply asks on_client_team.)
@@ -19,13 +19,62 @@
 
 -- ---------------------------------------------------------------- 1. the client's team
 
-alter table public.coach_clients
-  add column relationship text not null default 'coach' check (relationship in ('coach', 'therapist'));
+-- Whether a team member at the coach level is a Coach or a Therapist. The
+-- access is the same; the label is who they are. Kept by login (not on
+-- app_users), so it survives access being removed and given back. A coach
+-- level login with no row here is a Coach.
+create table public.team_titles (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  title text not null check (title in ('coach', 'therapist')),
+  set_by uuid references auth.users (id) on delete set null,
+  set_at timestamptz not null default now()
+);
 
--- Admins may change whether someone is the client's coach or therapist.
-create policy "admins change team roles" on public.coach_clients for update to authenticated
-  using (public.is_admin()) with check (public.is_admin());
-grant update (relationship) on public.coach_clients to authenticated;
+alter table public.team_titles enable row level security;
+create policy "team reads titles" on public.team_titles for select to authenticated
+  using (public.my_role() in ('admin', 'coach'));
+revoke all on public.team_titles from anon, authenticated, service_role;
+grant select on public.team_titles to authenticated;
+
+-- Admins only, for a login at the coach level (never their own).
+create function public.set_team_title(p_user_id uuid, p_title text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.check_admin_acting_on(p_user_id);
+  if p_title not in ('coach', 'therapist') then
+    raise exception 'A team member at this level is a Coach or a Therapist.';
+  end if;
+  if not exists (select 1 from public.app_users where user_id = p_user_id and role = 'coach') then
+    raise exception 'Only a coach or therapist login has this label.';
+  end if;
+  insert into public.team_titles (user_id, title, set_by) values (p_user_id, p_title, auth.uid())
+  on conflict (user_id) do update set title = excluded.title, set_by = excluded.set_by, set_at = now();
+end;
+$$;
+
+revoke execute on function public.set_team_title(uuid, text) from public, anon, service_role;
+grant execute on function public.set_team_title(uuid, text) to authenticated;
+
+-- A team member's label: Admin, Coach or Therapist.
+create function public.team_title_of(p_user_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when u.role = 'admin' then 'admin'
+    else coalesce((select t.title from public.team_titles t where t.user_id = u.user_id), 'coach')
+  end
+  from public.app_users u where u.user_id = p_user_id;
+$$;
+revoke execute on function public.team_title_of(uuid) from public, anon;
+grant execute on function public.team_title_of(uuid) to authenticated;
 
 -- True for an Admin, and for a coach or therapist who works with this client.
 create function public.on_client_team(p_client_id uuid)
@@ -61,18 +110,37 @@ $$;
 
 drop function public.client_team(uuid);
 create function public.client_team(p_client_id uuid)
-returns table (user_id uuid, display_name text, assigned_at timestamptz, relationship text)
+returns table (user_id uuid, display_name text, assigned_at timestamptz, title text)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select u.user_id, u.display_name, cc.assigned_at, cc.relationship
+  select u.user_id, u.display_name, cc.assigned_at, coalesce(t.title, 'coach')
   from public.coach_clients cc
   join public.app_users u on u.user_id = cc.coach_user_id
+  left join public.team_titles t on t.user_id = u.user_id
   where cc.client_id = p_client_id and public.on_client_team(p_client_id)
   order by cc.assigned_at, u.display_name;
 $$;
+
+-- The team directory gives each person's label too.
+drop function public.team_directory();
+create function public.team_directory()
+returns table (user_id uuid, display_name text, role text, title text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select u.user_id, u.display_name, u.role, case when u.role = 'admin' then 'admin' else coalesce(t.title, 'coach') end
+  from public.app_users u
+  left join public.team_titles t on t.user_id = u.user_id
+  where u.role in ('admin', 'coach') and public.my_role() in ('admin', 'coach')
+  order by u.display_name;
+$$;
+revoke execute on function public.team_directory() from public, anon, service_role;
+grant execute on function public.team_directory() to authenticated;
 
 drop policy "team reads notes on allowed clients" on public.client_notes;
 create policy "team reads notes on allowed clients" on public.client_notes for select to authenticated

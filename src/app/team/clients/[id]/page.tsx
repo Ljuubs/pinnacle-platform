@@ -362,11 +362,8 @@ async function Hub({ id, done }: { id: string; done?: string }) {
                   <Icon name="mail" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  {canEdit ? (
-                    <InlineField clientId={hub.id} field="email" label="Email" type="email" value={hub.details.email ?? ""} empty="Add an email" />
-                  ) : (
-                    <span className="break-all">{hub.details.email ?? <span className="text-muted">No email</span>}</span>
-                  )}
+                  {/* The email changes only in User access, with the login (Mike, 9 Dec 2026). */}
+                  <span className="break-all">{hub.details.email ?? <span className="text-muted">No email</span>}</span>
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -436,7 +433,10 @@ async function Hub({ id, done }: { id: string; done?: string }) {
                   <input type="hidden" name="email" value={hub.details.email} />
                 </ResultForm>
               ) : (
-                <p className="text-sm text-muted">Add an email above to send a login invitation.</p>
+                <Link href={`/team/accounts?tab=new&client=${hub.id}`} className="button-quiet gap-2">
+                  Create a login
+                  <Icon name="arrow" />
+                </Link>
               )}
             </PanelSection>
           )}

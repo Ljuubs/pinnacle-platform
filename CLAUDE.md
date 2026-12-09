@@ -65,8 +65,10 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
   minutes for the team, 2 hours for clients (Mike, 1 Dec 2026).
 - Assignments store subject and respondent separately (ready for 360°).
 - Roles: Admin (Mike, Justin, Sharon) sees everything; Coach/therapist sees
-  only assigned clients (each link records "coach" or "therapist", which
-  changes no access; Admins set it, Mike 9 Dec 2026), with their full results, and releases (or
+  only assigned clients (each such person is labelled Coach or Therapist,
+  which is what they are, changes no access, is set by an Admin with their
+  access level in User access, and is never a per-client choice; Mike,
+  9 Dec 2026), with their full results, and releases (or
   withdraws) those clients' reports like an Admin (Mike, 8 Dec 2026; this
   replaced Admins opening report sections one by one); Client sees only
   their own released reports.
@@ -80,8 +82,10 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
   come later to shape some notes (table note_templates is groundwork only).
 - Admins and coaches must pass two-factor login (authenticator app); the
   database itself refuses them otherwise.
-- A client has one email address: changing it on their page changes their
-  login's address too (audit, 9 Dec 2026). Clients are offered two-factor
+- A client has one email address. Only an Admin changes it, in User
+  access on the client's login page, which changes the client record too;
+  the client page shows it read-only and coaches change no client details
+  (Mike, 9 Dec 2026). Only the client chooses their password. Clients are offered two-factor
   login but not required to use it. Only Admins create logins (public
   sign-up is off). The secret key has no table rights; all data access runs
   as the signed-in person under row-level security.

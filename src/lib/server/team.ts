@@ -13,7 +13,7 @@ import { notFound } from "next/navigation";
 import { cardStage, stepsDone, type CardStage } from "../team/caseload.ts";
 import { type AssessmentStatus, type AssignmentRow, progressById, status } from "./campaigns.ts";
 import { deliverPendingEmails } from "./email.ts";
-import { requireTeam, type Session } from "./session.ts";
+import { getSession, requireTeam, type Session } from "./session.ts";
 import { userDatabase } from "./supabase.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -30,18 +30,27 @@ function check<T>(result: { data: T; error: { message: string } | null }, what: 
 
 export type TeamRole = "admin" | "coach";
 
+/** What a team member is: Admin, Coach or Therapist (a coach-level login is one or the other; Mike, 9 Dec 2026). */
+export type TeamTitle = "admin" | "coach" | "therapist";
+
 export interface TeamPerson {
   userId: string;
   name: string;
   role: TeamRole;
+  title: TeamTitle;
 }
 
 /** Everyone on the team, by login. */
 export async function teamDirectory(): Promise<TeamPerson[]> {
   await requireTeam();
   const db = await userDatabase();
-  const rows = check(await db.rpc("team_directory"), "load the team") as { user_id: string; display_name: string; role: TeamRole }[];
-  return rows.map((r) => ({ userId: r.user_id, name: r.display_name, role: r.role }));
+  const rows = check(await db.rpc("team_directory"), "load the team") as {
+    user_id: string;
+    display_name: string;
+    role: TeamRole;
+    title: TeamTitle;
+  }[];
+  return rows.map((r) => ({ userId: r.user_id, name: r.display_name, role: r.role, title: r.title }));
 }
 
 // ---------------------------------------------------------------- notes and messages
@@ -53,6 +62,8 @@ export interface Note {
   authorId: string | null;
   authorName: string;
   authorRole: TeamRole;
+  /** The author's label now (Admin, Coach or Therapist), from the team directory. */
+  authorTitle: TeamTitle;
   at: string;
 }
 
@@ -61,6 +72,7 @@ export interface Message {
   authorId: string | null;
   authorName: string;
   authorRole: TeamRole;
+  authorTitle: TeamTitle;
   body: string;
   at: string;
 }
@@ -75,11 +87,17 @@ interface MessageRow {
   created_at: string;
 }
 
-const toMessage = (m: MessageRow): Message => ({
+/** Labels by login, for the authors of notes and messages. */
+const titleMap = (team: TeamPerson[]) => new Map(team.map((p) => [p.userId, p.title]));
+const titleFor = (titles: Map<string, TeamTitle>, id: string | null, role: TeamRole): TeamTitle =>
+  (id ? titles.get(id) : undefined) ?? (role === "admin" ? "admin" : "coach");
+
+const toMessage = (titles: Map<string, TeamTitle>) => (m: MessageRow): Message => ({
   id: m.id,
   authorId: m.author_user_id,
   authorName: m.author_name,
   authorRole: m.author_role,
+  authorTitle: titleFor(titles, m.author_user_id, m.author_role),
   body: m.body,
   at: m.created_at,
 });
@@ -129,6 +147,15 @@ export async function sendMessage(to: { clientId: string } | { userId: string },
   // The database queued an email alert for each reader without one waiting; send them now.
   await deliverPendingEmails();
   return sent.data as string;
+}
+
+/** The signed-in team member's label (Admin, Coach or Therapist). Never throws. */
+export async function myTitle(): Promise<TeamTitle | null> {
+  const session = await getSession();
+  if (!session) return null;
+  const db = await userDatabase();
+  const titled = await db.rpc("team_title_of", { p_user_id: session.userId });
+  return titled.error ? null : ((titled.data as TeamTitle | null) ?? null);
 }
 
 /** How many conversations hold a message the signed-in team member has not read. Never throws. */
@@ -225,9 +252,10 @@ export async function listConversations(
             userId: otherId,
             name: mine.find((m) => m.author_user_id === otherId)?.author_name ?? "A former team member",
             role: "coach",
+            title: "coach",
           })
         : null,
-      last: toMessage(mine[0]),
+      last: toMessage(titleMap(team))(mine[0]),
       count: mine.length,
       unread: !!fromOthers && (!read || fromOthers.created_at > read),
     });
@@ -268,10 +296,11 @@ export async function openConversation(conversationId: string): Promise<{
             userId: otherId,
             name: rows.find((m) => m.author_user_id === otherId)?.author_name ?? "A former team member",
             role: "coach",
+            title: "coach",
           })
         : null,
     },
-    messages: rows.map(toMessage),
+    messages: rows.map(toMessage(titleMap(team))),
   };
 }
 
@@ -318,6 +347,8 @@ export interface Dashboard {
     name: string;
     email: string;
     since: string | null;
+    /** Coach or Therapist. */
+    title: TeamTitle;
     /** Admins only: the login's state. */
     login?: { state: string; twoFactor: boolean };
   };
@@ -342,7 +373,7 @@ export async function getDashboard(coachId: string): Promise<Dashboard> {
 
   let person: Dashboard["person"];
   if (own) {
-    person = { userId: coachId, name: session.displayName ?? session.email, email: session.email, since: null };
+    person = { userId: coachId, name: session.displayName ?? session.email, email: session.email, since: null, title: "coach" };
   } else {
     const logins = check(await db.rpc("team_logins"), "list the logins") as {
       user_id: string;
@@ -359,9 +390,12 @@ export async function getDashboard(coachId: string): Promise<Dashboard> {
       name: login.display_name,
       email: login.email,
       since: null,
+      title: "coach",
       login: { state: login.state, twoFactor: login.two_factor },
     };
   }
+  const titled = await db.rpc("team_title_of", { p_user_id: coachId });
+  if (!titled.error && (titled.data === "coach" || titled.data === "therapist")) person.title = titled.data;
 
   const [links, totals, activity] = await Promise.all([
     db.from("coach_clients").select("client_id, assigned_at").eq("coach_user_id", coachId),
@@ -469,7 +503,7 @@ export interface ClientWork {
   conversationId: string | null;
   messages: Message[];
   /** The coaches and therapists working with the client, then the Admins. */
-  team: (TeamPerson & { since: string | null; relationship: "coach" | "therapist" | null })[];
+  team: (TeamPerson & { since: string | null })[];
   hasLogin: boolean;
 }
 
@@ -498,15 +532,16 @@ export async function getClientWork(clientId: string): Promise<ClientWork> {
       .select("id, conversation_id, author_user_id, author_name, author_role, body, created_at")
       .eq("conversation_id", conversationId)
       .order("created_at");
-    messages = (check(rows, "load the messages") as MessageRow[]).map(toMessage);
+    messages = (check(rows, "load the messages") as MessageRow[]).map(toMessage(titleMap(directory)));
     await markRead(conversationId);
   }
   const coachRows = check(coaches, "load who works with the client") as {
     user_id: string;
     display_name: string;
     assigned_at: string;
-    relationship: "coach" | "therapist";
+    title: "coach" | "therapist";
   }[];
+  const titles = titleMap(directory);
   return {
     notes: (
       check(notes, "load the notes") as {
@@ -525,6 +560,7 @@ export async function getClientWork(clientId: string): Promise<ClientWork> {
       authorId: n.author_user_id,
       authorName: n.author_name,
       authorRole: n.author_role,
+      authorTitle: titleFor(titles, n.author_user_id, n.author_role),
       at: n.created_at,
     })),
     conversationId,
@@ -534,10 +570,10 @@ export async function getClientWork(clientId: string): Promise<ClientWork> {
         userId: c.user_id,
         name: c.display_name,
         role: "coach" as const,
+        title: c.title,
         since: c.assigned_at,
-        relationship: c.relationship,
       })),
-      ...directory.filter((p) => p.role === "admin").map((p) => ({ ...p, since: null, relationship: null })),
+      ...directory.filter((p) => p.role === "admin").map((p) => ({ ...p, since: null })),
     ],
     hasLogin: login.data === true,
   };

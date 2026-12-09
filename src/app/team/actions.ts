@@ -21,7 +21,6 @@ import {
   sendLoginLinkTo,
   setAccessLevel,
   unassignCoach,
-  type Relationship,
 } from "@/lib/server/accounts.ts";
 import {
   addClient,
@@ -143,7 +142,8 @@ export async function saveClientDetails(_previous: FormResult, form: FormData): 
 export async function saveClientField(_previous: FormResult, form: FormData): Promise<FormResult> {
   const clientId = text(form, "clientId");
   const field = text(form, "field");
-  if (field !== "name" && field !== "email" && field !== "phone") return { error: "That detail cannot be changed here." };
+  // The email changes only in User access, with the login (Mike, 9 Dec 2026).
+  if (field !== "name" && field !== "phone") return { error: "That detail cannot be changed here." };
   const result = await attempt(async () => {
     await updateClientField(clientId, field, text(form, "value"));
     return "Saved.";
@@ -262,9 +262,26 @@ async function onLogin(form: FormData, run: (userId: string) => Promise<string>)
 
 export async function changeAccessLevel(_previous: FormResult, form: FormData): Promise<FormResult> {
   return onLogin(form, async (id) => {
-    await setAccessLevel(id, text(form, "role"));
-    return text(form, "role") === "admin" ? "Now an Admin." : "Now a coach / therapist, with no clients assigned yet.";
+    const level = text(form, "role");
+    await setAccessLevel(id, level);
+    return level === "admin" ? "Now an Admin." : level === "therapist" ? "Now a Therapist." : "Now a Coach.";
   });
+}
+
+/** A client's email, from their login in User access: the client record and the login change together. */
+export async function changeClientEmail(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const clientId = text(form, "clientId");
+  const email = text(form, "email").trim().toLowerCase();
+  if (!EMAIL_SHAPE.test(email)) return { error: "Please give a valid email address." };
+  const result = await attempt(async () => {
+    await updateClientField(clientId, "email", email);
+    return `Saved. They now sign in with ${email}, and emails go there.`;
+  });
+  if (result?.error) return result;
+  revalidatePath(`/team/accounts/${text(form, "userId")}`);
+  revalidatePath("/team/accounts");
+  revalidatePath(`/team/clients/${clientId}`);
+  return result;
 }
 
 export async function emailLoginLink(_previous: FormResult, form: FormData): Promise<FormResult> {
@@ -465,17 +482,17 @@ const teamPages = (clientId: string) => () => {
   revalidatePath("/team/dashboard", "layout");
 };
 
-export async function assignCoachClient(coachId: string, clientId: string, relationship: Relationship = "coach"): Promise<Done> {
-  return tryChange(() => assignCoach(coachId, clientId, relationship), teamPages(clientId));
+export async function assignCoachClient(coachId: string, clientId: string): Promise<Done> {
+  return tryChange(() => assignCoach(coachId, clientId), teamPages(clientId));
 }
 
 export async function removeCoachClientNow(coachId: string, clientId: string): Promise<Done> {
   return tryChange(() => unassignCoach(coachId, clientId), teamPages(clientId));
 }
 
-/** Undo for removing a client from a coach: assigns them again, as before. */
-export async function putCoachClientBack(coachId: string, clientId: string, relationship: Relationship = "coach"): Promise<Done> {
-  return tryChange(() => assignCoach(coachId, clientId, relationship), teamPages(clientId));
+/** Undo for removing a client from a coach: assigns them again. */
+export async function putCoachClientBack(coachId: string, clientId: string): Promise<Done> {
+  return tryChange(() => assignCoach(coachId, clientId), teamPages(clientId));
 }
 
 /** From the client's page: adds them to a cohort. */

@@ -14,7 +14,7 @@ import { ReleaseButton, ReminderButton } from "../notify.tsx";
 import { postClientMessage } from "./actions.ts";
 import { MessageList, MessageForm } from "./conversation.tsx";
 import { NotesLibrary } from "./notes-library.tsx";
-import { firstName, Icon, initials, monthYear, PanelSection, ROLE_NAME, StageLabel } from "./ui.tsx";
+import { firstName, Icon, initials, monthYear, PanelSection, StageLabel, TITLE_NAME } from "./ui.tsx";
 
 type Assessment = ClientHub["assessments"][number];
 
@@ -243,7 +243,7 @@ export async function CoachClientView({
                   <Person
                     key={p.userId}
                     name={p.name}
-                    role={p.relationship === "therapist" ? "Therapist" : p.relationship === "coach" ? "Coach" : ROLE_NAME[p.role]}
+                    role={TITLE_NAME[p.title]}
                     you={p.userId === viewer.userId}
                     onDashboard={viewer.role === "admin" && p.role === "coach" && p.userId !== coach.userId ? `/team/coaches/${p.userId}` : undefined}
                   />

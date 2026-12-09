@@ -55,7 +55,8 @@ export function PanelSection({ title, children }: { title: string; children: Rea
   );
 }
 
-export const ROLE_NAME = { admin: "Admin", coach: "Coach / therapist" } as const;
+/** What a team member is (Mike, 9 Dec 2026: people are labelled as what they are). */
+export const TITLE_NAME = { admin: "Admin", coach: "Coach", therapist: "Therapist" } as const;
 
 export function StageLabel({ stage }: { stage: CardStage }) {
   const map: Record<CardStage, [string, string]> = {
@@ -305,7 +306,7 @@ export function ConversationRow({
           </div>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {c.other ? (
-              <span className="status-label status-not-sent">{ROLE_NAME[c.other.role]}</span>
+              <span className="status-label status-not-sent">{TITLE_NAME[c.other.title]}</span>
             ) : (
               <span className="status-label status-sent">Client conversation</span>
             )}
@@ -397,7 +398,7 @@ export function CoachDashboard({ d, viewerId, base, filters }: { d: Dashboard; v
             {initials(d.person.name)}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="eyebrow mb-2">Coach / therapist</p>
+            <p className="eyebrow mb-2">{TITLE_NAME[d.person.title]}</p>
             <h1 className="heading-1">{d.person.name}</h1>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {d.person.since && <span className="tag">With Pinnacle since {monthYear(d.person.since)}</span>}

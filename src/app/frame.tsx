@@ -13,11 +13,11 @@ import Link from "next/link";
 import { signOut } from "./actions.ts";
 import { Loader } from "./loader.tsx";
 import { NavLinks, type NavLink } from "./nav-links.tsx";
-import { unreadCount } from "@/lib/server/team.ts";
+import { myTitle, unreadCount } from "@/lib/server/team.ts";
 
 const ROLE_LABEL = {
   admin: "Admin",
-  coach: "Coach / therapist",
+  coach: "Coach",
   client: "Client",
 } as const;
 
@@ -37,12 +37,12 @@ export function Logo({ className = "w-[7.5rem]" }: { className?: string }) {
 const PREVIEW_NOTE = "Build preview: invented people only.";
 
 /** Who is signed in, and Sign out (in the side menu, or under "More" on a phone). */
-function Account({ name, role }: { name: string; role: keyof typeof ROLE_LABEL }) {
+function Account({ name, role, label }: { name: string; role: keyof typeof ROLE_LABEL; label?: string }) {
   return (
     <div className="border-t border-ink/15 pt-3 text-sm md:border-0 md:pt-0">
       <p>{name}</p>
       <div className="flex items-center gap-2 text-xs text-muted">
-        <span>{ROLE_LABEL[role]}</span>
+        <span>{label ?? ROLE_LABEL[role]}</span>
         <span aria-hidden>·</span>
         <form action={signOut}>
           <button type="submit" className="link inline-flex min-h-11 items-center md:min-h-6">
@@ -73,6 +73,8 @@ export async function Frame({
 }) {
   if (role === "client") return <PortalFrame name={name}>{children}</PortalFrame>;
   // Messages shows how many conversations hold something unread.
+  const title = role === "coach" ? await myTitle() : null;
+  const label = title === "therapist" ? "Therapist" : undefined;
   const counts: Record<string, number> = links.some((l) => l.href === "/team/messages") ? { "/team/messages": await unreadCount() } : {};
   return (
     <div className="surface-light flex min-h-full flex-1 flex-col md:flex-row">
@@ -83,10 +85,10 @@ export async function Frame({
               <Logo />
             </Link>
           </div>
-          <NavLinks links={links} counts={counts} account={<Account name={name} role={role} />} />
+          <NavLinks links={links} counts={counts} account={<Account name={name} role={role} label={label} />} />
           <div className="hidden flex-col gap-4 border-t border-ink/15 pt-5 text-sm md:mt-auto md:flex">
             <p className="text-xs text-muted">{PREVIEW_NOTE}</p>
-            <Account name={name} role={role} />
+            <Account name={name} role={role} label={label} />
           </div>
         </aside>
       </div>
