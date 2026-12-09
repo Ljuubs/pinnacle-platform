@@ -19,7 +19,7 @@ function SmallForm({
   label: string;
   fields: Record<string, string>;
   note?: string | null;
-  look?: "link" | "button";
+  look?: "link" | "button" | "quiet";
 }) {
   const [result, run, pending] = useActionState(action, null);
   return (
@@ -27,7 +27,13 @@ function SmallForm({
       {Object.entries(fields).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <button type="submit" disabled={pending} className={look === "button" ? "button self-start" : "self-start text-sm link disabled:opacity-60"}>
+      <button type="submit" disabled={pending} className={
+          look === "button"
+            ? "button self-start"
+            : look === "quiet"
+              ? "button-quiet self-start disabled:opacity-60"
+              : "self-start text-sm link disabled:opacity-60"
+        }>
         {pending ? "Working…" : label}
       </button>
       {result?.error && (
@@ -46,12 +52,27 @@ function SmallForm({
 }
 
 /** "Send reminder", with when the client was last invited or reminded. */
-export function ReminderButton({ assessmentId, lastInvitedAt, lastRemindedAt, back }: { assessmentId: string; lastInvitedAt: string | null; lastRemindedAt: string | null; back: string }) {
+export function ReminderButton({
+  assessmentId,
+  lastInvitedAt,
+  lastRemindedAt,
+  back,
+  look = "link",
+  withNote = true,
+}: {
+  assessmentId: string;
+  lastInvitedAt: string | null;
+  lastRemindedAt: string | null;
+  back: string;
+  look?: "link" | "quiet";
+  /** Show when they were last emailed under the button (the client page shows it in its own list instead). */
+  withNote?: boolean;
+}) {
   const note = lastRemindedAt ? `Last reminded ${longDate(lastRemindedAt)}` : lastInvitedAt ? `Invited by email ${longDate(lastInvitedAt)}` : null;
-  return <SmallForm action={remindClient} label="Send reminder" fields={{ assessmentId, back }} note={note} />;
+  return <SmallForm action={remindClient} label="Send reminder" fields={{ assessmentId, back }} note={withNote ? note : null} look={look} />;
 }
 
-/** Admins: "Release the report", as a full button wherever it appears. */
+/** Admins and the client's coaches: "Release the report", as a full button wherever it appears. */
 export function ReleaseButton({ assessmentId, back }: { assessmentId: string; back: string }) {
   return <SmallForm action={releaseToClient} label="Release the report" fields={{ assessmentId, back }} look="button" />;
 }

@@ -23,7 +23,7 @@ declare
   v_qset uuid;
   v_live jsonb;
   v_tables text[] := array['clients', 'cohorts', 'cohort_members', 'campaigns', 'app_users', 'coach_clients',
-    'coach_sections', 'login_emails', 'assignments', 'answers', 'domain_scores', 'email_outbox', 'report_releases'];
+    'login_emails', 'assignments', 'answers', 'domain_scores', 'email_outbox', 'report_releases'];
   t text;
   n integer;
 begin
@@ -102,7 +102,7 @@ begin
 
   -- Everything else, table by table, in an order that satisfies the links between them.
   foreach t in array array['clients', 'cohorts', 'cohort_members', 'campaigns', 'app_users', 'coach_clients',
-      'coach_sections', 'login_emails', 'assignments', 'domain_scores', 'email_outbox'] loop
+      'login_emails', 'assignments', 'domain_scores', 'email_outbox'] loop
     execute format('insert into public.%1$I select * from jsonb_populate_recordset(null::public.%1$I, $1)', t)
       using core -> 'tables' -> t;
   end loop;

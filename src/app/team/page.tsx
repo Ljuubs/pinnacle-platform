@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { listClients } from "@/lib/server/campaigns.ts";
 import { requireTeam, type Session } from "@/lib/server/session.ts";
+import { countSteps, stepOf } from "@/lib/campaigns/client-list.ts";
 
 import { Frame, Loading } from "../frame.tsx";
 import { newClient } from "./actions.ts";
@@ -17,34 +18,30 @@ async function Clients({ isAdmin }: { isAdmin: boolean }) {
   const clients = await listClients();
   if (clients.length === 0) {
     return (
-      <p className="text-muted">
-        {isAdmin
-          ? "No clients yet."
-          : "No clients have been assigned to you yet. An Admin assigns clients to coaches and therapists."}
-      </p>
+      <div className="border border-dashed border-ink/25 p-10 text-muted">
+        {isAdmin ? "No clients yet." : "No clients have been assigned to you yet."}
+      </div>
     );
   }
-  const count = (stage: string) => clients.filter((c) => c.latest?.stage === stage).length;
-  const figures = [
-    { value: clients.length, label: isAdmin ? "Clients" : "Your clients" },
-    {
-      value: count("not-started") + clients.filter((c) => !c.latest).length,
-      label: "Assessments not started",
-    },
-    { value: count("in-progress"), label: "Assessments in progress" },
-    { value: count("submitted"), label: "Assessments submitted" },
+  const counts = countSteps(clients.map((c) => ({ pre: stepOf(c.pre), post: stepOf(c.post) })));
+  const tiles: { label: string; value: number; alert?: boolean }[] = [
+    { label: isAdmin ? "Clients" : "Your clients", value: clients.length },
+    { label: "Awaiting answers", value: counts.awaiting },
+    { label: "Reports to release", value: counts.toRelease, alert: counts.toRelease > 0 },
+    { label: "Past due date", value: counts.overdue, alert: counts.overdue > 0 },
   ];
   return (
     <>
-      <dl className="mb-14 grid grid-cols-2 border-t border-ink sm:grid-cols-4">
-        {figures.map((f, i) => (
-          <div key={f.label} className={`pt-5 pr-6 pb-2 ${i > 0 ? "sm:border-l sm:border-ink/10 sm:pl-6" : ""}`}>
-            <dd className="font-display text-[2.5rem] leading-none">{f.value}</dd>
-            <dt className="mt-2.5 text-sm text-muted">{f.label}</dt>
+      <dl className="mb-10 grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-5">
+        {tiles.map((t) => (
+          <div key={t.label} className={`client-panel count-tile bg-panel ${t.alert ? "count-tile-alert" : ""}`}>
+            <dt className="text-sm text-muted">{t.label}</dt>
+            <dd className="font-display text-4xl leading-none">{t.value}</dd>
           </div>
         ))}
       </dl>
-      <ClientsTable clients={clients} />
+      {isAdmin && <Attention />}
+      <ClientsTable clients={clients} title={isAdmin ? "All clients" : "Your clients"} />
     </>
   );
 }
@@ -54,20 +51,36 @@ async function TeamHome({ searchParams }: { searchParams: Promise<{ done?: strin
   const { done } = await searchParams;
   const isAdmin = session.role === "admin";
   return (
-    <Frame name={session.displayName ?? session.email} role={session.role!} links={teamLinks(isAdmin)}>
+    <Frame name={session.displayName ?? session.email} role={session.role!} links={teamLinks(isAdmin)} full>
       <p className="eyebrow mb-4">Summit</p>
       <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
         <h1 className="heading-1">{isAdmin ? "Clients" : "Your clients"}</h1>
         {isAdmin && (
           <DialogButton label="Add a client" title="Add a client">
             <p className="mb-6 text-sm text-muted">
-              Invented people only until the security review. Add them to a cohort to send assessments, and create
-              their login under User access.
+              Invented people only until the security review. Add them to a cohort to send assessments.
             </p>
-            <ResultForm action={newClient} submit="Add client">
+            <ResultForm action={newClient} submit="Add client" keep>
               <label className="flex flex-col gap-2">
                 <span className="text-sm text-muted">Name</span>
-                <input name="name" required className={field} />
+                <input name="name" required autoComplete="off" className={field} />
+              </label>
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-muted">Email</span>
+                <input name="email" type="email" autoComplete="off" className={field} />
+              </label>
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-muted">Phone, with the country code (optional)</span>
+                <input name="phone" type="tel" autoComplete="off" className={field} />
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" name="invite" className="mt-1" />
+                <span>
+                  Email them a login invitation now
+                  <span className="block text-muted">
+                    A link to choose a password. You can also send it later from their page.
+                  </span>
+                </span>
               </label>
             </ResultForm>
           </DialogButton>
@@ -78,7 +91,6 @@ async function TeamHome({ searchParams }: { searchParams: Promise<{ done?: strin
           Client deleted, with their login.
         </p>
       )}
-      {isAdmin && <Attention />}
       <Clients isAdmin={isAdmin} />
     </Frame>
   );

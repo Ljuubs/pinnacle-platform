@@ -15,8 +15,8 @@ email those steps would cause is recorded on the Emails page, marked
   it on a test database and checks what each person sees).
 - Every row has an id starting `5eed`. The logins use `example.com`
   addresses and have no password, so nobody can sign in as them.
-- Coaches: Elena Marsh (March; Attachment and Psychological Health opened),
-  Tobias Reyne (June; all four sections), Clara Whitfield (September; none).
+- Coaches: Elena Marsh (March), Tobias Reyne (June), Clara Whitfield
+  (September), each with their own cohort's six clients.
 
 Loaded into the live database on 3 Dec 2026.
 

@@ -20,7 +20,6 @@ import {
   restoreAccess,
   sendLoginLinkTo,
   setAccessLevel,
-  setOpenSections,
   unassignCoach,
 } from "@/lib/server/accounts.ts";
 import {
@@ -30,6 +29,7 @@ import {
   createCohort,
   deleteEmptyClient,
   updateClientDetails,
+  updateClientField,
   removeMember,
   sendCampaignTo,
   setDueDate,
@@ -66,20 +66,85 @@ async function attempt(run: () => Promise<string | void>): Promise<FormResult> {
   }
 }
 
+const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const PHONE_SHAPE = /^\+?[0-9][0-9 ().-]{4,29}$/;
+
+/**
+ * Adds a client, with their email and phone if given, and (if ticked) emails
+ * them a login invitation, so a client can be fully set up in one form.
+ */
 export async function newClient(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const name = text(form, "name").trim();
+  const email = text(form, "email").trim().toLowerCase();
+  const phone = text(form, "phone").trim();
+  const invite = text(form, "invite") === "on";
+  if (email && !EMAIL_SHAPE.test(email)) return { error: "That email address does not look right." };
+  if (phone && !PHONE_SHAPE.test(phone))
+    return { error: "Please give the phone number in digits, starting with + and the country code." };
+  if (invite && !email) return { error: "Add their email address to send a login invitation." };
+
   let created = "";
   const result = await attempt(async () => {
-    created = await addClient(text(form, "name"));
+    created = await addClient(name);
+    if (email || phone) await updateClientDetails(created, { name, email, phone });
   });
   if (result?.error) return result;
+  let outcome = "added";
+  if (invite) {
+    try {
+      const said = await createAccount({ name, email, role: "client", client: created, method: "invite", password: "" });
+      outcome = /not sent/.test(said) ? "added-invite-held" : "added-invited";
+    } catch (error) {
+      if (!(error instanceof AccountError)) throw error;
+      outcome = "invite-failed";
+    }
+  }
   revalidatePath("/team");
-  redirect(`/team/clients/${created}`);
+  revalidatePath("/team/accounts");
+  redirect(`/team/clients/${created}?done=${outcome}`);
+}
+
+/** Emails an existing client a login invitation, to the email in their details. */
+export async function inviteClient(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const clientId = text(form, "clientId");
+  let said: string;
+  try {
+    said = await createAccount({
+      name: text(form, "name"),
+      email: text(form, "email"),
+      role: "client",
+      client: clientId,
+      method: "invite",
+      password: "",
+    });
+  } catch (error) {
+    if (error instanceof AccountError) return { error: error.message };
+    throw error;
+  }
+  revalidatePath("/team/accounts");
+  revalidatePath("/team");
+  redirect(`/team/clients/${clientId}?done=${/not sent/.test(said) ? "invite-held" : "invited"}`);
 }
 
 export async function saveClientDetails(_previous: FormResult, form: FormData): Promise<FormResult> {
   const clientId = text(form, "clientId");
   const result = await attempt(async () => {
     await updateClientDetails(clientId, { name: text(form, "name"), email: text(form, "email"), phone: text(form, "phone") });
+    return "Saved.";
+  });
+  if (result?.error) return result;
+  revalidatePath(`/team/clients/${clientId}`);
+  revalidatePath("/team");
+  return result;
+}
+
+/** Editing one detail in place on the client page. */
+export async function saveClientField(_previous: FormResult, form: FormData): Promise<FormResult> {
+  const clientId = text(form, "clientId");
+  const field = text(form, "field");
+  if (field !== "name" && field !== "email" && field !== "phone") return { error: "That detail cannot be changed here." };
+  const result = await attempt(async () => {
+    await updateClientField(clientId, field, text(form, "value"));
     return "Saved.";
   });
   if (result?.error) return result;
@@ -240,6 +305,8 @@ export async function deleteLoginForGood(_previous: FormResult, form: FormData):
 /** Pages that show an assessment's status, refreshed after a change. */
 function refreshStatusPages(form: FormData) {
   revalidatePath("/team");
+  revalidatePath("/team/dashboard", "layout");
+  revalidatePath("/team/coaches", "layout");
   revalidatePath("/team/cohorts", "layout");
   revalidatePath("/team/clients", "layout");
   revalidatePath("/team/report", "layout");
@@ -351,6 +418,8 @@ async function tryChange(run: () => Promise<void>, refresh: () => void): Promise
 
 const statusPages = () => {
   revalidatePath("/team");
+  revalidatePath("/team/dashboard", "layout");
+  revalidatePath("/team/coaches", "layout");
   revalidatePath("/team/cohorts", "layout");
   revalidatePath("/team/clients", "layout");
   revalidatePath("/team/report", "layout");
@@ -393,13 +462,6 @@ export async function putMemberBack(cohortId: string, clientId: string): Promise
 
 const accountsPage = () => revalidatePath("/team/accounts");
 
-/** Sets the report sections open to a coach, for each of their clients at once. */
-export async function saveCoachSections(coachId: string, grid: Record<string, string[]>): Promise<Done> {
-  return tryChange(async () => {
-    for (const [clientId, sections] of Object.entries(grid)) await setOpenSections(coachId, clientId, sections);
-  }, accountsPage);
-}
-
 export async function assignCoachClient(coachId: string, clientId: string): Promise<Done> {
   return tryChange(() => assignCoach(coachId, clientId), accountsPage);
 }
@@ -408,21 +470,18 @@ export async function removeCoachClientNow(coachId: string, clientId: string): P
   return tryChange(() => unassignCoach(coachId, clientId), accountsPage);
 }
 
-/** Undo for removing a client from a coach: assigns them again, with the sections that were open. */
-export async function putCoachClientBack(coachId: string, clientId: string, sections: string[]): Promise<Done> {
-  return tryChange(async () => {
-    await assignCoach(coachId, clientId);
-    if (sections.length) await setOpenSections(coachId, clientId, sections);
-  }, accountsPage);
+/** Undo for removing a client from a coach: assigns them again. */
+export async function putCoachClientBack(coachId: string, clientId: string): Promise<Done> {
+  return tryChange(() => assignCoach(coachId, clientId), accountsPage);
 }
 
 /** Removes a login's access; returns a coach's client assignments, so Undo can put them back. */
-export async function removeAccessNow(userId: string): Promise<Done & { assignments?: { clientId: string; sections: string[] }[] }> {
-  let assignments: { clientId: string; sections: string[] }[] = [];
+export async function removeAccessNow(userId: string): Promise<Done & { assignments?: { clientId: string }[] }> {
+  let assignments: { clientId: string }[] = [];
   const outcome = await tryChange(
     async () => {
       const view = await listAccounts();
-      assignments = view.coachAccess.filter((c) => c.coachId === userId).map((c) => ({ clientId: c.clientId, sections: c.sections }));
+      assignments = view.coachAccess.filter((c) => c.coachId === userId).map((c) => ({ clientId: c.clientId }));
       await removeAccess(userId);
     },
     () => {
@@ -433,15 +492,12 @@ export async function removeAccessNow(userId: string): Promise<Done & { assignme
   return outcome ?? { assignments };
 }
 
-/** Undo for removing access: gives it back, with a coach's clients and open sections. */
-export async function giveAccessBack(userId: string, assignments: { clientId: string; sections: string[] }[]): Promise<Done> {
+/** Undo for removing access: gives it back, with a coach's clients. */
+export async function giveAccessBack(userId: string, assignments: { clientId: string }[]): Promise<Done> {
   return tryChange(
     async () => {
       await restoreAccess(userId);
-      for (const a of assignments) {
-        await assignCoach(userId, a.clientId);
-        if (a.sections.length) await setOpenSections(userId, a.clientId, a.sections);
-      }
+      for (const a of assignments) await assignCoach(userId, a.clientId);
     },
     () => {
       accountsPage();

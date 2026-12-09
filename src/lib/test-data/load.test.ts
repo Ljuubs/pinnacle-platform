@@ -151,14 +151,14 @@ describe("fake test data: load and remove", { skip: skipDatabase }, () => {
     assert.equal(psql(`select count(*) from auth.users where id::text like '5eed%' and coalesce(encrypted_password, '') <> ''`), "0");
   });
 
-  test("coaches see their own cohort's clients and only the sections opened to them", () => {
+  test("coaches see their own cohort's six clients, with full results", () => {
     const coach = (email: string) => psql(`select id from auth.users where email = ${q(email)}`);
     const seen = (email: string) =>
       psqlAs(coach(email), `select count(distinct a.subject_client_id) || '/' || count(distinct s.domain_id)
         from public.assignments a left join public.domain_scores s on s.assignment_id = a.id`);
-    assert.equal(seen("tobias.reyne@example.com"), "6/17"); // all four sections
-    assert.equal(seen("elena.marsh@example.com"), "6/6"); // Attachment (2) and Psychological Health (4)
-    assert.equal(seen("clara.whitfield@example.com"), "6/0"); // none opened
+    for (const email of ["elena.marsh@example.com", "tobias.reyne@example.com", "clara.whitfield@example.com"]) {
+      assert.equal(seen(email), "6/17", email);
+    }
   });
 
   test("a client sees only their own two released reports and their PDFs", () => {
@@ -179,6 +179,12 @@ describe("fake test data: load and remove", { skip: skipDatabase }, () => {
     const cohort = plan.cohorts[0];
     const people = JSON.stringify(cohort.clients.map((c) => ({ client_id: c.id, subject: "Welcome", text: "Hello", html: "<p>Hello</p>" })));
     assert.equal(psqlAs(admin, `select public.queue_custom_emails(${q(template)}, ${q(cohort.id)}, ${q(people)}::jsonb)`), "6");
+    // So do notes and messages about test-data clients, and private messages with a test-data coach.
+    const tobias = psql(`select id from auth.users where email = 'tobias.reyne@example.com'`);
+    const client = plan.cohorts[1].clients[0].id;
+    psqlAs(admin, `select public.add_client_note(${q(client)}, 'First call', 'Notes from the first call.')`);
+    psqlAs(tobias, `select public.send_message(${q(client)}, null, 'About this client.')`);
+    psqlAs(tobias, `select public.send_message(null, ${q(admin)}, 'A private word.')`);
     runFile(path.join(scripts, "remove.sql"));
     psql(`delete from public.email_templates where id = ${q(template)}`);
     assert.deepEqual(counts(), before0);

@@ -124,10 +124,10 @@ describe("cohorts, campaigns, progress and autosave", { skip: skipDatabase }, ()
       [4, 5],
     );
     assert.equal(client(avery, `select answered || '/' || total from public.assessment_progress() where assignment_id = ${q(mine)}`), "2/70");
-    // The Admin sees the progress and, as before, the raw answers; the coach sees progress only.
+    // The Admin and the client's coach see the progress and the raw answers (coaches since 8 Dec 2026).
     assert.equal(as(admin, `select answered from public.assessment_progress() where assignment_id = ${q(mine)}`), "2");
     assert.equal(as(coach, `select answered from public.assessment_progress() where assignment_id = ${q(mine)}`), "2");
-    assert.equal(n(as(coach, "select count(*) from public.answers")), 0);
+    assert.equal(n(as(coach, "select count(*) from public.answers")), 2);
     // Due date visible to the client; cohorts and other members are not.
     assert.equal(client(avery, "select due_on from public.campaigns"), "2027-01-12");
     assert.equal(n(client(avery, "select count(*) from public.cohorts")), 0);

@@ -907,8 +907,8 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   `claude/project-thread-gah9qw`, PR #23): Mike asked for a fuller dashboard
   to browse for errors. Three past cohorts ("Summit March / June /
   September 2026 (fake)") of six invented clients each, and an invented
-  coach per cohort (Elena Marsh: Attachment and Psychological Health
-  opened; Tobias Reyne: all four; Clara Whitfield: none). Every client has
+  coach per cohort (Elena Marsh, Tobias Reyne, Clara Whitfield; since the
+  coach dashboard, 8 Dec 2026, each sees full results). Every client has
   an active login (example.com address, no password; three with two-factor
   on), pre- and post-program assessments submitted (one late client per
   campaign, with reminders), both reports released (real PDFs from the
@@ -922,7 +922,9 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     `scripts/test-data/load.sql`. The page was then removed.
   - Every row's id starts `5eed`. `scripts/test-data/remove.sql` (SQL
     editor) removes it all, with anything later hung off it, and must be
-    run before real client data. Details: `scripts/test-data/README.md`.
+    run before real client data; it also clears notes and messages about
+    test-data clients and added emails sent to their cohorts. Details:
+    `scripts/test-data/README.md`.
   - Tests: `src/lib/test-data/plan.test.ts`, `load.test.ts` (load, what
     each person sees, removal leaves the database as it was).
   - Checked on the live database after loading: 18 clients, 3 cohorts, 36
@@ -1010,7 +1012,172 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   differ. `ResultForm` gained `keep` so an editing form keeps what was
   typed after an error. Checked: 229 tests (5 new database tests), build,
   and a local Supabase run with screenshots in
-  /mnt/project-files/client-details/.
+  /mnt/project-files/client-details/. Merged to main 7 Dec 2026 as PR #26;
+  the live database has the two new tables (checked in Supabase).
+  Follow-up, PR #27 (7 Dec 2026, Mike: clients and logins must read as one
+  record; agreed all four changes): (1) the Login section on a client page
+  sends a login invitation to the email in their Details in one click,
+  and shows "Invitation sent, not yet accepted" or "Has a login"; (2) "Add
+  a client" takes email, phone and a tick box to email a login invitation
+  at once (unticked by default); (3) the Clients list has a Login column
+  (Admins only: No login, Invitation sent, Has a login, Access removed);
+  (4) Create a login lists every client, those without a login first and
+  those with one greyed out, with "+ A new client" at the top; an
+  existing client's login takes the client's own name, and their email
+  fills in. Creating a login for a client with no email in Details saves
+  the login address there. User access links every client login to its
+  client record. Login moved below Coaches and therapists on the client
+  page (Mike: administrative goes last). No database change. Merged 7 Dec
+  2026. PR #28 (merged 7 Dec 2026): a form in a box (Edit details, Add a
+  cohort) closes once saved; on the cohort page only the pressed send
+  button shows "Sending…", in its own style.
+- Ori's two suggestions (8 Dec 2026, Mike agreed), on branch
+  `claude/project-thread-vjw4oz` (PR #30), not yet merged:
+  - Survey: the five answer buttons stay on one fixed line whatever the
+    length of the statement. Every statement sits in the same grid cell
+    (the others invisible), so the space above the buttons is sized for
+    the longest statement; only the words fade in. Checked: the buttons'
+    position is identical for all 70 statements at desktop, tablet and
+    phone widths.
+  - Magazine-style report reader: built, then set aside by Mike (8 Dec
+    2026: "still a lot of work to do here. May not be a good idea after
+    all"). Reports are shown as before. The work in progress is saved on
+    branch `claude/magazine-report-reader-wip` (not for merging): a
+    PDF.js page-by-page reader with a page-turn effect, a full-screen
+    reader for team and clients, "Reading view" and "Book view".
+    Mike's objections to that version: Reading view still scrolls, so
+    scrolling plus arrows is two ways of moving at once; Book view on a
+    laptop is still too small to read. The underlying limit: the
+    report's body text is 8.4 pt, so a whole A4 page on a laptop shows it
+    at about 8 px (comfortable reading needs about 15 px). Any future
+    attempt has to solve that first (for example a reflowing web version
+    of the report, which is a separate decision as the report must match
+    the Evolve PDF).
+- Client page redesign (8 Dec 2026, Mike: too much scrolling, lines of
+  text, underlined links; PR #31, merged 8 Dec
+  2026). The page now uses the whole screen width (Frame `full`): the
+  name with initials and tags (client since, invented person, login
+  state); a row of seven programme steps (joined, pre sent / submitted /
+  released, post sent / submitted / released) that stacks on a phone; a
+  profile panel on the left (contact, cohort, coaches with their open
+  report sections as tags, login, and "Delete this client" in a dialog);
+  the assessments on the right as cards with a progress ring, dates and
+  buttons (Release the report, Open report, Send reminder). Name, email
+  and phone are edited in place: a pencil on hover, click to type, Enter
+  or clicking away saves, Escape cancels (`saveClientField` keeps the
+  other two details and goes through `update_client_details`, so every
+  change is still recorded). The "Edit details" dialog, the changes list
+  and the cohort dates are gone from the page (Mike; the history is still
+  kept in `client_detail_changes`). No database change. Checked against a
+  full local Supabase in a real browser at laptop and phone width, as an
+  Admin and as a coach. Note: a stale `.next` cache once served old CSS
+  locally; a clean build fixed it.
+- Cohorts pages redesign (8 Dec 2026, Mike: plain lines of text, dates
+  and client counts blending together; branch `claude/project-thread-gasuxn`,
+  PR #32, merged 8 Dec 2026). Same visual language
+  as the client page, whole screen width. Cohorts page: four count tiles
+  (under way, upcoming, reports to release, past due date; the last two
+  edged in violet when above zero), a small Active / Past menu (Active:
+  under way, then upcoming soonest first; Past: finished, most recent
+  first; `?show=past`), then the cohorts as cards in one grid.
+  A card shows a phase label, the dates as two calendar leaves, a bar for
+  how far through the programme it is ("Week 6 of 26", "Starts in 9
+  weeks"), members' initials and count, a ring for each assessment (how
+  many completed, reports released), and what is waiting on the team; the
+  whole card opens the cohort. A cohort's page: Programme, Pre-program and
+  Post-program side by side (ring, breakdown, reports released, question
+  set, due date saved in the card; a campaign not set up shows its set-up
+  form in a dashed card), then the clients table in a panel with initials,
+  labels and same-height buttons. Phases come from the dates
+  (`src/lib/campaigns/phase.ts`, tested). No database change. Checked
+  against a full local Supabase in a real browser at laptop, wide screen
+  and phone width, as an Admin; bottoms of side-by-side cards measured
+  equal.
+- Analytics redesign (8 Dec 2026, Mike: no grey explanatory text, no row
+  of cohort links, one strong figure at the top; PR #33, merged 8 Dec
+  2026). One list chooses the group (All cohorts by default); "+ Compare
+  with" adds a second list, and × stops comparing. The choice is kept in
+  the address (`?a=<cohort>&b=<cohort>`; the old `?view=<cohort>` still
+  works). At the top, a panel of headline figures: clients (matched pairs,
+  with a "Small group" tag under 5), domains up (of 17), and the largest
+  rise with its domain. Each section is a white panel; the legend is two
+  tags; "Lower is healthier" is a tag. A comparison shows both groups'
+  figures side by side, then pre, post and change under each group; on a
+  phone only the change. Removed: the intro line, "Based on N clients…",
+  the left-out counts, the formula note, the cohort start date. The view
+  is in `analytics/view.tsx` (drawn from figures alone), the lists in
+  `analytics/group-picker.tsx`. No database change.
+- Clients page redesign (8 Dec 2026, Mike: a boring list of names in grey
+  text, a Report column that did not say which report, and a Login column
+  that does not belong in this view; branch `claude/project-thread-v8br26`,
+  not merged). Same visual language as the client and cohort pages, whole
+  screen width. Four count tiles (clients, awaiting answers, reports to
+  release, past due date). "Needs your attention" is a white panel with a
+  label and a button for each line, and is left out when nothing is
+  waiting; it is grouped by task (Report to release, Past due date,
+  Assessments not yet sent, Invitations not accepted), each under a
+  proper heading with a count (no status labels as headings), and
+  each line has its own columns: client, assessment, cohort, the date that
+  matters (Submitted, Was due, Invited) and a button; Pre-program is a
+  Pinnacle light blue label and Post-program a violet one, cohorts in
+  gray-blue (Mike, 8 Dec 2026:
+  no more facts joined by commas). `needsAttention` now returns the
+  assessment, cohort and date as separate fields. The list is a white panel with a search box, the cohort list
+  and quick filters (All, Report to release, Awaiting answers, No
+  assessment sent, each with its count). Each row: initials, name, cohort
+  as a tag, then a Pre-program and a Post-program column with one label
+  each: Not sent, Sent not started, 32 of 70 answered, Report to release
+  (violet) or Report released (black), with "past due date" in the label
+  when late. A report label opens that report; the rest of the row opens
+  the client. The Login column is gone (Mike's call; it was added on 7 Dec
+  in PR #27, and a client's login still shows on their own page and in
+  User access). `listClients` now returns each client's latest pre and
+  post assessment instead of one "latest" and no longer reads logins. The
+  labels come from `src/lib/campaigns/client-list.ts` (tested). No
+  database change. Checked against a full local Supabase in a real browser
+  at 1280, 1440, 1920 and phone width, as an Admin; edges and row centres
+  measured level.
+
+- Coach and therapist dashboard (8 Dec 2026, branch
+  `claude/project-thread-cvkzgt`, not merged). Mike approved the mock-up
+  (draft PR #34, not to be merged) and answered five questions; he
+  confirmed coaches see only assigned clients and Admins read coaches'
+  conversations about clients.
+  - `supabase/migrations/20261211010000_coach_dashboard.sql`: coaches of a
+    client see all of its results (`can_see_result`), release and withdraw
+    its reports and read the released copy (`can_release_for`); the
+    `coach_sections` table is gone. New tables `client_notes` (subject and
+    note, author's name kept), `conversations` (about one client, or
+    between two team members), `messages` and `conversation_reads`. Notes
+    and messages are written only through `add_client_note` and
+    `send_message`, and are never changed or deleted (trigger). Read-only
+    helpers: `team_directory`, `client_team`, `client_has_login`,
+    `team_activity` (a coach's own, or any coach's for an Admin; never a
+    private conversation between two other people) and
+    `team_member_totals`. `delete_empty_client` now keeps a client the team
+    has written about.
+  - App: `/team/dashboard` (coach home; sign-in sends coaches there),
+    `/team/dashboard/clients/[id]` (one client: steps, assessments with
+    Release / Open report / Send reminder, notes library, conversation,
+    who works with them), `/team/coaches/[id]` and
+    `/team/coaches/[id]/clients/[clientId]` (Admin's view, "Open dashboard"
+    on User access, Coach access tab), `/team/messages` (everyone's
+    conversations, new message to a team member or about a client; Admins
+    have it in their menu too). User access's coach tab lost its
+    report-section tick boxes. Server code `src/lib/server/team.ts`; pure
+    logic (steps, card label, notes paging and search) in
+    `src/lib/team/caseload.ts`, tested.
+  - Tests: 246 pass with a test database (`coach-dashboard.test.ts`: 9 new
+    database tests; release, access and campaign tests updated for the new
+    rule). Checked against a full local Supabase in a real browser (38
+    checks: coach lands on dashboard, notes paging, search, author filter,
+    writing a note, messaging, a coach releasing a report and opening the
+    full PDF and the released copy, private conversations hidden from
+    Admins, another coach's client not found, phone width). Screenshots in
+    the project files, `coach-dashboard/built/`.
+  - Not built (asked for later if wanted): email or on-screen alerts when a
+    message arrives; editing a note (notes are a permanent record); file
+    attachments on notes; booking.
 
 ## Next steps
 
@@ -1023,6 +1190,13 @@ logins (switched off by Mike and checked, 30 Nov 2026).
 
 - Remove the fake test data (`scripts/test-data/remove.sql`) before any
   real client data goes in.
+- Therapy notes (8 Dec 2026): notes and messages may hold sensitive
+  therapeutic information. Before any real client data they need the
+  security specialist's review and the lawyer's view (which privacy laws
+  apply, how long notes are kept, whether clients may ask to see them).
+  Today they are stored like everything else (encrypted at rest by
+  Supabase, readable only through the access rules).
+
 - Real person before the security review (Mike, 6 Dec 2026): Mike's
   colleague Orri Helgason is being set up as a test client with his real
   name and email (the rest invented, by choice). His answers will also be

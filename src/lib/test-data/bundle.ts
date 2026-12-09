@@ -120,7 +120,6 @@ export function coreBundle(plan: TestDataPlan = buildTestDataPlan()): CoreBundle
   const campaigns: Row[] = [];
   const appUsers: Row[] = [];
   const coachClients: Row[] = [];
-  const coachSections: Row[] = [];
   const loginEmails: Row[] = [];
   let loginEmailN = 0;
 
@@ -171,15 +170,6 @@ export function coreBundle(plan: TestDataPlan = buildTestDataPlan()): CoreBundle
       });
       const assignedAt = c.campaigns[0].sentAt - 3600_000;
       coachClients.push({ coach_user_id: c.coach.id, client_id: m.id, assigned_by: ADMIN_PLACEHOLDER, assigned_at: stamp(assignedAt) });
-      for (const s of c.spec.coach.sections) {
-        coachSections.push({
-          coach_user_id: c.coach.id,
-          client_id: m.id,
-          section_id: s,
-          opened_by: ADMIN_PLACEHOLDER,
-          opened_at: stamp(assignedAt + 60_000),
-        });
-      }
     }
   }
 
@@ -231,7 +221,6 @@ export function coreBundle(plan: TestDataPlan = buildTestDataPlan()): CoreBundle
       campaigns,
       app_users: appUsers,
       coach_clients: coachClients,
-      coach_sections: coachSections,
       login_emails: loginEmails,
       assignments,
       domain_scores: scores,

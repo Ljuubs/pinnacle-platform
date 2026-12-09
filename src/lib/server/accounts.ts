@@ -13,7 +13,6 @@ import { loginAdmin, userDatabase } from "./supabase.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export const MIN_PASSWORD_LENGTH = 12;
-export const SECTION_IDS = ["outer-leadership", "inner-leadership", "attachment", "psychological-health"] as const;
 
 export class AccountError extends Error {
   name = "AccountError";
@@ -43,7 +42,6 @@ export interface Account {
 export interface CoachAccess {
   coachId: string;
   clientId: string;
-  sections: string[];
 }
 
 export interface LoginEmailRecord {
@@ -58,8 +56,7 @@ export interface LoginEmailRecord {
 export interface AccountsView {
   /** Everyone, including removed logins. */
   accounts: Account[];
-  clients: { id: string; name: string; hasLogin: boolean }[];
-  sections: { id: string; name: string }[];
+  clients: { id: string; name: string; hasLogin: boolean; email: string | null }[];
   coachAccess: CoachAccess[];
 }
 
@@ -92,12 +89,10 @@ const toAccount = (r: LoginRow): Account => ({
 export async function listAccounts(): Promise<AccountsView> {
   await requireAdmin();
   const db = await userDatabase();
-  const [logins, clients, sections, coachClients, coachSections] = await Promise.all([
+  const [logins, clients, coachClients] = await Promise.all([
     db.rpc("team_logins"),
-    db.from("clients").select("id, display_name").order("display_name"),
-    db.from("sections").select("id, name, position").order("position"),
+    db.from("clients").select("id, display_name, client_details(email)").order("display_name"),
     db.from("coach_clients").select("coach_user_id, client_id"),
-    db.from("coach_sections").select("coach_user_id, client_id, section_id"),
   ]);
   const rows = check(logins, "list the logins") as LoginRow[];
   // A removed client login no longer holds its client: a new login can be made for that client.
@@ -107,27 +102,25 @@ export async function listAccounts(): Promise<AccountsView> {
       .map((r) => r.client_id)
       .filter(Boolean),
   );
-  const opened = check(coachSections, "load the opened sections") as {
-    coach_user_id: string;
-    client_id: string;
-    section_id: string;
-  }[];
   return {
     accounts: rows.map(toAccount),
-    clients: (check(clients, "load the clients") as { id: string; display_name: string }[]).map((c) => ({
+    clients: (
+      check(clients, "load the clients") as unknown as {
+        id: string;
+        display_name: string;
+        client_details: { email: string | null } | { email: string | null }[] | null;
+      }[]
+    ).map((c) => ({
       id: c.id,
       name: c.display_name,
       hasLogin: withLogin.has(c.id),
+      email: (Array.isArray(c.client_details) ? c.client_details[0] : c.client_details)?.email ?? null,
     })),
-    sections: check(sections, "load the sections") as { id: string; name: string }[],
     coachAccess: (
       check(coachClients, "load the coach assignments") as { coach_user_id: string; client_id: string }[]
     ).map((c) => ({
       coachId: c.coach_user_id,
       clientId: c.client_id,
-      sections: opened
-        .filter((s) => s.coach_user_id === c.coach_user_id && s.client_id === c.client_id)
-        .map((s) => s.section_id),
     })),
   };
 }
@@ -209,6 +202,9 @@ export async function createAccount(input: NewAccount): Promise<string> {
 
   const db = await userDatabase();
   let clientId: string | null = null;
+  // An existing client's login carries the client's own name.
+  let loginName = name;
+  let existing: { email: string | null; phone: string | null } | null = null;
   if (input.role === "client") {
     if (input.client === "new") {
       const created = await db.from("clients").insert({ display_name: name }).select("id").single();
@@ -216,6 +212,19 @@ export async function createAccount(input: NewAccount): Promise<string> {
       clientId = created.data.id as string;
     } else if (UUID.test(input.client)) {
       clientId = input.client;
+      const client = await db
+        .from("clients")
+        .select("display_name, client_details(email, phone)")
+        .eq("id", clientId)
+        .maybeSingle();
+      if (client.error) throw new Error(`Could not load the client: ${client.error.message}`);
+      if (!client.data) throw new AccountError("Please choose which client this login is for.");
+      const row = client.data as unknown as {
+        display_name: string;
+        client_details: { email: string | null; phone: string | null } | { email: string | null; phone: string | null }[] | null;
+      };
+      loginName = row.display_name;
+      existing = (Array.isArray(row.client_details) ? row.client_details[0] : row.client_details) ?? null;
     } else {
       throw new AccountError("Please choose which client this login is for.");
     }
@@ -223,7 +232,7 @@ export async function createAccount(input: NewAccount): Promise<string> {
 
   const invite = await db
     .from("account_invites")
-    .insert({ email, role: input.role, display_name: name, client_id: clientId, created_by: session.userId });
+    .insert({ email, role: input.role, display_name: loginName, client_id: clientId, created_by: session.userId });
   if (invite.error) {
     if (invite.error.code === "23505")
       throw new AccountError("That email address or client already has a login being set up.");
@@ -241,6 +250,17 @@ export async function createAccount(input: NewAccount): Promise<string> {
       );
     }
     throw new AccountError(`Supabase did not create the login: ${created.error.message}`);
+  }
+  // A client with no email in their details gets the login's address there,
+  // so the client record and the login agree (recorded like any change).
+  if (clientId && !existing?.email) {
+    const saved = await db.rpc("update_client_details", {
+      p_client_id: clientId,
+      p_name: loginName,
+      p_email: email,
+      p_phone: existing?.phone ?? "",
+    });
+    if (saved.error) throw new Error(`Could not save the client's email: ${saved.error.message}`);
   }
   if (!byInvitation) return "Login created. Share the email address and password with them privately.";
 
@@ -348,7 +368,7 @@ export async function assignCoach(coachId: string, clientId: string): Promise<vo
     throw new Error(`Could not assign the client: ${result.error.message}`);
 }
 
-/** Takes the client away from the coach; the sections opened to them for that client close too. */
+/** Takes the client away from the coach. */
 export async function unassignCoach(coachId: string, clientId: string): Promise<void> {
   await requireAdmin();
   ids(coachId, clientId);
@@ -357,29 +377,3 @@ export async function unassignCoach(coachId: string, clientId: string): Promise<
   if (result.error) throw new Error(`Could not remove the client: ${result.error.message}`);
 }
 
-/** Sets exactly which report sections are open to a coach for one client. */
-export async function setOpenSections(coachId: string, clientId: string, sections: string[]): Promise<void> {
-  const session = await requireAdmin();
-  ids(coachId, clientId);
-  const wanted = SECTION_IDS.filter((s) => sections.includes(s));
-  const db = await userDatabase();
-  const closing = await db
-    .from("coach_sections")
-    .delete()
-    .eq("coach_user_id", coachId)
-    .eq("client_id", clientId)
-    .not("section_id", "in", `(${wanted.length ? wanted.join(",") : "none"})`);
-  if (closing.error) throw new Error(`Could not close sections: ${closing.error.message}`);
-  if (wanted.length) {
-    const opening = await db.from("coach_sections").upsert(
-      wanted.map((section_id) => ({
-        coach_user_id: coachId,
-        client_id: clientId,
-        section_id,
-        opened_by: session.userId,
-      })),
-      { onConflict: "coach_user_id,client_id,section_id", ignoreDuplicates: true },
-    );
-    if (opening.error) throw new Error(`Could not open sections: ${opening.error.message}`);
-  }
-}

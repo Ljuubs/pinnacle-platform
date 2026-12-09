@@ -19,13 +19,14 @@ begin;
 do $$
 declare
   v_tables text[] := array['email_outbox', 'report_releases', 'domain_scores', 'answers', 'assignments', 'campaigns',
-    'cohort_members', 'cohorts', 'coach_sections', 'coach_clients', 'login_emails', 'removed_access', 'app_users',
+    'cohort_members', 'cohorts', 'client_notes', 'conversation_reads', 'messages', 'conversations', 'coach_clients', 'login_emails', 'removed_access', 'app_users',
     'account_invites', 'clients'];
   t text;
   v_clients uuid[];
   v_users uuid[];
   v_cohorts uuid[];
   v_assignments uuid[];
+  v_conversations uuid[];
 begin
   select coalesce(array_agg(id), '{}') into v_clients from public.clients where id::text like '5eed%';
   -- The test-data logins, and any login made later for a test-data client.
@@ -52,7 +53,15 @@ begin
   delete from public.campaigns where cohort_id = any (v_cohorts);
   delete from public.cohort_members where cohort_id = any (v_cohorts) or client_id = any (v_clients);
   delete from public.cohorts where id = any (v_cohorts);
-  delete from public.coach_sections where client_id = any (v_clients) or coach_user_id = any (v_users);
+  -- Notes and messages about test-data clients, and private conversations
+  -- with a test-data login. (Notes and messages a test-data coach wrote
+  -- about other clients stay; they keep the writer's name.)
+  delete from public.client_notes where client_id = any (v_clients);
+  select coalesce(array_agg(id), '{}') into v_conversations from public.conversations
+  where client_id = any (v_clients) or member_a = any (v_users) or member_b = any (v_users);
+  delete from public.conversation_reads where conversation_id = any (v_conversations);
+  delete from public.messages where conversation_id = any (v_conversations);
+  delete from public.conversations where id = any (v_conversations);
   delete from public.coach_clients where client_id = any (v_clients) or coach_user_id = any (v_users);
   delete from public.login_emails where id::text like '5eed%' or to_user_id = any (v_users);
   delete from public.removed_access where user_id = any (v_users) or client_id = any (v_clients);

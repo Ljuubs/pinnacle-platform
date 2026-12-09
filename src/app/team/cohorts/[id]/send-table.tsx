@@ -56,6 +56,8 @@ export function SendTable({
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [result, setResult] = useState<FormResult>(null);
   const [pending, startTransition] = useTransition();
+  // Which campaign is being sent, so only its button shows "Sending…".
+  const [sending, setSending] = useState<number | null>(null);
   const [asking, setAsking] = useState<{ campaign: number; again: string[]; done: string[]; fresh: number } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -75,6 +77,7 @@ export function SendTable({
     form.set("cohortId", cohortId);
     form.set("campaignId", campaigns[campaign].id);
     for (const id of ticked) form.append("clientId", id);
+    setSending(campaign);
     startTransition(async () => {
       const outcome = await sendToChosen(null, form);
       setResult(outcome);
@@ -142,17 +145,20 @@ export function SendTable({
       {canSend && ticked.size > 0 && (
         <div className="send-bar mb-6 flex flex-wrap items-center gap-3" role="region" aria-label="Send to the selected clients">
           <span className="mr-2 text-sm">{clients(ticked.size)} selected</span>
-          {campaigns.map((k, i) => (
-            <button
-              key={k.id}
-              type="button"
-              disabled={pending}
-              className={i === campaigns.length - 1 ? "button" : "button-quiet"}
-              onClick={() => ask(i)}
-            >
-              {pending ? "Sending…" : `Send ${k.label.toLowerCase()} assessment to ${clients(ticked.size)}`}
-            </button>
-          ))}
+          {campaigns.map((k, i) =>
+            pending && sending !== i ? null : (
+              <button
+                key={k.id}
+                type="button"
+                disabled={pending}
+                aria-busy={pending}
+                className={`${i === campaigns.length - 1 ? "button" : "button-quiet"} disabled:opacity-100`}
+                onClick={() => ask(i)}
+              >
+                {pending ? "Sending…" : `Send ${k.label.toLowerCase()} assessment to ${clients(ticked.size)}`}
+              </button>
+            ),
+          )}
           <button type="button" className="link text-sm" onClick={() => setTicked(new Set())}>
             Clear selection
           </button>

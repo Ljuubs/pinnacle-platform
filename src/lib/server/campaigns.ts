@@ -7,7 +7,7 @@
 
 import "server-only";
 
-import { longDate, parseDate, stageOf, tally, type Progress, type Stage, type Tally } from "../campaigns/status.ts";
+import { parseDate, stageOf, tally, type Progress, type Stage, type Tally } from "../campaigns/status.ts";
 import { deliverPendingEmails } from "./email.ts";
 import { requireAdmin, requireTeam, type Role } from "./session.ts";
 import { loginAdmin, userDatabase } from "./supabase.ts";
@@ -63,7 +63,7 @@ interface Extras {
  * How far each visible assessment has got, by assessment id, with when its
  * report was released and when the client was last emailed (build step 6).
  */
-async function progressById(db: SupabaseClient): Promise<Map<string, ProgressRow & Extras>> {
+export async function progressById(db: SupabaseClient): Promise<Map<string, ProgressRow & Extras>> {
   const [progress, releases, emails] = await Promise.all([
     db.rpc("assessment_progress"),
     db.from("report_releases").select("assignment_id, released_at").is("withdrawn_at", null),
@@ -98,7 +98,7 @@ async function progressById(db: SupabaseClient): Promise<Map<string, ProgressRow
   );
 }
 
-interface AssignmentRow {
+export interface AssignmentRow {
   id: string;
   kind: Kind;
   subject_client_id: string;
@@ -117,6 +117,8 @@ export interface AssessmentStatus extends Stage {
   total: number;
   lastSavedAt: string | null;
   submitted: boolean;
+  /** When it was submitted (null if not yet). */
+  submittedAt: string | null;
   /** When the report was released to the client (null if not, or withdrawn). */
   releasedAt: string | null;
   /** When the client was last emailed an invitation or a reminder (team only; null if never). */
@@ -124,7 +126,7 @@ export interface AssessmentStatus extends Stage {
   lastRemindedAt: string | null;
 }
 
-function status(a: AssignmentRow, p: (ProgressRow & Extras) | undefined, dueOn: string | null): AssessmentStatus {
+export function status(a: AssignmentRow, p: (ProgressRow & Extras) | undefined, dueOn: string | null): AssessmentStatus {
   const progress: Progress = {
     completedAt: a.completed_at,
     answered: p?.answered ?? 0,
@@ -142,6 +144,7 @@ function status(a: AssignmentRow, p: (ProgressRow & Extras) | undefined, dueOn: 
     total: progress.total,
     lastSavedAt: progress.lastSavedAt,
     submitted: a.completed_at !== null,
+    submittedAt: a.completed_at,
     releasedAt: p?.releasedAt ?? null,
     lastInvitedAt: p?.lastInvitedAt ?? null,
     lastRemindedAt: p?.lastRemindedAt ?? null,
@@ -156,7 +159,22 @@ export interface CohortSummary {
   startsOn: string;
   endsOn: string | null;
   members: number;
-  campaigns: { id: string; kind: Kind; dueOn: string | null; tally: Tally }[];
+  /** The members' names this viewer may see, alphabetical (for the initials on the cohort's card). */
+  memberNames: string[];
+  campaigns: CohortCampaignSummary[];
+}
+
+export interface CohortCampaignSummary {
+  id: string;
+  kind: Kind;
+  dueOn: string | null;
+  tally: Tally;
+  /** Reports released to the client (and not withdrawn). */
+  released: number;
+  /** Submitted, report not yet released. */
+  toRelease: number;
+  /** Sent, not submitted, past the due date. */
+  overdue: number;
 }
 
 interface CohortRow {
@@ -164,7 +182,7 @@ interface CohortRow {
   name: string;
   starts_on: string;
   ends_on: string | null;
-  cohort_members: { client_id: string }[];
+  cohort_members: { client_id: string; clients: { display_name: string } | null }[];
   campaigns: { id: string; kind: Kind; due_on: string | null }[];
 }
 
@@ -175,7 +193,7 @@ export async function listCohorts(): Promise<CohortSummary[]> {
   const [cohorts, assignments, progress] = await Promise.all([
     db
       .from("cohorts")
-      .select("id, name, starts_on, ends_on, cohort_members(client_id), campaigns(id, kind, due_on)")
+      .select("id, name, starts_on, ends_on, cohort_members(client_id, clients(display_name)), campaigns(id, kind, due_on)")
       .order("starts_on", { ascending: false }),
     db
       .from("assignments")
@@ -184,20 +202,29 @@ export async function listCohorts(): Promise<CohortSummary[]> {
     progressById(db),
   ]);
   const rows = check(assignments, "load the assessments") as AssignmentRow[];
-  return (check(cohorts, "load the cohorts") as CohortRow[]).map((c) => ({
+  return (check(cohorts, "load the cohorts") as unknown as CohortRow[]).map((c) => ({
     id: c.id,
     name: c.name,
     startsOn: c.starts_on,
     endsOn: c.ends_on,
     members: c.cohort_members.length,
+    memberNames: c.cohort_members
+      .flatMap((m) => (m.clients ? [m.clients.display_name] : []))
+      .sort((x, y) => x.localeCompare(y)),
     campaigns: [...c.campaigns]
       .sort((x, y) => (x.kind === y.kind ? 0 : x.kind === "pre" ? -1 : 1))
-      .map((k) => ({
-        id: k.id,
-        kind: k.kind,
-        dueOn: k.due_on,
-        tally: tally(rows.filter((a) => a.campaign_id === k.id).map((a) => status(a, progress.get(a.id), k.due_on))),
-      })),
+      .map((k) => {
+        const list = rows.filter((a) => a.campaign_id === k.id).map((a) => status(a, progress.get(a.id), k.due_on));
+        return {
+          id: k.id,
+          kind: k.kind,
+          dueOn: k.due_on,
+          tally: tally(list),
+          released: list.filter((a) => a.releasedAt).length,
+          toRelease: list.filter((a) => a.submitted && !a.releasedAt).length,
+          overdue: list.filter((a) => a.overdue).length,
+        };
+      }),
   }));
 }
 
@@ -469,17 +496,16 @@ export interface ClientListItem {
   id: string;
   name: string;
   cohorts: string[];
-  /** The most recent assessment's status, if any. */
-  latest: AssessmentStatus | null;
-  /** The most recent assessment's report: released to the client, or submitted and waiting for release. */
-  report: "released" | "waiting" | null;
+  /** The most recent pre-program and post-program assessment, if any; each carries its report's release. */
+  pre: AssessmentStatus | null;
+  post: AssessmentStatus | null;
 }
 
 /** Clients this team member may see (all for an Admin, assigned ones for a coach), with where each stands. */
 export async function listClients(): Promise<ClientListItem[]> {
   await requireTeam();
   const db = await userDatabase();
-  const [clients, assignments, progress, campaigns, releases] = await Promise.all([
+  const [clients, assignments, progress, campaigns] = await Promise.all([
     db.from("clients").select("id, display_name, cohort_members(cohorts(name))").order("display_name"),
     db
       .from("assignments")
@@ -487,33 +513,28 @@ export async function listClients(): Promise<ClientListItem[]> {
       .order("created_at", { ascending: false }),
     progressById(db),
     db.from("campaigns").select("id, due_on"),
-    db.from("report_releases").select("assignment_id").is("withdrawn_at", null),
   ]);
-  const released = new Set(
-    (check(releases, "load the releases") as { assignment_id: string }[]).map((r) => r.assignment_id),
-  );
   const dueOf = new Map(
     (check(campaigns, "load the campaigns") as { id: string; due_on: string | null }[]).map((k) => [k.id, k.due_on]),
   );
   const rows = check(assignments, "load the assessments") as AssignmentRow[];
+  const latest = (clientId: string, kind: Kind) => {
+    const a = rows.find((r) => r.subject_client_id === clientId && r.kind === kind);
+    return a ? status(a, progress.get(a.id), a.campaign_id ? (dueOf.get(a.campaign_id) ?? null) : null) : null;
+  };
   return (
     check(clients, "load the clients") as unknown as {
       id: string;
       display_name: string;
       cohort_members: { cohorts: { name: string } }[];
     }[]
-  ).map((c) => {
-    const latest = rows.find((a) => a.subject_client_id === c.id);
-    return {
-      id: c.id,
-      name: c.display_name,
-      cohorts: c.cohort_members.map((m) => m.cohorts.name).sort(),
-      latest: latest
-        ? status(latest, progress.get(latest.id), latest.campaign_id ? (dueOf.get(latest.campaign_id) ?? null) : null)
-        : null,
-      report: !latest ? null : released.has(latest.id) ? "released" : latest.completed_at ? "waiting" : null,
-    };
-  });
+  ).map((c) => ({
+    id: c.id,
+    name: c.display_name,
+    cohorts: c.cohort_members.map((m) => m.cohorts.name).sort(),
+    pre: latest(c.id, "pre"),
+    post: latest(c.id, "post"),
+  }));
 }
 
 /** Admins only: adds an invented client (no login; create one on the logins page). */
@@ -553,6 +574,29 @@ export async function updateClientDetails(
 }
 
 /**
+ * Admins only: changes one of a client's details (name, email or phone),
+ * keeping the other two as they are. Used by editing in place on the client
+ * page; the change is recorded like any other (update_client_details).
+ */
+export async function updateClientField(clientId: string, field: "name" | "email" | "phone", value: string): Promise<void> {
+  id(clientId, "client");
+  const db = await userDatabase();
+  const [client, details] = await Promise.all([
+    db.from("clients").select("display_name").eq("id", clientId).maybeSingle(),
+    db.from("client_details").select("email, phone").eq("client_id", clientId).maybeSingle(),
+  ]);
+  if (client.error) throw new Error(`Could not load the client: ${client.error.message}`);
+  if (!client.data) throw new CampaignError("There is no such client.");
+  if (details.error) throw new Error(`Could not load the client's details: ${details.error.message}`);
+  const now = {
+    name: (client.data as { display_name: string }).display_name,
+    email: (details.data as { email: string | null } | null)?.email ?? "",
+    phone: (details.data as { phone: string | null } | null)?.phone ?? "",
+  };
+  await updateClientDetails(clientId, { ...now, [field]: value });
+}
+
+/**
  * Admins only: deletes a client profile made by mistake, with its login.
  * The database refuses once any answer has been saved or a report released.
  */
@@ -574,10 +618,12 @@ export interface ClientHub {
   isFake: boolean;
   addedAt: string;
   cohorts: { id: string; name: string; startsOn: string; endsOn: string | null }[];
-  assessments: (AssessmentStatus & { campaignLabel: string | null; dueOn: string | null })[];
+  assessments: (AssessmentStatus & { campaignLabel: string | null; cohortId: string | null; dueOn: string | null })[];
   /** Admins only (null for coaches): the client's login, and the coaches who work with them. */
-  login: { userId: string; email: string; twoFactor: boolean } | null | undefined;
-  coaches: { name: string; sections: string[] }[] | undefined;
+  login: { userId: string; email: string; twoFactor: boolean; state: "invited" | "active" } | null | undefined;
+  coaches: { name: string }[] | undefined;
+  /** Whether the client has a login, so a released report reaches them. */
+  hasLogin: boolean;
   /** Name, email and phone (Admins, and coaches for their own clients). */
   details: { email: string | null; phone: string | null };
   /** Admins only (undefined for coaches): every change to the details, newest first. */
@@ -614,24 +660,21 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
     cohort_members: { cohorts: { id: string; name: string; starts_on: string; ends_on: string | null } }[];
   };
 
-  const [assignments, progress, campaigns, users, coachClients, coachSections, sections, details, history] = await Promise.all([
+  const [assignments, progress, campaigns, users, coachClients, hasLogin, details, history] = await Promise.all([
     db
       .from("assignments")
       .select("id, kind, subject_client_id, campaign_id, created_at, completed_at")
       .eq("subject_client_id", clientId)
       .order("created_at", { ascending: false }),
     progressById(db),
-    db.from("campaigns").select("id, kind, due_on, cohorts(name)"),
+    db.from("campaigns").select("id, kind, due_on, cohort_id, cohorts(name)"),
     isAdmin
       ? db.from("app_users").select("user_id, role, display_name, client_id")
       : Promise.resolve({ data: [], error: null }),
     isAdmin
       ? db.from("coach_clients").select("coach_user_id").eq("client_id", clientId)
       : Promise.resolve({ data: [], error: null }),
-    isAdmin
-      ? db.from("coach_sections").select("coach_user_id, section_id").eq("client_id", clientId)
-      : Promise.resolve({ data: [], error: null }),
-    db.from("sections").select("id, name, position").order("position"),
+    db.rpc("client_has_login", { p_client_id: clientId }),
     db.from("client_details").select("email, phone").eq("client_id", clientId).maybeSingle(),
     isAdmin
       ? db
@@ -649,6 +692,7 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
         id: string;
         kind: Kind;
         due_on: string | null;
+        cohort_id: string;
         cohorts: { name: string };
       }[]
     ).map((k) => [k.id, k]),
@@ -674,19 +718,13 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
         userId: own.user_id,
         email: user.data.user?.email ?? "",
         twoFactor: (factors.data?.factors ?? []).some((f) => f.status === "verified"),
+        state: user.data.user?.email_confirmed_at ? "active" : "invited",
       };
     } else {
       login = null;
     }
-    const sectionName = new Map(
-      (check(sections, "load the sections") as { id: string; name: string }[]).map((s) => [s.id, s.name]),
-    );
-    const opened = check(coachSections, "load the opened sections") as { coach_user_id: string; section_id: string }[];
     coaches = (check(coachClients, "load the coaches") as { coach_user_id: string }[]).map((k) => ({
       name: userRows.find((u) => u.user_id === k.coach_user_id)?.display_name ?? "Unknown",
-      sections: opened
-        .filter((s) => s.coach_user_id === k.coach_user_id)
-        .map((s) => sectionName.get(s.section_id) ?? s.section_id),
     }));
   }
 
@@ -728,11 +766,13 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
       return {
         ...status(a, progress.get(a.id), k?.due_on ?? null),
         campaignLabel: k ? k.cohorts.name : null,
+        cohortId: k?.cohort_id ?? null,
         dueOn: k?.due_on ?? null,
       };
     }),
     login,
     coaches,
+    hasLogin: hasLogin.data === true,
   };
 }
 
@@ -742,8 +782,12 @@ export interface AttentionItem {
   kind: "release" | "overdue" | "not-sent";
   clientId: string;
   clientName: string;
-  /** The cohort and assessment it is about, such as "Summit March 2027 (fake), pre-program". */
-  about: string;
+  /** Which assessment it is about. */
+  assessment: Kind;
+  /** The cohort it was sent through (null for an assessment sent outside a cohort). */
+  cohort: string | null;
+  /** The date that matters: submitted (release), due (overdue); null for not sent. */
+  date: string | null;
   /** Where to act on it. */
   href: string;
 }
@@ -785,15 +829,21 @@ export async function needsAttention(): Promise<AttentionItem[]> {
     completed_at: string | null;
   }[];
   const released = new Set((check(releases, "load the releases") as { assignment_id: string }[]).map((r) => r.assignment_id));
-  const label = (kind: Kind) => (kind === "pre" ? "pre-program" : "post-program");
   const items: AttentionItem[] = [];
 
   for (const a of rows) {
     const campaign = a.campaign_id ? campaignOf.get(a.campaign_id) : undefined;
     const clientName = nameOf.get(a.subject_client_id) ?? "Client";
-    const about = campaign ? `${campaign.cohorts.name}, ${label(a.kind)}` : `${label(a.kind)} assessment`;
+    const about = { assessment: a.kind, cohort: campaign?.cohorts.name ?? null };
     if (a.completed_at && !released.has(a.id) && a.respondent_client_id === a.subject_client_id)
-      items.push({ kind: "release", clientId: a.subject_client_id, clientName, about, href: `/team/report/${a.id}` });
+      items.push({
+        kind: "release",
+        clientId: a.subject_client_id,
+        clientName,
+        ...about,
+        date: a.completed_at,
+        href: `/team/report/${a.id}`,
+      });
     else if (
       !a.completed_at &&
       stageOf({ completedAt: null, answered: 0, total: 0, lastSavedAt: null }, campaign?.due_on ?? null).overdue
@@ -802,7 +852,8 @@ export async function needsAttention(): Promise<AttentionItem[]> {
         kind: "overdue",
         clientId: a.subject_client_id,
         clientName,
-        about: `${about}, due ${longDate(campaign!.due_on!)}`,
+        ...about,
+        date: campaign!.due_on,
         href: campaign ? `/team/cohorts/${campaign.cohort_id}` : `/team/clients/${a.subject_client_id}`,
       });
   }
@@ -814,7 +865,9 @@ export async function needsAttention(): Promise<AttentionItem[]> {
         kind: "not-sent",
         clientId: m.client_id,
         clientName: nameOf.get(m.client_id) ?? "Client",
-        about: `${campaign.cohorts.name}, ${label(campaign.kind)}`,
+        assessment: campaign.kind,
+        cohort: campaign.cohorts.name,
+        date: null,
         href: `/team/cohorts/${campaign.cohort_id}`,
       });
     }

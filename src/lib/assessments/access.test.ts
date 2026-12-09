@@ -91,43 +91,29 @@ describe("logins and access rules", { skip: skipDatabase }, () => {
     assert.equal(count(coach, "questions"), 70);
   });
 
-  test("a coach assigned a client sees that client and their assessments, but no results until a section is opened", () => {
+  test("a coach assigned a client sees that client, their assessments and all their results (Mike, 8 Dec 2026)", () => {
     as(admin, `insert into public.coach_clients (coach_user_id, client_id, assigned_by) values (${q(coach)}, ${q(averyClient)}, ${q(admin)})`);
     assert.equal(as(coach, "select display_name from public.clients"), "Avery Fairbrook (fake)");
     assert.equal(as(coach, "select id from public.assignments"), averyAssessment);
-    assert.equal(count(coach, "domain_scores"), 0);
-    assert.equal(count(coach, "answers"), 0);
-    assert.equal(count(otherCoach, "clients"), 0);
-  });
-
-  test("opening one report section shows the coach that section's scores and answers, and nothing else", () => {
-    as(admin, `insert into public.coach_sections (coach_user_id, client_id, section_id, opened_by) values (${q(coach)}, ${q(averyClient)}, 'attachment', ${q(admin)})`);
-    const domains = n(psql("select count(*) from public.domains where section_id = 'attachment'"));
-    const questions = n(psql("select count(*) from public.questions q join public.domains d on d.id = q.domain_id where d.section_id = 'attachment'"));
-    assert.ok(domains > 0 && questions > 0);
-    assert.equal(count(coach, "domain_scores"), domains);
-    assert.equal(count(coach, "answers"), questions);
-    assert.equal(
-      n(as(coach, "select count(*) from public.domain_scores s join public.domains d on d.id = s.domain_id where d.section_id <> 'attachment'")),
-      0,
-    );
+    assert.equal(count(coach, "domain_scores"), 17);
+    assert.equal(count(coach, "answers"), 70);
     // Only for that client: Jordan's results stay hidden.
     assert.equal(n(as(coach, `select count(*) from public.domain_scores where assignment_id = ${q(jordanAssessment)}`)), 0);
+    assert.equal(count(otherCoach, "clients"), 0);
+    assert.equal(count(otherCoach, "domain_scores"), 0);
   });
 
-  test("taking a coach off a client closes their sections too", () => {
-    as(admin, `insert into public.coach_clients (coach_user_id, client_id, assigned_by) values (${q(otherCoach)}, ${q(jordanClient)}, ${q(admin)});
-      insert into public.coach_sections (coach_user_id, client_id, section_id, opened_by) values (${q(otherCoach)}, ${q(jordanClient)}, 'outer-leadership', ${q(admin)})`);
-    assert.ok(count(otherCoach, "domain_scores") > 0);
+  test("taking a coach off a client hides that client's results again", () => {
+    as(admin, `insert into public.coach_clients (coach_user_id, client_id, assigned_by) values (${q(otherCoach)}, ${q(jordanClient)}, ${q(admin)})`);
+    assert.equal(count(otherCoach, "domain_scores"), 17);
     as(admin, `delete from public.coach_clients where coach_user_id = ${q(otherCoach)}`);
     assert.equal(count(otherCoach, "clients"), 0);
     assert.equal(count(otherCoach, "domain_scores"), 0);
-    assert.equal(n(psql(`select count(*) from public.coach_sections where coach_user_id = ${q(otherCoach)}`)), 0);
+    assert.equal(count(otherCoach, "answers"), 0);
   });
 
-  test("coaches cannot give themselves clients or sections, or manage logins", () => {
+  test("coaches cannot give themselves clients or manage logins", () => {
     assert.throws(() => as(coach, `insert into public.coach_clients (coach_user_id, client_id, assigned_by) values (${q(coach)}, ${q(jordanClient)}, ${q(coach)})`), /row-level security/);
-    assert.throws(() => as(coach, `insert into public.coach_sections (coach_user_id, client_id, section_id, opened_by) values (${q(coach)}, ${q(averyClient)}, 'psychological-health', ${q(coach)})`), /row-level security/);
     assert.throws(() => as(coach, `insert into public.account_invites (email, role, display_name, created_by) values ('x@example.com', 'admin', 'X', ${q(coach)})`), /row-level security/);
     assert.throws(() => as(coach, "insert into public.clients (display_name) values ('Extra (fake)')"), /row-level security/);
     assert.equal(as(coach, "select count(*) from public.app_users"), "1");
@@ -148,7 +134,7 @@ describe("logins and access rules", { skip: skipDatabase }, () => {
     assert.equal(as(avery, "select display_name from public.clients", "aal1"), "Avery Fairbrook (fake)");
     assert.equal(as(avery, "select id from public.assignments", "aal1"), averyAssessment);
     assert.equal(count(avery, "questions", "aal1"), 70);
-    for (const table of ["narratives", "domain_scores", "answers", "coach_clients", "coach_sections", "account_invites"]) {
+    for (const table of ["narratives", "domain_scores", "answers", "coach_clients", "account_invites"]) {
       assert.equal(count(avery, table, "aal1"), 0, table);
     }
     assert.equal(as(avery, "select count(*) from public.app_users", "aal1"), "1");

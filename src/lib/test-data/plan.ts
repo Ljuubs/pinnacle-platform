@@ -176,7 +176,7 @@ interface CohortSpec {
   postDue: string;
   /** How much the group's scores move between pre and post, on the 1 to 5 scale. */
   effect: number;
-  coach: { name: string; email: string; sections: string[] };
+  coach: { name: string; email: string };
   clients: [string, string][];
 }
 
@@ -191,7 +191,7 @@ const COHORTS: CohortSpec[] = [
     postSent: "2026-04-27",
     postDue: "2026-05-15",
     effect: 0.55,
-    coach: { name: "Elena Marsh (fake)", email: "elena.marsh@example.com", sections: ["attachment", "psychological-health"] },
+    coach: { name: "Elena Marsh (fake)", email: "elena.marsh@example.com" },
     clients: [
       ["Imogen", "Ashdale"],
       ["Marcus", "Thorne-Ellis"],
@@ -211,11 +211,7 @@ const COHORTS: CohortSpec[] = [
     postSent: "2026-07-20",
     postDue: "2026-08-07",
     effect: 0.35,
-    coach: {
-      name: "Tobias Reyne (fake)",
-      email: "tobias.reyne@example.com",
-      sections: ["outer-leadership", "inner-leadership", "attachment", "psychological-health"],
-    },
+    coach: { name: "Tobias Reyne (fake)", email: "tobias.reyne@example.com" },
     clients: [
       ["Eleanor", "Whitcombe"],
       ["Rafael", "Quintero"],
@@ -235,7 +231,7 @@ const COHORTS: CohortSpec[] = [
     postSent: "2026-10-26",
     postDue: "2026-11-13",
     effect: 0.65,
-    coach: { name: "Clara Whitfield (fake)", email: "clara.whitfield@example.com", sections: [] },
+    coach: { name: "Clara Whitfield (fake)", email: "clara.whitfield@example.com" },
     clients: [
       ["Beatrix", "Holloway"],
       ["Kenji", "Arakawa-Moss"],
