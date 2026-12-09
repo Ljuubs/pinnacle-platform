@@ -561,6 +561,23 @@ export async function updateClientDetails(
   id(clientId, "client");
   if (!values.name.trim()) throw new CampaignError("Please give the client's name.");
   const db = await userDatabase();
+  // One address per client (audit, 9 Dec 2026): when the client has a login,
+  // its own address changes too, so emails and signing in use the address
+  // shown on the client page. The login changes first; if saving the details
+  // then fails, the login is put back.
+  const email = values.email.trim().toLowerCase();
+  const login = check(await db.rpc("client_login", { p_client_id: clientId }), "find the client's login") as {
+    user_id: string;
+    email: string;
+  }[];
+  const moveLogin = login[0] && email && login[0].email !== email ? login[0] : null;
+  if (moveLogin) {
+    const taken = await db.rpc("email_has_other_login", { p_email: email, p_user_id: moveLogin.user_id });
+    if (taken.error) throw new Error(`Could not check the email address: ${taken.error.message}`);
+    if (taken.data === true) throw new CampaignError("Another login already uses that email address.");
+    const moved = await loginAdmin().updateUserById(moveLogin.user_id, { email, email_confirm: true });
+    if (moved.error) throw new CampaignError(`The login's email could not be changed: ${moved.error.message}`);
+  }
   const { error } = await db.rpc("update_client_details", {
     p_client_id: clientId,
     p_name: values.name,
@@ -568,6 +585,7 @@ export async function updateClientDetails(
     p_phone: values.phone,
   });
   if (error) {
+    if (moveLogin) await loginAdmin().updateUserById(moveLogin.user_id, { email: moveLogin.email, email_confirm: true });
     if (error.code === "P0001") throw new CampaignError(error.message);
     throw new Error(`Could not save the client's details: ${error.message}`);
   }

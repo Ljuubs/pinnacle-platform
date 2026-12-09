@@ -200,7 +200,7 @@ function SetUpCard({ cohort, kind, isAdmin }: { cohort: CohortView; kind: "pre" 
 
 // ---------------------------------------------------------------- clients
 
-function Cell({ a, cohortId, isAdmin, label }: { a: AssessmentStatus | null; cohortId: string; isAdmin: boolean; label: string }) {
+function Cell({ a, cohortId, isAdmin, label, clientName }: { a: AssessmentStatus | null; cohortId: string; isAdmin: boolean; label: string; clientName: string }) {
   const back = `/team/cohorts/${cohortId}`;
   let tag: { text: string; className: string };
   if (!a) tag = { text: "Not sent", className: "status-not-sent" };
@@ -217,11 +217,11 @@ function Cell({ a, cohortId, isAdmin, label }: { a: AssessmentStatus | null; coh
             {a.releasedAt ? (
               <span className="status-label status-sent">Released {shortDate(a.releasedAt)}</span>
             ) : (
-              isAdmin && <ReleaseButton assessmentId={a.id} back={back} />
+              isAdmin && <ReleaseButton assessmentId={a.id} back={back} clientName={clientName} />
             )}
-            <Link href={`/team/report/${a.id}`} target="_blank" rel="noopener" className="tag tag-link">
+            <Link href={`/team/report/${a.id}?from=${encodeURIComponent(back)}`} className="tag tag-link">
               Report
-              <Arrow external />
+              <Arrow />
             </Link>
           </>
         )}
@@ -252,7 +252,7 @@ function RowCells({ row: r, cohortId, isAdmin, labels }: { row: Row; cohortId: s
         </Link>
       </td>
       {r.cells.map((a, i) => (
-        <Cell key={i} a={a} cohortId={cohortId} isAdmin={isAdmin} label={`${labels[i]} assessment`} />
+        <Cell key={i} a={a} cohortId={cohortId} isAdmin={isAdmin} label={`${labels[i]} assessment`} clientName={r.name} />
       ))}
       {isAdmin && (
         <td className="row-action py-1.5 text-right">

@@ -2,11 +2,12 @@
 
 // Reminder and release controls, shown beside an assessment on team pages.
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { longDate } from "@/lib/campaigns/status.ts";
 
-import { releaseToClient, remindClient, type FormResult } from "./actions.ts";
+import { releaseNow, remindClient, type FormResult } from "./actions.ts";
+import { useUndo } from "./undo.tsx";
 
 function SmallForm({
   action,
@@ -72,7 +73,33 @@ export function ReminderButton({
   return <SmallForm action={remindClient} label="Send reminder" fields={{ assessmentId, back }} note={withNote ? note : null} look={look} />;
 }
 
-/** Admins and the client's coaches: "Release the report", as a full button wherever it appears. */
-export function ReleaseButton({ assessmentId, back }: { assessmentId: string; back: string }) {
-  return <SmallForm action={releaseToClient} label="Release the report" fields={{ assessmentId, back }} look="button" />;
+/**
+ * Admins and the client's coaches and therapists: "Release the report". It
+ * happens after 30 seconds, with Undo in the bar at the foot of the page
+ * meanwhile (Mike, 9 Dec 2026), because releasing emails the client.
+ */
+export function ReleaseButton({ assessmentId, clientName }: { assessmentId: string; back?: string; clientName: string }) {
+  const undo = useUndo();
+  const [waiting, setWaiting] = useState(false);
+  return (
+    <button
+      type="button"
+      className="button self-start"
+      disabled={waiting}
+      onClick={() => {
+        setWaiting(true);
+        undo.later(
+          `Releasing ${clientName}’s report`,
+          async () => {
+            const outcome = await releaseNow(assessmentId);
+            setWaiting(false);
+            return outcome;
+          },
+          () => setWaiting(false),
+        );
+      }}
+    >
+      {waiting ? "Releasing…" : "Release the report"}
+    </button>
+  );
 }

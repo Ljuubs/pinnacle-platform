@@ -112,15 +112,13 @@ function AssessmentCard({ kind, a, hub, back }: { kind: "pre" | "post"; a: Asses
       <div className="mt-auto flex flex-wrap items-start gap-3 pt-6">
         {a.submitted ? (
           <>
-            {canRelease && <ReleaseButton assessmentId={a.id} back={back} />}
+            {canRelease && <ReleaseButton assessmentId={a.id} back={back} clientName={hub.name} />}
             <Link
-              href={`/team/report/${a.id}`}
-              target="_blank"
-              rel="noopener"
+              href={`/team/report/${a.id}?from=${encodeURIComponent(back)}`}
               className={`${canRelease ? "button-quiet !py-[0.6875rem]" : "button-quiet"} gap-2`}
             >
               Open report
-              <Icon name="external" />
+              <Icon name="arrow" />
             </Link>
           </>
         ) : (

@@ -323,16 +323,6 @@ export async function remindClient(_previous: FormResult, form: FormData): Promi
   return result;
 }
 
-export async function releaseToClient(_previous: FormResult, form: FormData): Promise<FormResult> {
-  const result = await attempt(async () => {
-    await releaseReport(text(form, "assessmentId"));
-    return "Released. The client can now read this report in their portal.";
-  });
-  refreshStatusPages(form);
-  return result;
-}
-
-
 export async function sendWaitingEmails(): Promise<FormResult> {
   const r = await retryPendingEmails();
   revalidatePath("/team/emails");
@@ -447,6 +437,11 @@ export async function putEmailWordingBack(kind: string, wording: Template): Prom
 }
 
 /** Withdraws a released report, once its 30 seconds with Undo are up. */
+/** Releasing a report, after the 30 seconds in which Undo can stop it (Mike, 9 Dec 2026). */
+export async function releaseNow(assessmentId: string): Promise<Done> {
+  return tryChange(() => releaseReport(assessmentId), statusPages);
+}
+
 export async function withdrawNow(releaseId: string): Promise<Done> {
   return tryChange(() => withdrawReport(releaseId), statusPages);
 }
