@@ -1001,6 +1001,28 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   2026. PR #28 (merged 7 Dec 2026): a form in a box (Edit details, Add a
   cohort) closes once saved; on the cohort page only the pressed send
   button shows "Sending…", in its own style.
+- Ori's two suggestions (8 Dec 2026, Mike agreed), on branch
+  `claude/project-thread-vjw4oz` (PR #30), not yet merged:
+  - Survey: the five answer buttons stay on one fixed line whatever the
+    length of the statement. Every statement sits in the same grid cell
+    (the others invisible), so the space above the buttons is sized for
+    the longest statement; only the words fade in. Checked: the buttons'
+    position is identical for all 70 statements at desktop, tablet and
+    phone widths.
+  - Magazine-style report reader: built, then set aside by Mike (8 Dec
+    2026: "still a lot of work to do here. May not be a good idea after
+    all"). Reports are shown as before. The work in progress is saved on
+    branch `claude/magazine-report-reader-wip` (not for merging): a
+    PDF.js page-by-page reader with a page-turn effect, a full-screen
+    reader for team and clients, "Reading view" and "Book view".
+    Mike's objections to that version: Reading view still scrolls, so
+    scrolling plus arrows is two ways of moving at once; Book view on a
+    laptop is still too small to read. The underlying limit: the
+    report's body text is 8.4 pt, so a whole A4 page on a laptop shows it
+    at about 8 px (comfortable reading needs about 15 px). Any future
+    attempt has to solve that first (for example a reflowing web version
+    of the report, which is a separate decision as the report must match
+    the Evolve PDF).
 - Client page redesign (8 Dec 2026, Mike: too much scrolling, lines of
   text, underlined links; PR #31, merged 8 Dec
   2026). The page now uses the whole screen width (Frame `full`): the
