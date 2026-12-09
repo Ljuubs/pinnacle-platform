@@ -27,7 +27,6 @@ async function NewEmail() {
   const { siteUrl } = readEmailSettings(process.env);
   return (
     <>
-      <p className="eyebrow mb-4">Email library</p>
       <h1 className="mb-4 heading-1">New email</h1>
       <p className="mb-10 text-sm text-muted">
         Once it is in the library, you can send it to a cohort, or some of its members, from its page.
@@ -46,7 +45,6 @@ async function OneEmail({ id, done }: { id: string; done?: string }) {
   const choices = builtIn ? null : await sendChoices();
   return (
     <>
-      <p className="eyebrow mb-4">{builtIn ? "Sent automatically" : "Email library"}</p>
       <h1 className="mb-4 heading-1">{email.name}</h1>
       <p className="mb-8 text-sm text-muted">
         {builtIn ? (

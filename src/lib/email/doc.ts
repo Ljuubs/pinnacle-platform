@@ -36,7 +36,7 @@ export interface ParagraphNode {
 }
 
 /** Where a button can lead. */
-export type ButtonTarget = "sign-in" | "portal" | "team" | "login-link" | "url";
+export type ButtonTarget = "sign-in" | "portal" | "team" | "messages" | "client" | "login-link" | "url";
 
 export interface ButtonNode {
   type: "emailButton";
@@ -61,6 +61,8 @@ export const BUTTON_TARGETS: { target: ButtonTarget; label: string }[] = [
   { target: "sign-in", label: "Sign-in page" },
   { target: "portal", label: "Client portal (their assessments and reports)" },
   { target: "team", label: "Team dashboard" },
+  { target: "messages", label: "Team messages (team emails only)" },
+  { target: "client", label: "The client’s page (team emails about a client only)" },
   { target: "login-link", label: "Their personal link to choose a password (login emails only)" },
   { target: "url", label: "A web address" },
 ];

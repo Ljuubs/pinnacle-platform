@@ -19,6 +19,7 @@ import { DialogButton } from "../../dialog-button.tsx";
 import { ResultForm } from "../../forms.tsx";
 import { teamLinks } from "../../nav.ts";
 import { ReleaseButton, ReminderButton } from "../../notify.tsx";
+import { JoinCohort, TeamList } from "./assign.tsx";
 import { InlineField } from "./inline-field.tsx";
 
 export const metadata = { title: "Client · Pinnacle" };
@@ -38,8 +39,13 @@ type Assessment = ClientHub["assessments"][number];
 const monthYear = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(iso));
 
+/** "Harriet Vale (fake)" → "HV": first and last name, ignoring anything in brackets. */
 function initials(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean);
+  const words = name
+    .replace(/\([^)]*\)/g, "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
   const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] ?? "?").slice(0, 2);
   return letters.toUpperCase();
 }
@@ -192,15 +198,13 @@ function AssessmentCard({ kind, a, hub }: { kind: "pre" | "post"; a: Assessment 
       <div className="mt-auto flex flex-wrap items-start gap-3 pt-7">
         {a.submitted ? (
           <>
-            {!a.releasedAt && canRelease && <ReleaseButton assessmentId={a.id} back={back} />}
+            {!a.releasedAt && canRelease && <ReleaseButton assessmentId={a.id} back={back} clientName={hub.name} />}
             <Link
-              href={`/team/report/${a.id}`}
-              target="_blank"
-              rel="noopener"
+              href={`/team/report/${a.id}?from=${encodeURIComponent(back)}`}
               className={`${!a.releasedAt && canRelease ? "button-quiet !py-[0.6875rem]" : "button"} gap-2`}
             >
               Open report
-              <Icon name="external" />
+              <Icon name="arrow" />
             </Link>
           </>
         ) : (
@@ -270,7 +274,7 @@ function Journey({ hub, items }: { hub: ClientHub; items: Assessment[] }) {
   ];
   const next = steps.findIndex((s) => !s.at);
   return (
-    <ol className="journey" aria-label="Programme progress">
+    <ol className="journey" aria-label="Program progress">
       {steps.map((s, i) => {
         const state = s.at ? "done" : i === next ? "next" : "later";
         return (
@@ -326,7 +330,6 @@ async function Hub({ id, done }: { id: string; done?: string }) {
           {initials(hub.name)}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="eyebrow mb-2">Client</p>
           {canEdit ? (
             <InlineField clientId={hub.id} field="name" label="Name" value={hub.name} heading />
           ) : (
@@ -358,11 +361,8 @@ async function Hub({ id, done }: { id: string; done?: string }) {
                   <Icon name="mail" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  {canEdit ? (
-                    <InlineField clientId={hub.id} field="email" label="Email" type="email" value={hub.details.email ?? ""} empty="Add an email" />
-                  ) : (
-                    <span className="break-all">{hub.details.email ?? <span className="text-muted">No email</span>}</span>
-                  )}
+                  {/* The email changes only in User access, with the login (Mike, 9 Dec 2026). */}
+                  <span className="break-all">{hub.details.email ?? <span className="text-muted">No email</span>}</span>
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -381,40 +381,26 @@ async function Hub({ id, done }: { id: string; done?: string }) {
           </PanelSection>
 
           <PanelSection title={hub.cohorts.length > 1 ? "Cohorts" : "Cohort"}>
-            {hub.cohorts.length === 0 ? (
-              <p className="text-sm text-muted">Not in a cohort yet</p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {hub.cohorts.map((c) => (
-                  <Link key={c.id} href={`/team/cohorts/${c.id}`} className="tag tag-link">
-                    {c.name}
-                    <Icon name="arrow" />
-                  </Link>
-                ))}
-              </div>
-            )}
+            <div className="flex flex-col gap-5">
+              {hub.cohorts.length === 0 ? (
+                <p className="text-sm text-muted">Not in a cohort yet</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {hub.cohorts.map((c) => (
+                    <Link key={c.id} href={`/team/cohorts/${c.id}`} className="tag tag-link">
+                      {c.name}
+                      <Icon name="arrow" />
+                    </Link>
+                  ))}
+                </div>
+              )}
+              {hub.choices && <JoinCohort clientId={hub.id} cohorts={hub.choices.cohorts} />}
+            </div>
           </PanelSection>
 
           {hub.coaches !== undefined && (
             <PanelSection title="Coaches and therapists">
-              {hub.coaches.length === 0 ? (
-                <p className="mb-4 text-sm text-muted">None assigned</p>
-              ) : (
-                <ul className="mb-5 flex flex-col gap-3">
-                  {hub.coaches.map((c) => (
-                    <li key={c.name} className="flex items-center gap-3">
-                      <span className="client-avatar client-avatar-small" aria-hidden>
-                        {initials(c.name)}
-                      </span>
-                      <p className="min-w-0">{c.name}</p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <Link href="/team/accounts?tab=coaches" className="button-quiet gap-2">
-                {hub.coaches.length ? "Change coach access" : "Assign a coach"}
-                <Icon name="arrow" />
-              </Link>
+              <TeamList clientId={hub.id} clientName={hub.name} team={hub.coaches} choices={hub.choices?.team ?? []} />
             </PanelSection>
           )}
 
@@ -446,7 +432,10 @@ async function Hub({ id, done }: { id: string; done?: string }) {
                   <input type="hidden" name="email" value={hub.details.email} />
                 </ResultForm>
               ) : (
-                <p className="text-sm text-muted">Add an email above to send a login invitation.</p>
+                <Link href={`/team/accounts?tab=new&client=${hub.id}`} className="button-quiet gap-2">
+                  Create a login
+                  <Icon name="arrow" />
+                </Link>
               )}
             </PanelSection>
           )}

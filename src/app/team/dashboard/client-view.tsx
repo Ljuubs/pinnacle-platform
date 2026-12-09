@@ -14,7 +14,7 @@ import { ReleaseButton, ReminderButton } from "../notify.tsx";
 import { postClientMessage } from "./actions.ts";
 import { MessageList, MessageForm } from "./conversation.tsx";
 import { NotesLibrary } from "./notes-library.tsx";
-import { firstName, Icon, initials, monthYear, PanelSection, ROLE_NAME, StageLabel } from "./ui.tsx";
+import { firstName, Icon, initials, monthYear, PanelSection, StageLabel, TITLE_NAME } from "./ui.tsx";
 
 type Assessment = ClientHub["assessments"][number];
 
@@ -34,7 +34,7 @@ function Journey({ hub, pre, post }: { hub: ClientHub; pre: Assessment | null; p
   ];
   const next = steps.findIndex((s) => !s.at);
   return (
-    <ol className="journey" aria-label="Programme progress">
+    <ol className="journey" aria-label="Program progress">
       {steps.map((s, i) => {
         const state = s.at ? "done" : i === next ? "next" : "later";
         return (
@@ -112,15 +112,13 @@ function AssessmentCard({ kind, a, hub, back }: { kind: "pre" | "post"; a: Asses
       <div className="mt-auto flex flex-wrap items-start gap-3 pt-6">
         {a.submitted ? (
           <>
-            {canRelease && <ReleaseButton assessmentId={a.id} back={back} />}
+            {canRelease && <ReleaseButton assessmentId={a.id} back={back} clientName={hub.name} />}
             <Link
-              href={`/team/report/${a.id}`}
-              target="_blank"
-              rel="noopener"
+              href={`/team/report/${a.id}?from=${encodeURIComponent(back)}`}
               className={`${canRelease ? "button-quiet !py-[0.6875rem]" : "button-quiet"} gap-2`}
             >
               Open report
-              <Icon name="external" />
+              <Icon name="arrow" />
             </Link>
           </>
         ) : (
@@ -187,7 +185,6 @@ export async function CoachClientView({
             {initials(hub.name)}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="eyebrow mb-2">Client</p>
             <h1 className="heading-1">{hub.name}</h1>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {hub.cohorts.map((c) => (
@@ -245,7 +242,7 @@ export async function CoachClientView({
                   <Person
                     key={p.userId}
                     name={p.name}
-                    role={ROLE_NAME[p.role]}
+                    role={TITLE_NAME[p.title]}
                     you={p.userId === viewer.userId}
                     onDashboard={viewer.role === "admin" && p.role === "coach" && p.userId !== coach.userId ? `/team/coaches/${p.userId}` : undefined}
                   />

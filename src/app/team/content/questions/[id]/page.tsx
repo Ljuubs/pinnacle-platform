@@ -169,7 +169,6 @@ async function QuestionSet({ id }: { id: string }) {
           Assessment content
         </Link>
       </p>
-      <p className="eyebrow mb-4">Assessment content</p>
       <h1 className="mb-2 heading-1">
         {set.name}, version {set.version}
       </h1>

@@ -1079,8 +1079,7 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   `analytics/group-picker.tsx`. No database change.
 - Clients page redesign (8 Dec 2026, Mike: a boring list of names in grey
   text, a Report column that did not say which report, and a Login column
-  that does not belong in this view; branch `claude/project-thread-v8br26`,
-  not merged). Same visual language as the client and cohort pages, whole
+  that does not belong in this view; PR #35, merged 9 Dec 2026). Same visual language as the client and cohort pages, whole
   screen width. Four count tiles (clients, awaiting answers, reports to
   release, past due date). "Needs your attention" is a white panel with a
   label and a button for each line, and is left out when nothing is
@@ -1108,8 +1107,8 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   at 1280, 1440, 1920 and phone width, as an Admin; edges and row centres
   measured level.
 
-- Coach and therapist dashboard (8 Dec 2026, branch
-  `claude/project-thread-cvkzgt`, not merged). Mike approved the mock-up
+- Coach and therapist dashboard (8 Dec 2026, PR #36, merged to `main` 9 Dec
+  2026 together with PRs #30 and #35 in one deploy, `54607e1`). Mike approved the mock-up
   (draft PR #34, not to be merged) and answered five questions; he
   confirmed coaches see only assigned clients and Admins read coaches'
   conversations about clients.
@@ -1149,12 +1148,86 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     message arrives; editing a note (notes are a permanent record); file
     attachments on notes; booking.
 
+- Audit before testers (9 Dec 2026): the Claude Doc "Platform audit before
+  testers" (https://claude.ai/artifact/8fYTwKVFjNsNJ4c4XF95oD) lists T1–T20
+  things testers would trip over and S1–S10 groundwork for the later
+  modules. Mike agreed the recommended first batch and answered: "program"
+  (American spelling) everywhere; email alerts for new messages, yes;
+  stay on Supabase's free plan, with a reminder to sign in every 5 days
+  (it pauses a project after 7 quiet days; a paused project is restored
+  with its data from the Supabase dashboard); no "kinds of notes"; note
+  templates later (groundwork only); T2 dropped (the current survey will
+  be retired).
+- First batch of fixes (9 Dec 2026, branch `claude/project-thread-q1zmlp`,
+  not merged). Migration `20261212010000_first_batch_fixes.sql`:
+  - One email address per client (Mike, 9 Dec 2026: Admins only, in a
+    settings panel): the client page shows the email read-only for
+    everyone; an Admin changes it in User access on the client's login
+    page ("Email address"), which changes the login and the client record
+    together (through Supabase's admin API, put back if saving fails). A
+    client without a login gets a "Create a login" button instead. A
+    client with a login cannot be left without an email. Admin-only helpers `client_login`, `email_has_other_login`.
+  - Coach or Therapist (Mike, 9 Dec 2026: "people should be labelled as
+    what they are"): a fixed label per person in `team_titles`, set only
+    by an Admin with the access level (Admin, Coach, Therapist) on the
+    login page or when creating the login (`set_team_title`). No row means
+    Coach. Shown as a tag beside the name on the client page, Coach
+    access, messages, notes and the menu; there is no per-client choice. `on_client_team`
+    names the old `can_release_for` question (which stays, for releasing).
+  - Messages: an email alert ("New message", the seventh built-in email,
+    wording editable on the Emails page) to each other reader of a
+    conversation, once until they have read it; never the message itself.
+    An unread count beside Messages in the menu (`unread_conversations`).
+    "New message" is one form: choose the client, write, send (Mike,
+    9 Dec 2026: every message is to the team and about a client; no
+    "to a team member" choice, and no "Message Cole" button on a coach's
+    dashboard). Older private conversations stay readable to their two
+    people; the database still allows them, so a later screen could
+    bring them back without a migration.
+  - The small grey headings above page titles ("Settings", "User access",
+    "Summit", "Client", "Cohort" and so on) are gone (Mike, 9 Dec 2026).
+    Where one carried information it became a tag: Coach or Therapist on
+    a coach's dashboard, Pre- or Post-program on the report page.
+  - "Assessment submitted" now leads to the client's page:
+    `/team/go/client/[id]` sends an Admin to the client page and a coach
+    to their own view of the client.
+  - Releasing a report waits 30 seconds with Undo. Released PDFs are kept
+    as files in the private Storage bucket `released-reports`
+    (`client/assessment/random.pdf`); the database keeps the path and the
+    SHA-256 fingerprint, `release_report` checks the file is there and the
+    right size, and the app checks the fingerprint when serving it.
+    Reports released before this keep their copy inside the database.
+    Files are never changed or removed (no rule allows it).
+  - Report page: opens in the same tab, a back button to where it came
+    from (`?from=`), "Open PDF" on phones, no technical footer.
+  - Cohort page: a "Send to N clients not yet sent" button on each
+    assessment card (30 seconds with Undo), "Waiting on the team" counts
+    what is still to send and clients without a login, a "No login" tag
+    in the client list, and "Program" (not "Programme").
+  - Client page: Add to cohort, and assign or remove coaches and
+    therapists (remove with Undo), in place.
+    Initials ignore bracketed text.
+  - Analytics explains its empty state.
+  - Note templates groundwork: table `note_templates` (Admins add and
+    retire, the team reads), `client_notes.template_id`,
+    `add_client_note(..., p_template_id default null)`. No screens yet.
+  - Tests: 257 pass with a test database (`first-batch.test.ts` new;
+    release tests updated for files). Checked on a full local Supabase in a
+    real browser at laptop and phone widths: email change moving the
+    login and the invitation going to the new address, add to cohort,
+    send with Undo, message alert emails and the unread count, release
+    with Undo storing the file and the client downloading it with a
+    matching fingerprint, coach redirect; after Mike's 9 Dec feedback, the
+    read-only email, the Admin email change and the fixed labels. Screenshots in the project
+    files, `first-batch/`.
+
 ## Next steps
 
-1. Finish Mike's two-sided test (client side, release, post-program).
-2. Step 11, the handover pack for the specialist. Merge it together with
-   the pull request for the follow-ups above, so they go live in one
-   production deploy.
+1. Merge the first batch when Mike says (one production deploy; Supabase
+   applies the migration and creates the storage bucket).
+2. Second batch from the audit: one client page for every role (S1) with
+   T5, T12, T14 and T17; the Settings pages in the new style; the phone
+   menu on one line.
 
 ## Open items
 
@@ -1182,7 +1255,14 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   `sources`), and some narratives in the library that mix US and
   British spelling. The old Psychological Health part 2 docx says
   "Psilocybin-assisted", against the house terms.
-- Inner Leadership question stem (see Content)
+- Inner Leadership question stem: not being changed (Mike, 9 Dec 2026:
+  the current survey will be retired).
+- Supabase free plan: a project pauses after 7 days with too little
+  database activity. Mike gets a reminder every 5 days to sign in. Free
+  plan database limit 500 MB; report PDFs now go to Storage, which has its
+  own allowance (check the pricing page before relying on a figure).
+- After a login's email changes on the client page, Supabase does not
+  email the old address; the specialist may want a notice sent there.
 - Survey answer scale: only the end labels are confirmed (1 strongly
   disagree, 5 strongly agree); labels for 2 to 4 are not shown until confirmed.
 - Invitation links never expire (Mike's choice, 3 Dec 2026). The trade-off

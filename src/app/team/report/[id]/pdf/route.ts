@@ -16,7 +16,7 @@ export async function GET(request: Request, ctx: RouteContext<"/team/report/[id]
     if (error instanceof NotFoundError) notFound();
     throw error;
   });
-  if ("notSubmitted" in report || "nothingOpen" in report) notFound();
+  if ("notSubmitted" in report) notFound();
 
   const pdf = await renderReportPdf(designReport(report, templateFor(report.kind)));
   const name = `Pinnacle ${report.kind}-program report - ${report.clientName}.pdf`;

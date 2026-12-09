@@ -37,6 +37,17 @@ export interface Account {
   invitedAt: string | null;
   lastSignInAt: string | null;
   removedAt: string | null;
+  /** What a coach-level team member is: a Coach or a Therapist (same access; Mike, 9 Dec 2026). Null for others. */
+  title: TeamTitle | null;
+}
+
+export type TeamTitle = "coach" | "therapist";
+
+/** What a person is, in a word: Admin, Coach, Therapist or Client. */
+export function accessName(a: { role: Role; title: TeamTitle | null }): string {
+  if (a.role === "admin") return "Admin";
+  if (a.role === "client") return "Client";
+  return a.title === "therapist" ? "Therapist" : "Coach";
 }
 
 export interface CoachAccess {
@@ -73,7 +84,15 @@ interface LoginRow {
   removed_at: string | null;
 }
 
-const toAccount = (r: LoginRow): Account => ({
+/** Each coach-level login's label, by login. */
+async function titles(db: Awaited<ReturnType<typeof userDatabase>>): Promise<Map<string, TeamTitle>> {
+  const rows = await db.from("team_titles").select("user_id, title");
+  if (rows.error) throw new Error(`Could not load the team's labels: ${rows.error.message}`);
+  return new Map((rows.data as { user_id: string; title: TeamTitle }[]).map((r) => [r.user_id, r.title]));
+}
+
+const toAccount = (r: LoginRow, titleOf: Map<string, TeamTitle> = new Map()): Account => ({
+  title: r.role === "coach" ? (titleOf.get(r.user_id) ?? "coach") : null,
   userId: r.user_id,
   name: r.display_name,
   email: r.email,
@@ -95,6 +114,7 @@ export async function listAccounts(): Promise<AccountsView> {
     db.from("coach_clients").select("coach_user_id, client_id"),
   ]);
   const rows = check(logins, "list the logins") as LoginRow[];
+  const titleOf = await titles(db);
   // A removed client login no longer holds its client: a new login can be made for that client.
   const withLogin = new Set(
     rows
@@ -103,7 +123,7 @@ export async function listAccounts(): Promise<AccountsView> {
       .filter(Boolean),
   );
   return {
-    accounts: rows.map(toAccount),
+    accounts: rows.map((r) => toAccount(r, titleOf)),
     clients: (
       check(clients, "load the clients") as unknown as {
         id: string;
@@ -142,7 +162,7 @@ export async function getAccount(
     .order("created_at", { ascending: false })
     .limit(20);
   return {
-    account: toAccount(row),
+    account: toAccount(row, await titles(db)),
     isSelf: userId === session.userId,
     emails: (
       check(emails, "load the login emails") as {
@@ -189,7 +209,10 @@ export async function createAccount(input: NewAccount): Promise<string> {
   const byInvitation = input.method !== "password";
   if (!name) throw new AccountError("Please give a name.");
   if (!EMAIL.test(email)) throw new AccountError("Please give a valid email address.");
-  if (!["admin", "coach", "client"].includes(input.role)) throw new AccountError("Please choose an access level.");
+  if (!["admin", "coach", "therapist", "client"].includes(input.role)) throw new AccountError("Please choose an access level.");
+  // A Therapist has the coach access level, labelled Therapist.
+  const title: TeamTitle | null = input.role === "therapist" ? "therapist" : input.role === "coach" ? "coach" : null;
+  const role = title ? "coach" : input.role;
   if (byInvitation) {
     const blocked = cannotEmail();
     if (blocked)
@@ -232,7 +255,7 @@ export async function createAccount(input: NewAccount): Promise<string> {
 
   const invite = await db
     .from("account_invites")
-    .insert({ email, role: input.role, display_name: loginName, client_id: clientId, created_by: session.userId });
+    .insert({ email, role, display_name: loginName, client_id: clientId, created_by: session.userId });
   if (invite.error) {
     if (invite.error.code === "23505")
       throw new AccountError("That email address or client already has a login being set up.");
@@ -251,6 +274,7 @@ export async function createAccount(input: NewAccount): Promise<string> {
     }
     throw new AccountError(`Supabase did not create the login: ${created.error.message}`);
   }
+  if (title) await runAdminFunction("set_team_title", { p_user_id: created.data.user.id, p_title: title });
   // A client with no email in their details gets the login's address there,
   // so the client record and the login agree (recorded like any change).
   if (clientId && !existing?.email) {
@@ -327,9 +351,12 @@ async function runAdminFunction(name: string, args: Record<string, unknown>): Pr
   if (result.error) throw new AccountError(result.error.message);
 }
 
-export async function setAccessLevel(userId: string, role: string): Promise<void> {
+/** Admin, Coach or Therapist. Coach and Therapist share one access level, so moving between them keeps the clients. */
+export async function setAccessLevel(userId: string, level: string): Promise<void> {
   if (!UUID.test(userId)) throw new AccountError("No such login.");
-  await runAdminFunction("set_access_level", { p_user_id: userId, p_role: role });
+  if (!["admin", "coach", "therapist"].includes(level)) throw new AccountError("Please choose an access level.");
+  await runAdminFunction("set_access_level", { p_user_id: userId, p_role: level === "admin" ? "admin" : "coach" });
+  if (level !== "admin") await runAdminFunction("set_team_title", { p_user_id: userId, p_title: level });
 }
 
 export async function removeAccess(userId: string): Promise<void> {

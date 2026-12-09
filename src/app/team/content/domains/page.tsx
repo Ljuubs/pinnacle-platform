@@ -59,7 +59,6 @@ async function DomainsFrame() {
           Assessment content
         </Link>
       </p>
-      <p className="eyebrow mb-4">Assessment content</p>
       <h1 className="mb-6 heading-1">Domains</h1>
       <div className="mb-10 notice text-sm">
         <p>

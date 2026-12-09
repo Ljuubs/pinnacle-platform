@@ -1,12 +1,16 @@
 // Releasing reports to clients, and reminders. Server only.
 //
 // Releasing: the report is built and checked against the raw answers (as
-// every time it is shown), rendered to the PDF, and both the PDF and the
-// data it was drawn from are kept in the database as a frozen copy. The
+// every time it is shown), rendered to the PDF, and kept as a frozen copy:
+// the PDF as a file in the private "released-reports" storage bucket (since
+// 12 Dec 2026; earlier reports kept theirs inside the database), and the
+// data it was drawn from in the database, with the file's fingerprint. The
 // client sees that copy, never a fresh rendering, so a later change to the
 // narratives or the design never alters a report already delivered.
 
 import "server-only";
+
+import { createHash, randomUUID } from "node:crypto";
 
 import { designReport } from "../report/designed.ts";
 import { renderReportPdf } from "../report/pdf.tsx";
@@ -38,6 +42,8 @@ function refusal(message: string): ReleaseError | null {
   return plain ? new ReleaseError(plain) : null;
 }
 
+const REPORT_BUCKET = "released-reports";
+
 export interface ReleaseInfo {
   id: string;
   releasedAt: string;
@@ -63,13 +69,22 @@ export async function releaseReport(assignmentId: string): Promise<void> {
   await requireTeam();
   const report = await getReport(assignmentId);
   if ("notSubmitted" in report) throw new ReleaseError("This assessment has not been submitted yet.");
-  if ("nothingOpen" in report || !report.complete) throw new ReleaseError("Only a complete report can be released.");
+  if (!report.complete) throw new ReleaseError("Only a complete report can be released.");
   const designed = designReport(report, templateFor(report.kind));
-  const pdf = await renderReportPdf(designed);
+  const pdf = Buffer.from(await renderReportPdf(designed));
   const db = await userDatabase();
+  // The file goes in first, under the client and assessment it belongs to;
+  // the database then checks it is there before recording the release.
+  const path = `${report.clientId}/${assignmentId}/${randomUUID()}.pdf`;
+  const stored = await db.storage
+    .from(REPORT_BUCKET)
+    .upload(path, pdf, { contentType: "application/pdf", upsert: false });
+  if (stored.error) throw new Error(`Could not store the report file: ${stored.error.message}`);
   const released = await db.rpc("release_report", {
     p_assignment_id: assignmentId,
-    p_pdf_base64: Buffer.from(pdf).toString("base64"),
+    p_pdf_path: path,
+    p_pdf_sha256: createHash("sha256").update(pdf).digest("hex"),
+    p_pdf_size: pdf.length,
     p_snapshot: designed,
     p_template_version: designed.templateVersion,
   });
@@ -133,11 +148,22 @@ export async function myReports(): Promise<MyReport[]> {
 export async function releasedPdf(releaseId: string): Promise<{ pdf: Buffer; kind: "pre" | "post" }> {
   if (!UUID.test(releaseId)) throw new NotFoundError("No such report.");
   const db = await userDatabase();
-  const [pdf, row] = await Promise.all([
-    db.rpc("released_report_pdf", { p_release_id: releaseId }),
-    db.from("report_releases").select("kind").eq("id", releaseId).maybeSingle(),
-  ]);
+  const where = await db.rpc("released_report_file", { p_release_id: releaseId });
+  if (where.error) throw new Error(`Could not load the report: ${where.error.message}`);
+  const row = (where.data as { pdf_path: string | null; pdf_sha256: string; kind: "pre" | "post" }[] | null)?.[0];
+  if (!row) throw new NotFoundError("No such report.");
+  if (row.pdf_path) {
+    const file = await db.storage.from(REPORT_BUCKET).download(row.pdf_path);
+    if (file.error || !file.data) throw new Error(`Could not load the report file: ${file.error?.message ?? "empty"}`);
+    const pdf = Buffer.from(await file.data.arrayBuffer());
+    // The file must be exactly the one released.
+    if (createHash("sha256").update(pdf).digest("hex") !== row.pdf_sha256)
+      throw new Error("The stored report file does not match the one released.");
+    return { pdf, kind: row.kind };
+  }
+  // Released before 12 Dec 2026: the PDF is inside the database.
+  const pdf = await db.rpc("released_report_pdf", { p_release_id: releaseId });
   if (pdf.error) throw new Error(`Could not load the report: ${pdf.error.message}`);
-  if (typeof pdf.data !== "string" || pdf.data === "" || !row.data) throw new NotFoundError("No such report.");
-  return { pdf: Buffer.from(pdf.data.replace(/\s+/g, ""), "base64"), kind: row.data.kind };
+  if (typeof pdf.data !== "string" || pdf.data === "") throw new NotFoundError("No such report.");
+  return { pdf: Buffer.from(pdf.data.replace(/\s+/g, ""), "base64"), kind: row.kind };
 }

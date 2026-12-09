@@ -8,12 +8,13 @@ import { LocalTime } from "../../../local-time.tsx";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { getAccount, type Account, type LoginEmailRecord } from "@/lib/server/accounts.ts";
+import { accessName, getAccount, type Account, type LoginEmailRecord } from "@/lib/server/accounts.ts";
 import { requireAdmin } from "@/lib/server/session.ts";
 
 import { Frame, Loading } from "../../../frame.tsx";
 import {
   changeAccessLevel,
+  changeClientEmail,
   deleteLoginForGood,
   emailLoginLink,
   giveBackAccess,
@@ -24,12 +25,6 @@ import { RemoveAccessForm } from "../../undoable.tsx";
 import { teamLinks } from "../../nav.ts";
 
 export const metadata = { title: "Login · Pinnacle" };
-
-const ROLE = {
-  admin: "Admin",
-  coach: "Coach / therapist",
-  client: "Client",
-} as const;
 
 const when = (iso: string) => <LocalTime iso={iso} />;
 
@@ -59,7 +54,7 @@ const Note = ({ children }: { children: React.ReactNode }) => <p className="mb-4
 function Facts({ a }: { a: Account }) {
   const rows: [string, React.ReactNode][] = [
     ["Email address", a.email],
-    ["Access level", ROLE[a.role]],
+    ["Access level", accessName(a)],
     [
       "Status",
       a.state === "removed"
@@ -128,7 +123,7 @@ function Changes({ a }: { a: Account }) {
       <>
         <Section title="Give access back">
           <Note>
-            They will be able to sign in again, at the same access level ({ROLE[a.role]}). A coach or therapist starts
+            They will be able to sign in again, at the same access level ({accessName(a)}). A coach or therapist starts
             again with no clients assigned.
           </Note>
           <ResultForm action={giveBackAccess} submit="Give access back">
@@ -159,8 +154,9 @@ function Changes({ a }: { a: Account }) {
       {a.role !== "client" && (
         <Section title="Access level">
           <Note>
-            An Admin sees and manages everything. A coach or therapist sees only the clients assigned to them, with
-            their full results, and can release their reports. Changing the level ends their client assignments.
+            An Admin sees and manages everything. A Coach or Therapist sees only the clients assigned to them, with
+            their full results, and can release their reports; the two differ only in how they are labelled.
+            Moving between Admin and Coach or Therapist ends their client assignments.
           </Note>
           <ResultForm
             action={changeAccessLevel}
@@ -168,10 +164,32 @@ function Changes({ a }: { a: Account }) {
             className="flex flex-wrap items-end gap-4"
           >
             <Hidden id={a.userId} />
-            <select name="role" defaultValue={a.role} aria-label="Access level" className={field}>
+            <select name="role" defaultValue={a.role === "admin" ? "admin" : (a.title ?? "coach")} aria-label="Access level" className={field}>
               <option value="admin">Admin</option>
-              <option value="coach">Coach / therapist</option>
+              <option value="coach">Coach</option>
+              <option value="therapist">Therapist</option>
             </select>
+          </ResultForm>
+        </Section>
+      )}
+
+      {a.role === "client" && a.clientId && (
+        <Section title="Email address">
+          <Note>
+            The client&rsquo;s one address: they sign in with it and every email goes to it. Changing it here changes
+            their client record too.
+          </Note>
+          <ResultForm action={changeClientEmail} submit="Change email address" className="flex flex-wrap items-end gap-4">
+            <Hidden id={a.userId} />
+            <input type="hidden" name="clientId" value={a.clientId} />
+            <input
+              type="email"
+              name="email"
+              required
+              defaultValue={a.email}
+              aria-label="Email address"
+              className={`${field} min-w-72`}
+            />
           </ResultForm>
         </Section>
       )}
@@ -234,7 +252,6 @@ async function Login({ id, done }: { id: string; done?: string }) {
   const note = done === "removed" || done === "restored" ? DONE[done] : null;
   return (
     <>
-      <p className="eyebrow mb-4">User access</p>
       <h1 className="mb-10 heading-1">{a.name}</h1>
       {note && (
         <p role="status" className="mb-8 notice text-sm">

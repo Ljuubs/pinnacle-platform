@@ -179,7 +179,6 @@ async function Library({ id, domain, range }: { id: string; domain?: string; ran
           Assessment content
         </Link>
       </p>
-      <p className="eyebrow mb-4">Assessment content</p>
       <h1 className="mb-2 heading-1">
         {library.name} {library.version}
       </h1>

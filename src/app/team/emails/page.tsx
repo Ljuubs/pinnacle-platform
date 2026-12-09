@@ -380,7 +380,6 @@ async function EmailsFrame({ searchParams }: { searchParams: Promise<Search> }) 
   const pageNumber = Math.min(Math.max(1, Number.parseInt(page ?? "1", 10) || 1), 10000);
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
-      <p className="eyebrow mb-4">Settings</p>
       <h1 className="mb-10 heading-1">Emails</h1>
       <Emails page={pageNumber} perPage={perPage} done={done} />
     </Frame>

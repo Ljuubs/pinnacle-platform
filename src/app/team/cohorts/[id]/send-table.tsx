@@ -10,6 +10,7 @@
 import { useRef, useState, useTransition } from "react";
 
 import { sendToChosen, type FormResult } from "../../actions.ts";
+import { useUndo } from "../../undo.tsx";
 
 export type SendState = "not-sent" | "sent" | "completed";
 
@@ -212,5 +213,52 @@ export function SendTable({
         )}
       </dialog>
     </>
+  );
+}
+
+/**
+ * Sends a campaign to every client in the cohort who has a login and has not
+ * been sent it yet (audit, 9 Dec 2026). Emails cannot be called back, so it
+ * waits 30 seconds with Undo first.
+ */
+export function SendRestButton({
+  cohortId,
+  campaignId,
+  label,
+  clientIds,
+}: {
+  cohortId: string;
+  campaignId: string;
+  /** "Pre-program" or "Post-program". */
+  label: string;
+  clientIds: string[];
+}) {
+  const undo = useUndo();
+  const [waiting, setWaiting] = useState(false);
+  const n = clientIds.length;
+  return (
+    <button
+      type="button"
+      className="button self-start"
+      disabled={waiting}
+      onClick={() => {
+        setWaiting(true);
+        undo.later(
+          `Sending the ${label.toLowerCase()} assessment to ${clients(n)}`,
+          async () => {
+            const form = new FormData();
+            form.set("cohortId", cohortId);
+            form.set("campaignId", campaignId);
+            for (const id of clientIds) form.append("clientId", id);
+            const outcome = await sendToChosen(null, form);
+            setWaiting(false);
+            return outcome?.error ? { error: outcome.error } : null;
+          },
+          () => setWaiting(false),
+        );
+      }}
+    >
+      {waiting ? "Sending…" : `Send to ${clients(n)} not yet sent`}
+    </button>
   );
 }

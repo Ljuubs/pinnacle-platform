@@ -264,6 +264,7 @@ export async function submitSurvey(id: string, form: FormData): Promise<void> {
 }
 
 export interface ReportView extends PlainReport {
+  clientId: string;
   clientName: string;
   kind: "pre" | "post";
   completedAt: string;
@@ -279,7 +280,7 @@ export interface ReportView extends PlainReport {
   preCompletedAt?: string | null;
 }
 
-export type ReportResult = ReportView | { notSubmitted: true } | { nothingOpen: true; clientName: string };
+export type ReportResult = ReportView | { notSubmitted: true };
 
 /** One submitted assessment's report, limited to what this viewer may see, or null if nothing is open. */
 async function checkedReport(
@@ -342,8 +343,8 @@ async function pairedPre(db: SupabaseClient, post: AssignmentRow): Promise<Assig
 }
 
 /**
- * The report for the team: an Admin sees all of it, a coach only the
- * sections opened to them. Rebuilt and checked against the raw answers every
+ * The report for the team: Admins and the client's coaches and therapists
+ * see all of it (since 8 Dec 2026). Rebuilt and checked against the raw answers every
  * time it is shown. A post-program report also carries the client's
  * pre-program scores beside its own.
  */
@@ -357,9 +358,10 @@ export async function getReport(id: string): Promise<ReportResult> {
     a.kind === "post" ? pairedPre(db, a) : null,
     libraryInUse(db),
   ]);
-  if (!own) return { nothingOpen: true, clientName: a.subject.display_name };
+  if (!own) throw new NotFoundError("No such assessment.");
   const view: ReportView = {
     ...own.report,
+    clientId: a.subject_client_id,
     clientName: a.subject.display_name,
     kind: a.kind,
     completedAt: a.completed_at,

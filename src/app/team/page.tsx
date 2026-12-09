@@ -52,7 +52,6 @@ async function TeamHome({ searchParams }: { searchParams: Promise<{ done?: strin
   const isAdmin = session.role === "admin";
   return (
     <Frame name={session.displayName ?? session.email} role={session.role!} links={teamLinks(isAdmin)} full>
-      <p className="eyebrow mb-4">Summit</p>
       <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
         <h1 className="heading-1">{isAdmin ? "Clients" : "Your clients"}</h1>
         {isAdmin && (

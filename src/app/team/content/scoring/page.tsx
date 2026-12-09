@@ -74,7 +74,6 @@ async function ScoringFrame() {
           Assessment content
         </Link>
       </p>
-      <p className="eyebrow mb-4">Assessment content</p>
       <h1 className="mb-10 heading-1">Scoring settings</h1>
       <Scoring />
     </Frame>

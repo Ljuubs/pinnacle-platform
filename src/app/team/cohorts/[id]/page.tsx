@@ -1,5 +1,5 @@
 // One cohort (redesigned with Mike, 8 Dec 2026): across the top, the
-// programme (dates, how far through it is, who is in it) beside a card for
+// program (dates, how far through it is, who is in it) beside a card for
 // each assessment (a ring of how many have completed it, the breakdown, the
 // due date); beneath, the clients, each with where they stand.
 
@@ -20,19 +20,20 @@ import { ReleaseButton, ReminderButton } from "../../notify.tsx";
 import { RemoveMemberButton } from "../../undoable.tsx";
 import { Arrow, clientCount, DateSpan, Faces, initials, PhaseTag, Ring, shortDate, Timeline } from "../parts.tsx";
 
-import { SendTable, type SendState } from "./send-table.tsx";
+import { SendRestButton, SendTable, type SendState } from "./send-table.tsx";
 
 export const metadata = { title: "Cohort · Pinnacle" };
 
-type Row = { clientId: string; name: string; member: boolean; cells: (AssessmentStatus | null)[] };
+type Row = { clientId: string; name: string; member: boolean; hasLogin: boolean; cells: (AssessmentStatus | null)[] };
 
 /** One row per client, with a column for each campaign (review item 15). */
 function rowsOf(cohort: CohortView): Row[] {
   const rows = new Map<string, Row>();
-  for (const m of cohort.members) rows.set(m.id, { clientId: m.id, name: m.name, member: true, cells: cohort.campaigns.map(() => null) });
+  for (const m of cohort.members)
+    rows.set(m.id, { clientId: m.id, name: m.name, member: true, hasLogin: m.hasLogin, cells: cohort.campaigns.map(() => null) });
   cohort.campaigns.forEach((k, i) => {
     for (const a of k.assessments) {
-      const row = rows.get(a.clientId) ?? { clientId: a.clientId, name: "Former member", member: false, cells: cohort.campaigns.map(() => null) };
+      const row = rows.get(a.clientId) ?? { clientId: a.clientId, name: "Former member", member: false, hasLogin: true, cells: cohort.campaigns.map(() => null) };
       row.cells[i] = a;
       rows.set(a.clientId, row);
     }
@@ -44,15 +45,25 @@ const stateOf = (a: AssessmentStatus | null): SendState => (!a ? "not-sent" : a.
 
 // ---------------------------------------------------------------- top row
 
-function Programme({ cohort }: { cohort: CohortView }) {
+/** Members who can be sent a campaign and have not been sent it. */
+function toSend(cohort: CohortView, k: CampaignView): string[] {
+  const received = new Set(k.assessments.map((a) => a.clientId));
+  return cohort.members.filter((m) => m.hasLogin && !received.has(m.id)).map((m) => m.id);
+}
+
+function Program({ cohort, isAdmin }: { cohort: CohortView; isAdmin: boolean }) {
   const phase = phaseOf(cohort.startsOn, cohort.endsOn);
   const all = cohort.campaigns.flatMap((k) => k.assessments);
   const toRelease = all.filter((a) => a.submitted && !a.releasedAt).length;
   const overdue = all.filter((a) => a.overdue).length;
+  // Admins also see what is still to send, and who cannot be sent anything yet.
+  const unsent = isAdmin ? cohort.campaigns.map((k) => ({ label: kindLabel(k.kind), n: toSend(cohort, k).length })) : [];
+  const noLogin = isAdmin ? cohort.members.filter((m) => !m.hasLogin).length : 0;
+  const nothing = toRelease === 0 && overdue === 0 && noLogin === 0 && unsent.every((u) => u.n === 0);
   return (
     <section className="client-panel flex flex-col bg-panel p-6 sm:p-7 lg:col-span-2 xl:col-span-1">
       <div className="mb-6 flex items-start justify-between gap-4">
-        <h2 className="heading-3">Programme</h2>
+        <h2 className="heading-3">Program</h2>
         <PhaseTag phase={phase} />
       </div>
       <DateSpan startsOn={cohort.startsOn} endsOn={cohort.endsOn} />
@@ -71,8 +82,20 @@ function Programme({ cohort }: { cohort: CohortView }) {
               {toRelease} {toRelease === 1 ? "report" : "reports"} to release
             </span>
           )}
+          {unsent
+            .filter((u) => u.n > 0)
+            .map((u) => (
+              <span key={u.label} className="status-label status-sent">
+                {u.n} {u.label.toLowerCase()} to send
+              </span>
+            ))}
           {overdue > 0 && <span className="status-label status-overdue">{overdue} past due date</span>}
-          {toRelease === 0 && overdue === 0 && <span className="status-label status-not-sent">Nothing</span>}
+          {noLogin > 0 && (
+            <span className="status-label status-overdue">
+              {noLogin} without a login
+            </span>
+          )}
+          {nothing && <span className="status-label status-not-sent">Nothing</span>}
         </div>
       </div>
     </section>
@@ -129,7 +152,10 @@ function CampaignCard({ cohort, k, isAdmin }: { cohort: CohortView; k: CampaignV
           <dd className="text-sm">{k.questionSet}</dd>
         </div>
       </dl>
-      <div className="mt-auto pt-5">
+      <div className="mt-auto flex flex-col gap-5 pt-5">
+        {isAdmin && toSend(cohort, k).length > 0 && (
+          <SendRestButton cohortId={cohort.id} campaignId={k.id} label={kindLabel(k.kind)} clientIds={toSend(cohort, k)} />
+        )}
         {isAdmin ? (
           <ResultForm action={changeDueDate} submit="Save" look="quiet" className="flex flex-wrap items-end gap-3">
             <input type="hidden" name="cohortId" value={cohort.id} />
@@ -200,7 +226,7 @@ function SetUpCard({ cohort, kind, isAdmin }: { cohort: CohortView; kind: "pre" 
 
 // ---------------------------------------------------------------- clients
 
-function Cell({ a, cohortId, isAdmin, label }: { a: AssessmentStatus | null; cohortId: string; isAdmin: boolean; label: string }) {
+function Cell({ a, cohortId, isAdmin, label, clientName }: { a: AssessmentStatus | null; cohortId: string; isAdmin: boolean; label: string; clientName: string }) {
   const back = `/team/cohorts/${cohortId}`;
   let tag: { text: string; className: string };
   if (!a) tag = { text: "Not sent", className: "status-not-sent" };
@@ -217,11 +243,11 @@ function Cell({ a, cohortId, isAdmin, label }: { a: AssessmentStatus | null; coh
             {a.releasedAt ? (
               <span className="status-label status-sent">Released {shortDate(a.releasedAt)}</span>
             ) : (
-              isAdmin && <ReleaseButton assessmentId={a.id} back={back} />
+              isAdmin && <ReleaseButton assessmentId={a.id} back={back} clientName={clientName} />
             )}
-            <Link href={`/team/report/${a.id}`} target="_blank" rel="noopener" className="tag tag-link">
+            <Link href={`/team/report/${a.id}?from=${encodeURIComponent(back)}`} className="tag tag-link">
               Report
-              <Arrow external />
+              <Arrow />
             </Link>
           </>
         )}
@@ -250,9 +276,10 @@ function RowCells({ row: r, cohortId, isAdmin, labels }: { row: Row; cohortId: s
           </span>
           {r.name}
         </Link>
+        {r.member && !r.hasLogin && <span className="status-label status-overdue ml-3">No login</span>}
       </td>
       {r.cells.map((a, i) => (
-        <Cell key={i} a={a} cohortId={cohortId} isAdmin={isAdmin} label={`${labels[i]} assessment`} />
+        <Cell key={i} a={a} cohortId={cohortId} isAdmin={isAdmin} label={`${labels[i]} assessment`} clientName={r.name} />
       ))}
       {isAdmin && (
         <td className="row-action py-1.5 text-right">
@@ -345,11 +372,10 @@ async function Cohort({ id, isAdmin }: { id: string; isAdmin: boolean }) {
         </span>
         All cohorts
       </Link>
-      <p className="eyebrow mb-3">Cohort</p>
       <h1 className="mb-10 heading-1">{cohort.name}</h1>
 
       <div className="mb-8 grid gap-5 lg:grid-cols-2 lg:gap-6 xl:grid-cols-3">
-        <Programme cohort={cohort} />
+        <Program cohort={cohort} isAdmin={isAdmin} />
         {pre ? <CampaignCard cohort={cohort} k={pre} isAdmin={isAdmin} /> : <SetUpCard cohort={cohort} kind="pre" isAdmin={isAdmin} />}
         {post ? <CampaignCard cohort={cohort} k={post} isAdmin={isAdmin} /> : <SetUpCard cohort={cohort} kind="post" isAdmin={isAdmin} />}
       </div>

@@ -36,6 +36,7 @@ interface ClaimedEmail {
   client_name: string;
   assessment_kind: "pre" | "post" | null;
   due_on: string | null;
+  client_id: string | null;
 }
 
 export interface DeliveryResult {
@@ -122,6 +123,7 @@ export async function deliverPendingEmails(): Promise<DeliveryResult> {
                   clientName: e.client_name,
                   assessmentKind: e.assessment_kind ?? "pre",
                   dueOn: e.due_on,
+                  clientId: e.client_id,
                 },
                 settings.siteUrl,
                 library?.builtIn[e.kind],

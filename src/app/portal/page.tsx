@@ -26,7 +26,6 @@ async function Portal({ searchParams }: { searchParams: Promise<{ submitted?: st
   const reportFor = new Map(reports.map((r) => [r.assignmentId, r]));
   return (
     <Frame name={session.displayName ?? session.email} role="client">
-      <p className="eyebrow mb-5 !text-muted">Summit</p>
       <h1 className="heading-1 mb-5 sm:!text-[4.5rem]">Welcome, {firstName(session.displayName)}</h1>
       <p className="mb-14 max-w-xl text-base text-muted">{lede(assessments, reportFor)}</p>
       {submitted && (
