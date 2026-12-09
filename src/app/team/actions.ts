@@ -20,7 +20,6 @@ import {
   restoreAccess,
   sendLoginLinkTo,
   setAccessLevel,
-  setOpenSections,
   unassignCoach,
 } from "@/lib/server/accounts.ts";
 import {
@@ -306,6 +305,8 @@ export async function deleteLoginForGood(_previous: FormResult, form: FormData):
 /** Pages that show an assessment's status, refreshed after a change. */
 function refreshStatusPages(form: FormData) {
   revalidatePath("/team");
+  revalidatePath("/team/dashboard", "layout");
+  revalidatePath("/team/coaches", "layout");
   revalidatePath("/team/cohorts", "layout");
   revalidatePath("/team/clients", "layout");
   revalidatePath("/team/report", "layout");
@@ -417,6 +418,8 @@ async function tryChange(run: () => Promise<void>, refresh: () => void): Promise
 
 const statusPages = () => {
   revalidatePath("/team");
+  revalidatePath("/team/dashboard", "layout");
+  revalidatePath("/team/coaches", "layout");
   revalidatePath("/team/cohorts", "layout");
   revalidatePath("/team/clients", "layout");
   revalidatePath("/team/report", "layout");
@@ -459,13 +462,6 @@ export async function putMemberBack(cohortId: string, clientId: string): Promise
 
 const accountsPage = () => revalidatePath("/team/accounts");
 
-/** Sets the report sections open to a coach, for each of their clients at once. */
-export async function saveCoachSections(coachId: string, grid: Record<string, string[]>): Promise<Done> {
-  return tryChange(async () => {
-    for (const [clientId, sections] of Object.entries(grid)) await setOpenSections(coachId, clientId, sections);
-  }, accountsPage);
-}
-
 export async function assignCoachClient(coachId: string, clientId: string): Promise<Done> {
   return tryChange(() => assignCoach(coachId, clientId), accountsPage);
 }
@@ -474,21 +470,18 @@ export async function removeCoachClientNow(coachId: string, clientId: string): P
   return tryChange(() => unassignCoach(coachId, clientId), accountsPage);
 }
 
-/** Undo for removing a client from a coach: assigns them again, with the sections that were open. */
-export async function putCoachClientBack(coachId: string, clientId: string, sections: string[]): Promise<Done> {
-  return tryChange(async () => {
-    await assignCoach(coachId, clientId);
-    if (sections.length) await setOpenSections(coachId, clientId, sections);
-  }, accountsPage);
+/** Undo for removing a client from a coach: assigns them again. */
+export async function putCoachClientBack(coachId: string, clientId: string): Promise<Done> {
+  return tryChange(() => assignCoach(coachId, clientId), accountsPage);
 }
 
 /** Removes a login's access; returns a coach's client assignments, so Undo can put them back. */
-export async function removeAccessNow(userId: string): Promise<Done & { assignments?: { clientId: string; sections: string[] }[] }> {
-  let assignments: { clientId: string; sections: string[] }[] = [];
+export async function removeAccessNow(userId: string): Promise<Done & { assignments?: { clientId: string }[] }> {
+  let assignments: { clientId: string }[] = [];
   const outcome = await tryChange(
     async () => {
       const view = await listAccounts();
-      assignments = view.coachAccess.filter((c) => c.coachId === userId).map((c) => ({ clientId: c.clientId, sections: c.sections }));
+      assignments = view.coachAccess.filter((c) => c.coachId === userId).map((c) => ({ clientId: c.clientId }));
       await removeAccess(userId);
     },
     () => {
@@ -499,15 +492,12 @@ export async function removeAccessNow(userId: string): Promise<Done & { assignme
   return outcome ?? { assignments };
 }
 
-/** Undo for removing access: gives it back, with a coach's clients and open sections. */
-export async function giveAccessBack(userId: string, assignments: { clientId: string; sections: string[] }[]): Promise<Done> {
+/** Undo for removing access: gives it back, with a coach's clients. */
+export async function giveAccessBack(userId: string, assignments: { clientId: string }[]): Promise<Done> {
   return tryChange(
     async () => {
       await restoreAccess(userId);
-      for (const a of assignments) {
-        await assignCoach(userId, a.clientId);
-        if (a.sections.length) await setOpenSections(userId, a.clientId, a.sections);
-      }
+      for (const a of assignments) await assignCoach(userId, a.clientId);
     },
     () => {
       accountsPage();

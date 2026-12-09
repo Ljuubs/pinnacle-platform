@@ -1,7 +1,7 @@
 // Admins only: every login and its state, creating logins (by emailed
 // invitation, or with a password for invented test logins), and which
-// clients each coach or therapist works with and which report sections
-// they can see. Each login's own page (accounts/[id]) holds the changes:
+// clients each coach or therapist works with (each coach's dashboard opens
+// from there). Each login's own page (accounts/[id]) holds the changes:
 // access level, password and two-factor resets, removing access.
 
 import Link from "next/link";
@@ -170,9 +170,8 @@ async function Accounts({ done, tab, client }: { done?: string; tab: Tab; client
       {shown === "coaches" && (
         <section>
           <p className="mb-8 text-sm text-muted">
-            Choose which clients each coach or therapist works with, and which sections of those clients&rsquo;
-            reports they may read. They see only the clients assigned to them here, and no report section until you
-            tick it.
+            Choose which clients each coach or therapist works with. They see only the clients assigned to them here,
+            with their full results, notes and the team&rsquo;s conversations, and can release their reports.
           </p>
           {coaches.length === 0 && (
             <p className="text-sm text-muted">
@@ -185,15 +184,18 @@ async function Accounts({ done, tab, client }: { done?: string; tab: Tab; client
               const assigned = view.coachAccess.filter((c) => c.coachId === coach.userId);
               return (
                 <div key={coach.userId}>
-                  <h2 className="mb-4 border-b border-ink/15 pb-3 heading-2">{coach.name}</h2>
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-ink/15 pb-3">
+                    <h2 className="heading-2">{coach.name}</h2>
+                    <Link href={`/team/coaches/${coach.userId}`} className="button-quiet !py-2">
+                      Open dashboard
+                    </Link>
+                  </div>
                   <CoachAccess
                     coachId={coach.userId}
                     coachName={coach.name}
-                    sections={view.sections}
                     assigned={assigned.map((a) => ({
                       clientId: a.clientId,
                       name: clientName.get(a.clientId) ?? "Client",
-                      sections: a.sections,
                     }))}
                     unassigned={view.clients
                       .filter((c) => !assigned.some((a) => a.clientId === c.id))

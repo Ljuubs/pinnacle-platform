@@ -13,7 +13,6 @@ import { loginAdmin, userDatabase } from "./supabase.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export const MIN_PASSWORD_LENGTH = 12;
-export const SECTION_IDS = ["outer-leadership", "inner-leadership", "attachment", "psychological-health"] as const;
 
 export class AccountError extends Error {
   name = "AccountError";
@@ -43,7 +42,6 @@ export interface Account {
 export interface CoachAccess {
   coachId: string;
   clientId: string;
-  sections: string[];
 }
 
 export interface LoginEmailRecord {
@@ -59,7 +57,6 @@ export interface AccountsView {
   /** Everyone, including removed logins. */
   accounts: Account[];
   clients: { id: string; name: string; hasLogin: boolean; email: string | null }[];
-  sections: { id: string; name: string }[];
   coachAccess: CoachAccess[];
 }
 
@@ -92,12 +89,10 @@ const toAccount = (r: LoginRow): Account => ({
 export async function listAccounts(): Promise<AccountsView> {
   await requireAdmin();
   const db = await userDatabase();
-  const [logins, clients, sections, coachClients, coachSections] = await Promise.all([
+  const [logins, clients, coachClients] = await Promise.all([
     db.rpc("team_logins"),
     db.from("clients").select("id, display_name, client_details(email)").order("display_name"),
-    db.from("sections").select("id, name, position").order("position"),
     db.from("coach_clients").select("coach_user_id, client_id"),
-    db.from("coach_sections").select("coach_user_id, client_id, section_id"),
   ]);
   const rows = check(logins, "list the logins") as LoginRow[];
   // A removed client login no longer holds its client: a new login can be made for that client.
@@ -107,11 +102,6 @@ export async function listAccounts(): Promise<AccountsView> {
       .map((r) => r.client_id)
       .filter(Boolean),
   );
-  const opened = check(coachSections, "load the opened sections") as {
-    coach_user_id: string;
-    client_id: string;
-    section_id: string;
-  }[];
   return {
     accounts: rows.map(toAccount),
     clients: (
@@ -126,15 +116,11 @@ export async function listAccounts(): Promise<AccountsView> {
       hasLogin: withLogin.has(c.id),
       email: (Array.isArray(c.client_details) ? c.client_details[0] : c.client_details)?.email ?? null,
     })),
-    sections: check(sections, "load the sections") as { id: string; name: string }[],
     coachAccess: (
       check(coachClients, "load the coach assignments") as { coach_user_id: string; client_id: string }[]
     ).map((c) => ({
       coachId: c.coach_user_id,
       clientId: c.client_id,
-      sections: opened
-        .filter((s) => s.coach_user_id === c.coach_user_id && s.client_id === c.client_id)
-        .map((s) => s.section_id),
     })),
   };
 }
@@ -382,7 +368,7 @@ export async function assignCoach(coachId: string, clientId: string): Promise<vo
     throw new Error(`Could not assign the client: ${result.error.message}`);
 }
 
-/** Takes the client away from the coach; the sections opened to them for that client close too. */
+/** Takes the client away from the coach. */
 export async function unassignCoach(coachId: string, clientId: string): Promise<void> {
   await requireAdmin();
   ids(coachId, clientId);
@@ -391,29 +377,3 @@ export async function unassignCoach(coachId: string, clientId: string): Promise<
   if (result.error) throw new Error(`Could not remove the client: ${result.error.message}`);
 }
 
-/** Sets exactly which report sections are open to a coach for one client. */
-export async function setOpenSections(coachId: string, clientId: string, sections: string[]): Promise<void> {
-  const session = await requireAdmin();
-  ids(coachId, clientId);
-  const wanted = SECTION_IDS.filter((s) => sections.includes(s));
-  const db = await userDatabase();
-  const closing = await db
-    .from("coach_sections")
-    .delete()
-    .eq("coach_user_id", coachId)
-    .eq("client_id", clientId)
-    .not("section_id", "in", `(${wanted.length ? wanted.join(",") : "none"})`);
-  if (closing.error) throw new Error(`Could not close sections: ${closing.error.message}`);
-  if (wanted.length) {
-    const opening = await db.from("coach_sections").upsert(
-      wanted.map((section_id) => ({
-        coach_user_id: coachId,
-        client_id: clientId,
-        section_id,
-        opened_by: session.userId,
-      })),
-      { onConflict: "coach_user_id,client_id,section_id", ignoreDuplicates: true },
-    );
-    if (opening.error) throw new Error(`Could not open sections: ${opening.error.message}`);
-  }
-}

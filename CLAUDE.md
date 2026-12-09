@@ -63,8 +63,16 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
   minutes for the team, 2 hours for clients (Mike, 1 Dec 2026).
 - Assignments store subject and respondent separately (ready for 360°).
 - Roles: Admin (Mike, Justin, Sharon) sees everything; Coach/therapist sees
-  only assigned clients and only the report sections an Admin opens to them
-  (none by default); Client sees only their own released reports.
+  only assigned clients, with their full results, and releases (or
+  withdraws) those clients' reports like an Admin (Mike, 8 Dec 2026; this
+  replaced Admins opening report sections one by one); Client sees only
+  their own released reports.
+- Coach/therapist dashboard (Mike, 8 Dec 2026): coaches land on their own
+  dashboard at sign-in; Admins open any coach's from User access. Notes on
+  a client have a subject, are read by the client's coaches and every
+  Admin, and are never changed or deleted. Team messages: a conversation
+  about a client (its coaches and every Admin read it) or a private one
+  between two team members (only those two). Clients see none of it.
 - Admins and coaches must pass two-factor login (authenticator app); the
   database itself refuses them otherwise. Clients are offered two-factor
   login but not required to use it. Only Admins create logins (public

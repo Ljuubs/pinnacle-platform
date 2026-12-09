@@ -1001,6 +1001,28 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   2026. PR #28 (merged 7 Dec 2026): a form in a box (Edit details, Add a
   cohort) closes once saved; on the cohort page only the pressed send
   button shows "Sending…", in its own style.
+- Ori's two suggestions (8 Dec 2026, Mike agreed), on branch
+  `claude/project-thread-vjw4oz` (PR #30), not yet merged:
+  - Survey: the five answer buttons stay on one fixed line whatever the
+    length of the statement. Every statement sits in the same grid cell
+    (the others invisible), so the space above the buttons is sized for
+    the longest statement; only the words fade in. Checked: the buttons'
+    position is identical for all 70 statements at desktop, tablet and
+    phone widths.
+  - Magazine-style report reader: built, then set aside by Mike (8 Dec
+    2026: "still a lot of work to do here. May not be a good idea after
+    all"). Reports are shown as before. The work in progress is saved on
+    branch `claude/magazine-report-reader-wip` (not for merging): a
+    PDF.js page-by-page reader with a page-turn effect, a full-screen
+    reader for team and clients, "Reading view" and "Book view".
+    Mike's objections to that version: Reading view still scrolls, so
+    scrolling plus arrows is two ways of moving at once; Book view on a
+    laptop is still too small to read. The underlying limit: the
+    report's body text is 8.4 pt, so a whole A4 page on a laptop shows it
+    at about 8 px (comfortable reading needs about 15 px). Any future
+    attempt has to solve that first (for example a reflowing web version
+    of the report, which is a separate decision as the report must match
+    the Evolve PDF).
 - Client page redesign (8 Dec 2026, Mike: too much scrolling, lines of
   text, underlined links; PR #31, merged 8 Dec
   2026). The page now uses the whole screen width (Frame `full`): the
@@ -1022,7 +1044,7 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   locally; a clean build fixed it.
 - Cohorts pages redesign (8 Dec 2026, Mike: plain lines of text, dates
   and client counts blending together; branch `claude/project-thread-gasuxn`,
-  PR #32, not merged). Same visual language
+  PR #32, merged 8 Dec 2026). Same visual language
   as the client page, whole screen width. Cohorts page: four count tiles
   (under way, upcoming, reports to release, past due date; the last two
   edged in violet when above zero), a small Active / Past menu (Active:
@@ -1055,6 +1077,77 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   the left-out counts, the formula note, the cohort start date. The view
   is in `analytics/view.tsx` (drawn from figures alone), the lists in
   `analytics/group-picker.tsx`. No database change.
+- Clients page redesign (8 Dec 2026, Mike: a boring list of names in grey
+  text, a Report column that did not say which report, and a Login column
+  that does not belong in this view; branch `claude/project-thread-v8br26`,
+  not merged). Same visual language as the client and cohort pages, whole
+  screen width. Four count tiles (clients, awaiting answers, reports to
+  release, past due date). "Needs your attention" is a white panel with a
+  label and a button for each line, and is left out when nothing is
+  waiting; it is grouped by task (Report to release, Past due date,
+  Assessments not yet sent, Invitations not accepted), each under a
+  proper heading with a count (no status labels as headings), and
+  each line has its own columns: client, assessment, cohort, the date that
+  matters (Submitted, Was due, Invited) and a button; Pre-program is a
+  Pinnacle light blue label and Post-program a violet one, cohorts in
+  gray-blue (Mike, 8 Dec 2026:
+  no more facts joined by commas). `needsAttention` now returns the
+  assessment, cohort and date as separate fields. The list is a white panel with a search box, the cohort list
+  and quick filters (All, Report to release, Awaiting answers, No
+  assessment sent, each with its count). Each row: initials, name, cohort
+  as a tag, then a Pre-program and a Post-program column with one label
+  each: Not sent, Sent not started, 32 of 70 answered, Report to release
+  (violet) or Report released (black), with "past due date" in the label
+  when late. A report label opens that report; the rest of the row opens
+  the client. The Login column is gone (Mike's call; it was added on 7 Dec
+  in PR #27, and a client's login still shows on their own page and in
+  User access). `listClients` now returns each client's latest pre and
+  post assessment instead of one "latest" and no longer reads logins. The
+  labels come from `src/lib/campaigns/client-list.ts` (tested). No
+  database change. Checked against a full local Supabase in a real browser
+  at 1280, 1440, 1920 and phone width, as an Admin; edges and row centres
+  measured level.
+
+- Coach and therapist dashboard (8 Dec 2026, branch
+  `claude/project-thread-cvkzgt`, not merged). Mike approved the mock-up
+  (draft PR #34, not to be merged) and answered five questions; he
+  confirmed coaches see only assigned clients and Admins read coaches'
+  conversations about clients.
+  - `supabase/migrations/20261211010000_coach_dashboard.sql`: coaches of a
+    client see all of its results (`can_see_result`), release and withdraw
+    its reports and read the released copy (`can_release_for`); the
+    `coach_sections` table is gone. New tables `client_notes` (subject and
+    note, author's name kept), `conversations` (about one client, or
+    between two team members), `messages` and `conversation_reads`. Notes
+    and messages are written only through `add_client_note` and
+    `send_message`, and are never changed or deleted (trigger). Read-only
+    helpers: `team_directory`, `client_team`, `client_has_login`,
+    `team_activity` (a coach's own, or any coach's for an Admin; never a
+    private conversation between two other people) and
+    `team_member_totals`. `delete_empty_client` now keeps a client the team
+    has written about.
+  - App: `/team/dashboard` (coach home; sign-in sends coaches there),
+    `/team/dashboard/clients/[id]` (one client: steps, assessments with
+    Release / Open report / Send reminder, notes library, conversation,
+    who works with them), `/team/coaches/[id]` and
+    `/team/coaches/[id]/clients/[clientId]` (Admin's view, "Open dashboard"
+    on User access, Coach access tab), `/team/messages` (everyone's
+    conversations, new message to a team member or about a client; Admins
+    have it in their menu too). User access's coach tab lost its
+    report-section tick boxes. Server code `src/lib/server/team.ts`; pure
+    logic (steps, card label, notes paging and search) in
+    `src/lib/team/caseload.ts`, tested.
+  - Tests: 246 pass with a test database (`coach-dashboard.test.ts`: 9 new
+    database tests; release, access and campaign tests updated for the new
+    rule). Checked against a full local Supabase in a real browser (38
+    checks: coach lands on dashboard, notes paging, search, author filter,
+    writing a note, messaging, a coach releasing a report and opening the
+    full PDF and the released copy, private conversations hidden from
+    Admins, another coach's client not found, phone width). Screenshots in
+    the project files, `coach-dashboard/built/`.
+  - Not built (asked for later if wanted): email or on-screen alerts when a
+    message arrives; editing a note (notes are a permanent record); file
+    attachments on notes; booking.
 
 ## Next steps
 
@@ -1064,6 +1157,13 @@ logins (switched off by Mike and checked, 30 Nov 2026).
    production deploy.
 
 ## Open items
+
+- Therapy notes (8 Dec 2026): notes and messages may hold sensitive
+  therapeutic information. Before any real client data they need the
+  security specialist's review and the lawyer's view (which privacy laws
+  apply, how long notes are kept, whether clients may ask to see them).
+  Today they are stored like everything else (encrypted at rest by
+  Supabase, readable only through the access rules).
 
 - Real person before the security review (Mike, 6 Dec 2026): Mike's
   colleague Orri Helgason is being set up as a test client with his real

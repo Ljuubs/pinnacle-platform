@@ -3,78 +3,144 @@
 // a report submitted but not released; an assessment past its due date and
 // not submitted; a login invitation not accepted after 7 days; a client in
 // a started campaign who has not been sent it.
+//
+// Laid out with Mike on 8 Dec 2026: one group per kind of task, each with
+// its own heading and count, Pre-program and Post-program told apart by
+// colour, and the facts in their own labelled columns (client,
+// assessment, cohort, the date that matters) instead of one line joined by
+// commas. Left out when nothing is waiting.
 
 import Link from "next/link";
 
 import { listAccounts } from "@/lib/server/accounts.ts";
 import { needsAttention, type AttentionItem } from "@/lib/server/campaigns.ts";
 
+import { kindLabel } from "../format.ts";
+import { Arrow, initials, shortDate } from "./cohorts/parts.tsx";
+
 const INVITATION_DAYS = 7;
 
 /** Invitations sent before this time count as not accepted. */
 const invitationCutOff = () => Date.now() - INVITATION_DAYS * 24 * 60 * 60 * 1000;
 
-type Line = { key: string; who: string; what: string; about?: string; href: string; action: string };
-
-const WHAT: Record<AttentionItem["kind"], { what: string; action: string }> = {
-  release: { what: "Report waiting to be released", action: "Open the report" },
-  overdue: { what: "Past its due date, not submitted", action: "Open the cohort" },
-  "not-sent": { what: "Assessment not sent yet", action: "Open the cohort" },
+type Line = {
+  key: string;
+  who: string;
+  assessment: "pre" | "post" | null;
+  cohort: string | null;
+  date: string | null;
+  href: string;
 };
+
+type Group = {
+  key: string;
+  title: string;
+  /** The heading of the date column, or null when the group has no date. */
+  dateLabel: string | null;
+  action: string;
+  lines: Line[];
+};
+
+function GroupBlock({ g }: { g: Group }) {
+  return (
+    <div className="attention-group">
+      <div className="attention-head">
+        <h3 className="flex items-center gap-3 heading-3">
+          {g.title}
+          <span className="tag tabular-nums">{g.lines.length}</span>
+        </h3>
+        <span className="attention-col">Client</span>
+        <span className="attention-col">Assessment</span>
+        <span className="attention-col">Cohort</span>
+        <span className="attention-col">{g.dateLabel ?? ""}</span>
+        <span />
+      </div>
+      <ul>
+        {g.lines.map((l) => (
+          <li key={l.key} className="attention-row">
+            <span className="attention-who">
+              <span className="face" aria-hidden>
+                {initials(l.who)}
+              </span>
+              <span className="min-w-0 truncate">{l.who}</span>
+            </span>
+            <span className="attention-cell" data-label="Assessment">
+              {l.assessment ? (
+                <span className={`kind-label kind-${l.assessment}`}>{kindLabel(l.assessment)}</span>
+              ) : (
+                <span className="text-muted">–</span>
+              )}
+            </span>
+            <span className="attention-cell" data-label="Cohort">
+              {l.cohort ? <span className="tag tag-cohort">{l.cohort}</span> : <span className="text-muted">–</span>}
+            </span>
+            <span className="attention-cell tabular-nums" data-label={g.dateLabel ?? undefined}>
+              {l.date ? shortDate(l.date) : ""}
+            </span>
+            <Link href={l.href} className="tag tag-link attention-action">
+              {g.action}
+              <Arrow />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export async function Attention() {
   const [items, logins] = await Promise.all([needsAttention(), listAccounts()]);
   const cutOff = invitationCutOff();
-  const order: AttentionItem["kind"][] = ["release", "overdue", "not-sent"];
-  const lines: Line[] = [
-    ...items
-      .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.clientName.localeCompare(b.clientName))
+  const of = (kind: AttentionItem["kind"]): Line[] =>
+    items
+      .filter((i) => i.kind === kind)
+      .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.clientName.localeCompare(b.clientName))
       .map((i) => ({
-        key: `${i.kind}:${i.href}:${i.clientId}:${i.about}`,
+        key: `${i.kind}:${i.href}:${i.clientId}:${i.assessment}`,
         who: i.clientName,
-        what: WHAT[i.kind].what,
-        about: i.about,
+        assessment: i.assessment,
+        cohort: i.cohort,
+        date: i.date,
         href: i.href,
-        action: WHAT[i.kind].action,
-      })),
-    ...logins.accounts
-      .filter((a) => a.state === "invited" && a.invitedAt && Date.parse(a.invitedAt) < cutOff)
-      .map((a) => ({
-        key: `invite:${a.userId}`,
-        who: a.name,
-        what: `Invitation not accepted after ${INVITATION_DAYS} days`,
-        href: `/team/accounts/${a.userId}`,
-        action: "Open the login",
-      })),
-  ];
+      }));
+  const groups: Group[] = [
+    { key: "release", title: "Reports to release", dateLabel: "Submitted", action: "Open the report", lines: of("release") },
+    { key: "overdue", title: "Past their due date", dateLabel: "Was due", action: "Open the cohort", lines: of("overdue") },
+    { key: "not-sent", title: "Assessments not yet sent", dateLabel: null, action: "Open the cohort", lines: of("not-sent") },
+    {
+      key: "invite",
+      title: `Invitations not accepted after ${INVITATION_DAYS} days`,
+      dateLabel: "Invited",
+      action: "Open the login",
+      lines: logins.accounts
+        .filter((a) => a.state === "invited" && a.invitedAt && Date.parse(a.invitedAt) < cutOff)
+        .map((a) => ({
+          key: `invite:${a.userId}`,
+          who: a.name,
+          assessment: null,
+          cohort: null,
+          date: a.invitedAt,
+          href: `/team/accounts/${a.userId}`,
+        })),
+    },
+  ].filter((g) => g.lines.length > 0);
+  const total = groups.reduce((n, g) => n + g.lines.length, 0);
 
+  // Nothing waiting: the counts above already say so, so the panel is left out (Mike, 8 Dec 2026).
+  if (total === 0) return null;
   return (
-    <section className="mb-14" aria-labelledby="attention">
-      <h2 id="attention" className="mb-4 flex items-baseline gap-3 border-b border-ink/15 pb-3 heading-2">
-        Needs your attention
-        {lines.length > 0 && <span className="text-base text-muted">{lines.length}</span>}
-      </h2>
-      {lines.length === 0 ? (
-        <p className="text-sm text-muted">Nothing is waiting on the team.</p>
-      ) : (
-        <ul className="text-sm">
-          {lines.map((l) => (
-            <li
-              key={l.key}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-ink/10 py-2 sm:grid-cols-[14rem_minmax(0,1fr)_auto]"
-            >
-              <span className="min-w-0 truncate">{l.who}</span>
-              <span className="order-last col-span-2 min-w-0 text-muted sm:order-none sm:col-span-1">
-                <span className="text-ink">{l.what}</span>
-                {l.about && <span>, {l.about}</span>}
-              </span>
-              <Link href={l.href} className="link inline-flex min-h-11 items-center whitespace-nowrap sm:min-h-0">
-                {l.action}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+    <section className="client-panel mb-10 bg-panel" aria-labelledby="attention">
+      <div className="flex items-center gap-3 px-6 pt-6 sm:px-7 sm:pt-7">
+        <h2 id="attention" className="heading-2">
+          Needs your attention
+        </h2>
+        <span className="tag tag-alert">{total}</span>
+      </div>
+      <div className="px-6 pb-4 sm:px-7">
+        {groups.map((g) => (
+          <GroupBlock key={g.key} g={g} />
+        ))}
+      </div>
     </section>
   );
 }

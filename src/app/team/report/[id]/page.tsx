@@ -16,7 +16,7 @@ import { WithdrawButton } from "../../undoable.tsx";
 
 export const metadata = { title: "Report · Pinnacle" };
 
-async function ReleasePanel({ id, clientName, isAdmin }: { id: string; clientName: string; isAdmin: boolean }) {
+async function ReleasePanel({ id, clientName, canRelease }: { id: string; clientName: string; canRelease: boolean }) {
   const releases = await releasesOf(id);
   const current = releases.find((r) => !r.withdrawnAt);
   const withdrawn = releases.filter((r) => r.withdrawnAt);
@@ -27,7 +27,7 @@ async function ReleasePanel({ id, clientName, isAdmin }: { id: string; clientNam
           <span className="min-w-0 flex-1 basis-72">
             Released to {clientName} on {longDate(current.releasedAt)}. They see the frozen copy made at release.
           </span>
-          {isAdmin && (
+          {canRelease && (
             <span className="flex flex-wrap gap-3">
               <a href={`/released/${current.id}`} className="button-quiet" target="_blank" rel="noopener">
                 View the released copy
@@ -36,7 +36,7 @@ async function ReleasePanel({ id, clientName, isAdmin }: { id: string; clientNam
             </span>
           )}
         </div>
-      ) : isAdmin ? (
+      ) : canRelease ? (
         <div className="flex flex-col gap-4">
           <span>
             Not yet released. {clientName} sees this report only once it is released, as a frozen copy of it as it
@@ -56,7 +56,7 @@ async function ReleasePanel({ id, clientName, isAdmin }: { id: string; clientNam
   );
 }
 
-async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
+async function Report({ id, canRelease }: { id: string; canRelease: boolean }) {
   const report = await getReport(id).catch((error) => {
     if (error instanceof NotFoundError) notFound();
     throw error;
@@ -67,11 +67,8 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
   if ("nothingOpen" in report) {
     return (
       <>
-      <ReleasePanel id={id} clientName={report.clientName} isAdmin={isAdmin} />
-      <p className="text-muted">
-        No report sections have been opened to you for {report.clientName}. An Admin chooses which sections each coach
-        or therapist can see.
-      </p>
+      <ReleasePanel id={id} clientName={report.clientName} canRelease={canRelease} />
+      <p className="text-muted">This report is not available to you.</p>
       </>
     );
   }
@@ -90,16 +87,11 @@ async function Report({ id, isAdmin }: { id: string; isAdmin: boolean }) {
           Download PDF
         </a>
       </div>
-      <ReleasePanel id={id} clientName={report.clientName} isAdmin={isAdmin} />
+      <ReleasePanel id={id} clientName={report.clientName} canRelease={canRelease} />
       {report.kind === "post" && !designed.comparison && (
         <p className="mb-6 notice text-sm text-muted">
           {report.clientName} has no submitted pre-program assessment from this cohort, so this report shows the
           post-program scores only.
-        </p>
-      )}
-      {!report.complete && (
-        <p className="mb-6 notice text-sm text-muted">
-          Showing only the sections an Admin has opened to you for this client.
         </p>
       )}
       {/* The page shows the same PDF that downloads, so screen and file always match. */}
@@ -127,7 +119,7 @@ async function ReportFrame({ params }: { params: Promise<{ id: string }> }) {
             All clients
           </Link>
         </p>
-        <Report id={id} isAdmin={session.role === "admin"} />
+        <Report id={id} canRelease />
       </main>
     </Frame>
   );

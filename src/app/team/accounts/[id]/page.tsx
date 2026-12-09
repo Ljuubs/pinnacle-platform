@@ -159,8 +159,8 @@ function Changes({ a }: { a: Account }) {
       {a.role !== "client" && (
         <Section title="Access level">
           <Note>
-            An Admin sees and manages everything. A coach or therapist sees only the clients assigned to them, and only
-            the report sections opened to them. Changing the level ends their client assignments.
+            An Admin sees and manages everything. A coach or therapist sees only the clients assigned to them, with
+            their full results, and can release their reports. Changing the level ends their client assignments.
           </Note>
           <ResultForm
             action={changeAccessLevel}

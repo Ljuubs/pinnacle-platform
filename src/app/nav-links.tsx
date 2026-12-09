@@ -14,7 +14,11 @@ export type NavLink = { href: string; label: string; group?: string };
 export function NavLinks({ links, account }: { links: NavLink[]; account?: React.ReactNode }) {
   const path = usePathname();
   const current = (href: string) =>
-    href === "/team" ? path === "/team" || path.startsWith("/team/clients") : path.startsWith(href);
+    href === "/team"
+      ? path === "/team" || path.startsWith("/team/clients")
+      : href === "/team/accounts"
+        ? path.startsWith(href) || path.startsWith("/team/coaches")
+        : path.startsWith(href);
   const groups = [...new Set(links.map((l) => l.group ?? ""))];
   const main = links.filter((l) => (l.group ?? "") === groups[0]);
   const rest = links.filter((l) => (l.group ?? "") !== groups[0]);
