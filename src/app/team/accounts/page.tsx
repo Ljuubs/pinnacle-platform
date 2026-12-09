@@ -216,7 +216,6 @@ async function AccountsFrame({ searchParams }: { searchParams: Promise<{ done?: 
   const current = TABS.find((t) => t === tab) ?? "team";
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
-      <p className="eyebrow mb-4">{current === "new" ? <Link href="/team/accounts" className="link">User access</Link> : "Settings"}</p>
       <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
         <h1 className="heading-1">{current === "new" ? "Create a login" : "User access"}</h1>
         {current !== "new" && (

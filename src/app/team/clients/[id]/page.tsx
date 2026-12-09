@@ -330,7 +330,6 @@ async function Hub({ id, done }: { id: string; done?: string }) {
           {initials(hub.name)}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="eyebrow mb-2">Client</p>
           {canEdit ? (
             <InlineField clientId={hub.id} field="name" label="Name" value={hub.name} heading />
           ) : (

@@ -372,7 +372,6 @@ async function Cohort({ id, isAdmin }: { id: string; isAdmin: boolean }) {
         </span>
         All cohorts
       </Link>
-      <p className="eyebrow mb-3">Cohort</p>
       <h1 className="mb-10 heading-1">{cohort.name}</h1>
 
       <div className="mb-8 grid gap-5 lg:grid-cols-2 lg:gap-6 xl:grid-cols-3">

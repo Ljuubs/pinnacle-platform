@@ -305,11 +305,7 @@ export function ConversationRow({
             </p>
           </div>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {c.other ? (
-              <span className="status-label status-not-sent">{TITLE_NAME[c.other.title]}</span>
-            ) : (
-              <span className="status-label status-sent">Client conversation</span>
-            )}
+            {c.other && <span className="status-label status-not-sent">{TITLE_NAME[c.other.title]}</span>}
             <span className="status-label status-not-sent">
               {c.count} {c.count === 1 ? "message" : "messages"}
             </span>
@@ -335,15 +331,10 @@ function MessagesPanel({ d, viewerId, clientHref }: { d: Dashboard; viewerId: st
           Messages
           {unread > 0 && <span className="status-label status-sent">{unread} unread</span>}
         </h2>
-        {d.own ? (
+        {d.own && (
           <Link href="/team/messages?new=1" className="button gap-2 !py-2.5">
             <Icon name="plus" />
             New message
-          </Link>
-        ) : (
-          <Link href={`/team/messages?to=${d.person.userId}`} className="button gap-2 !py-2.5">
-            <Icon name="message" />
-            Message {firstName(d.person.name)}
           </Link>
         )}
       </div>
@@ -398,9 +389,9 @@ export function CoachDashboard({ d, viewerId, base, filters }: { d: Dashboard; v
             {initials(d.person.name)}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="eyebrow mb-2">{TITLE_NAME[d.person.title]}</p>
             <h1 className="heading-1">{d.person.name}</h1>
             <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span className="tag">{TITLE_NAME[d.person.title]}</span>
               {d.person.since && <span className="tag">With Pinnacle since {monthYear(d.person.since)}</span>}
               <span className="tag">
                 {d.clients.length} {d.clients.length === 1 ? "client" : "clients"}

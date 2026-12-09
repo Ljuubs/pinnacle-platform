@@ -185,7 +185,6 @@ export async function CoachClientView({
             {initials(hub.name)}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="eyebrow mb-2">Client</p>
             <h1 className="heading-1">{hub.name}</h1>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {hub.cohorts.map((c) => (

@@ -75,9 +75,11 @@ booking, eSignature, finance, LLM via MCP) can attach to it.
 - Coach/therapist dashboard (Mike, 8 Dec 2026): coaches land on their own
   dashboard at sign-in; Admins open any coach's from User access. Notes on
   a client have a subject, are read by the client's coaches and every
-  Admin, and are never changed or deleted. Team messages: a conversation
-  about a client (its coaches and every Admin read it) or a private one
-  between two team members (only those two). Clients see none of it.
+  Admin, and are never changed or deleted. Team messages: every new
+  conversation is about a client and read by its coaches and therapists
+  and every Admin (Mike, 9 Dec 2026: no separate "to a team member"
+  choice; private conversations started before stay readable to their
+  two people). Clients see none of it.
   Notes are not split into kinds (Mike, 9 Dec 2026); note templates will
   come later to shape some notes (table note_templates is groundwork only).
 - Admins and coaches must pass two-factor login (authenticator app); the

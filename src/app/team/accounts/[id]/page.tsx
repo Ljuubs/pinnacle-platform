@@ -252,7 +252,6 @@ async function Login({ id, done }: { id: string; done?: string }) {
   const note = done === "removed" || done === "restored" ? DONE[done] : null;
   return (
     <>
-      <p className="eyebrow mb-4">User access</p>
       <h1 className="mb-10 heading-1">{a.name}</h1>
       {note && (
         <p role="status" className="mb-8 notice text-sm">

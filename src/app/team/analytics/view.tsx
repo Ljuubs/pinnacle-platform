@@ -374,7 +374,6 @@ export function AnalyticsView({ data, a, b }: { data: Analytics; a?: string; b?:
     <>
       <header className="mb-10 flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <p className="eyebrow mb-4">Summit</p>
           <h1 className="heading-1">Analytics</h1>
         </div>
         {data.cohorts.length > 0 && (

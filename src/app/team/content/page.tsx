@@ -146,7 +146,6 @@ async function ContentFrame() {
   const session = await requireAdmin();
   return (
     <Frame name={session.displayName ?? session.email} role={session.role} links={teamLinks(true)}>
-      <p className="eyebrow mb-4">Settings</p>
       <h1 className="mb-10 heading-1">Assessment content</h1>
       <Overview />
     </Frame>

@@ -66,9 +66,11 @@ async function Report({ id }: { id: string }) {
   const label = report.kind === "pre" ? "Pre-program report" : "Post-program report";
   return (
     <>
-      <p className="eyebrow mb-3">{label}</p>
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="heading-1">{report.clientName}</h1>
+        <div>
+          <h1 className="heading-1">{report.clientName}</h1>
+          <span className="tag mt-4 inline-block">{label}</span>
+        </div>
         <div className="flex flex-wrap gap-3">
           <a href={`/team/report/${id}/pdf?inline=1`} target="_blank" rel="noopener" className="button-quiet md:hidden">
             Open PDF

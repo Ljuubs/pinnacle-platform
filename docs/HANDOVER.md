@@ -1178,8 +1178,16 @@ logins (switched off by Mike and checked, 30 Nov 2026).
     wording editable on the Emails page) to each other reader of a
     conversation, once until they have read it; never the message itself.
     An unread count beside Messages in the menu (`unread_conversations`).
-    "New message" starts with two plain choices: about a client, or to a
-    team member.
+    "New message" is one form: choose the client, write, send (Mike,
+    9 Dec 2026: every message is to the team and about a client; no
+    "to a team member" choice, and no "Message Cole" button on a coach's
+    dashboard). Older private conversations stay readable to their two
+    people; the database still allows them, so a later screen could
+    bring them back without a migration.
+  - The small grey headings above page titles ("Settings", "User access",
+    "Summit", "Client", "Cohort" and so on) are gone (Mike, 9 Dec 2026).
+    Where one carried information it became a tag: Coach or Therapist on
+    a coach's dashboard, Pre- or Post-program on the report page.
   - "Assessment submitted" now leads to the client's page:
     `/team/go/client/[id]` sends an Admin to the client page and a coach
     to their own view of the client.
