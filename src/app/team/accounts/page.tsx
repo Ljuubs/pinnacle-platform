@@ -196,6 +196,7 @@ async function Accounts({ done, tab, client }: { done?: string; tab: Tab; client
                     assigned={assigned.map((a) => ({
                       clientId: a.clientId,
                       name: clientName.get(a.clientId) ?? "Client",
+                      relationship: a.relationship,
                     }))}
                     unassigned={view.clients
                       .filter((c) => !assigned.some((a) => a.clientId === c.id))

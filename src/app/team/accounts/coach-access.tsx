@@ -18,7 +18,7 @@ export function CoachAccess({
 }: {
   coachId: string;
   coachName: string;
-  assigned: { clientId: string; name: string }[];
+  assigned: { clientId: string; name: string; relationship: "coach" | "therapist" }[];
   unassigned: { id: string; name: string }[];
 }) {
   const undo = useUndo();
@@ -32,7 +32,10 @@ export function CoachAccess({
         <ul className="mb-6 flex flex-col">
           {assigned.map((a) => (
             <li key={a.clientId} className="flex min-h-11 items-center justify-between gap-4 border-t border-ink/10 first:border-t-0">
-              <span>{a.name}</span>
+              <span className="flex min-w-0 flex-1 items-center gap-3">
+                {a.name}
+                <span className="status-label status-not-sent">{a.relationship === "therapist" ? "Therapist" : "Coach"}</span>
+              </span>
               <ConfirmButton
                 label={`Remove ${a.name} from ${coachName}`}
                 question={`Remove ${a.name} from ${coachName}?`}
@@ -41,7 +44,7 @@ export function CoachAccess({
                 onConfirm={async () => {
                   const outcome = await removeCoachClientNow(coachId, a.clientId);
                   if (outcome?.error) return undo.say(outcome.error);
-                  undo.done(`${a.name} removed from ${coachName}`, () => putCoachClientBack(coachId, a.clientId));
+                  undo.done(`${a.name} removed from ${coachName}`, () => putCoachClientBack(coachId, a.clientId, a.relationship));
                 }}
               >
                 <BinIcon />
@@ -54,7 +57,8 @@ export function CoachAccess({
         <form
           action={(form) =>
             start(async () => {
-              const outcome = await assignCoachClient(coachId, String(form.get("clientId") ?? ""));
+              const relationship = form.get("relationship") === "therapist" ? "therapist" : "coach";
+              const outcome = await assignCoachClient(coachId, String(form.get("clientId") ?? ""), relationship);
               if (outcome?.error) undo.say(outcome.error);
             })
           }
@@ -71,6 +75,13 @@ export function CoachAccess({
                   {c.name}
                 </option>
               ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-2">
+            <span className="text-sm text-muted">As their</span>
+            <select name="relationship" defaultValue="coach" className="field">
+              <option value="coach">Coach</option>
+              <option value="therapist">Therapist</option>
             </select>
           </label>
           <button type="submit" className="button-quiet !py-[0.6875rem]" disabled={pending}>

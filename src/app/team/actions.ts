@@ -21,6 +21,7 @@ import {
   sendLoginLinkTo,
   setAccessLevel,
   unassignCoach,
+  type Relationship,
 } from "@/lib/server/accounts.ts";
 import {
   addClient,
@@ -457,17 +458,35 @@ export async function putMemberBack(cohortId: string, clientId: string): Promise
 
 const accountsPage = () => revalidatePath("/team/accounts");
 
-export async function assignCoachClient(coachId: string, clientId: string): Promise<Done> {
-  return tryChange(() => assignCoach(coachId, clientId), accountsPage);
+// Assigning a coach or therapist changes User access, the client's page and the coach's dashboard.
+const teamPages = (clientId: string) => () => {
+  accountsPage();
+  revalidatePath(`/team/clients/${clientId}`);
+  revalidatePath("/team/dashboard", "layout");
+};
+
+export async function assignCoachClient(coachId: string, clientId: string, relationship: Relationship = "coach"): Promise<Done> {
+  return tryChange(() => assignCoach(coachId, clientId, relationship), teamPages(clientId));
 }
 
 export async function removeCoachClientNow(coachId: string, clientId: string): Promise<Done> {
-  return tryChange(() => unassignCoach(coachId, clientId), accountsPage);
+  return tryChange(() => unassignCoach(coachId, clientId), teamPages(clientId));
 }
 
-/** Undo for removing a client from a coach: assigns them again. */
-export async function putCoachClientBack(coachId: string, clientId: string): Promise<Done> {
-  return tryChange(() => assignCoach(coachId, clientId), accountsPage);
+/** Undo for removing a client from a coach: assigns them again, as before. */
+export async function putCoachClientBack(coachId: string, clientId: string, relationship: Relationship = "coach"): Promise<Done> {
+  return tryChange(() => assignCoach(coachId, clientId, relationship), teamPages(clientId));
+}
+
+/** From the client's page: adds them to a cohort. */
+export async function joinCohort(clientId: string, cohortId: string): Promise<Done> {
+  return tryChange(
+    () => addMember(cohortId, clientId),
+    () => {
+      revalidatePath(`/team/clients/${clientId}`);
+      revalidatePath(`/team/cohorts/${cohortId}`);
+    },
+  );
 }
 
 /** Removes a login's access; returns a coach's client assignments, so Undo can put them back. */

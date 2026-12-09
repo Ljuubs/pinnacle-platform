@@ -13,6 +13,7 @@ import Link from "next/link";
 import { signOut } from "./actions.ts";
 import { Loader } from "./loader.tsx";
 import { NavLinks, type NavLink } from "./nav-links.tsx";
+import { unreadCount } from "@/lib/server/team.ts";
 
 const ROLE_LABEL = {
   admin: "Admin",
@@ -53,7 +54,7 @@ function Account({ name, role }: { name: string; role: keyof typeof ROLE_LABEL }
   );
 }
 
-export function Frame({
+export async function Frame({
   name,
   role,
   links = [],
@@ -71,6 +72,8 @@ export function Frame({
   children: React.ReactNode;
 }) {
   if (role === "client") return <PortalFrame name={name}>{children}</PortalFrame>;
+  // Messages shows how many conversations hold something unread.
+  const counts: Record<string, number> = links.some((l) => l.href === "/team/messages") ? { "/team/messages": await unreadCount() } : {};
   return (
     <div className="surface-light flex min-h-full flex-1 flex-col md:flex-row">
       <div className="surface-dark md:w-64 md:shrink-0">
@@ -80,7 +83,7 @@ export function Frame({
               <Logo />
             </Link>
           </div>
-          <NavLinks links={links} account={<Account name={name} role={role} />} />
+          <NavLinks links={links} counts={counts} account={<Account name={name} role={role} />} />
           <div className="hidden flex-col gap-4 border-t border-ink/15 pt-5 text-sm md:mt-auto md:flex">
             <p className="text-xs text-muted">{PREVIEW_NOTE}</p>
             <Account name={name} role={role} />

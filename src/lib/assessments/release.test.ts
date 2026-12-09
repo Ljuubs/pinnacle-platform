@@ -4,6 +4,7 @@
 // src/lib/testing/database.ts).
 
 import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
 import { before, describe, test } from "node:test";
 
 import mikeFixture from "../../../content/fixtures/mike-evolve-pre-2026-11-18.json" with { type: "json" };
@@ -14,8 +15,9 @@ import { buildSubmission, type ScoringContent } from "./build.ts";
 const q = (value: string) => `'${value.replace(/'/g, "''")}'`;
 const n = (text: string) => Number(text);
 
-/** A stand-in PDF: the PDF signature and enough bytes to pass the size check. */
-const PDF = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(3000, 32)]).toString("base64");
+/** A stand-in PDF. Since 12 Dec 2026 the file itself goes to storage; the database records where it is and its fingerprint. */
+const PDF = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(3000, 32)]);
+const SHA = createHash("sha256").update(PDF).digest("hex");
 
 describe("report release and notification emails", { skip: skipDatabase }, () => {
   let admin: string, admin2: string, coach: string, otherCoach: string, avery: string, jordan: string;
@@ -38,8 +40,16 @@ describe("report release and notification emails", { skip: skipDatabase }, () =>
     change?.(domains);
     return JSON.stringify({ complete: true, formulaVersion: "rescaled-v1", libraryVersion: "Pinnacle Leadership Frameworks v17.0", sections: [{ name: "All", domains }] });
   };
-  const release = (user: string, assignment: string, data = snapshot(assignment), pdf = PDF) =>
-    as(user, `select public.release_report(${q(assignment)}, ${q(pdf)}, ${q(data)}::jsonb, 'pre-program v3')`);
+  /** Where the app would put the file: client/assessment/random.pdf. */
+  const pathFor = (assignment: string) =>
+    `${psql(`select subject_client_id from public.assignments where id = ${q(assignment)}`)}/${assignment}/${randomUUID()}.pdf`;
+  const call = (assignment: string, data: string, path = pathFor(assignment), sha = SHA) =>
+    `select public.release_report(${q(assignment)}, ${q(path)}, ${q(sha)}, ${PDF.length}, ${q(data)}::jsonb, 'pre-program v3')`;
+  const release = (user: string, assignment: string, data = snapshot(assignment), path?: string, sha?: string) =>
+    as(user, call(assignment, data, path, sha));
+  /** The released file's place and fingerprint, or "" when this person may not have it. */
+  const fileOf = (read: (sql: string) => string, release: string) =>
+    read(`select coalesce((select pdf_path || ' ' || pdf_sha256 from public.released_report_file(${q(release)})), '')`);
 
   const submit = (user: string, assignment: string) => {
     const content: ScoringContent = {
@@ -159,9 +169,9 @@ describe("report release and notification emails", { skip: skipDatabase }, () =>
   });
 
   test("only an Admin or the client's coach releases, only a submitted report, and only with the stored scores", () => {
-    assert.throws(() => as(otherCoach, `select public.release_report(${q(averys)}, ${q(PDF)}, ${q(snapshot(averys))}::jsonb, 'v3')`), /Only an Admin or the client's coach/);
-    assert.throws(() => as(coach, `select public.release_report(${q(averys)}, ${q(PDF)}, ${q(snapshot(averys))}::jsonb, 'v3')`, "aal1"), /Only an Admin or the client's coach/, "not before two-factor login");
-    assert.throws(() => client(avery, `select public.release_report(${q(averys)}, ${q(PDF)}, ${q(snapshot(averys))}::jsonb, 'v3')`), /Only an Admin or the client's coach/);
+    assert.throws(() => as(otherCoach, call(averys, snapshot(averys))), /Only an Admin or the client's coach/);
+    assert.throws(() => as(coach, call(averys, snapshot(averys)), "aal1"), /Only an Admin or the client's coach/, "not before two-factor login");
+    assert.throws(() => client(avery, call(averys, snapshot(averys))), /Only an Admin or the client's coach/);
     assert.throws(() => release(coach, averys, snapshot(averys, (d) => (d[0].range = d[0].range === 5 ? 4 : 5))), /do not match/, "the coach is held to the same checks");
     assert.throws(() => release(admin, jordans, snapshot(averys)), /not been submitted/);
     assert.throws(() => release(admin, averys, snapshot(averys, (d) => (d[0].range = d[0].range === 5 ? 4 : 5))), /do not match/, "a wrong score range");
@@ -169,7 +179,9 @@ describe("report release and notification emails", { skip: skipDatabase }, () =>
     assert.throws(() => release(admin, averys, snapshot(averys, (d) => d.pop())), /do not match/, "a missing domain");
     assert.throws(() => release(admin, averys, snapshot(averys, (d) => d.push(d[0]))), /do not match/, "a domain twice");
     assert.throws(() => release(admin, averys, snapshot(averys).replace('"complete":true', '"complete":false')), /complete report/);
-    assert.throws(() => release(admin, averys, snapshot(averys), Buffer.alloc(3000, 65).toString("base64")), /not a PDF/);
+    assert.throws(() => release(admin, averys, snapshot(averys), pathFor(jordans)), /not in the right place/, "a file filed under another client");
+    assert.throws(() => release(admin, averys, snapshot(averys), `${averyClient}/${averys}/../x.pdf`), /not in the right place/);
+    assert.throws(() => release(admin, averys, snapshot(averys), undefined, "not-a-fingerprint"), /fingerprint/);
     assert.equal(n(psql("select count(*) from public.report_releases")), 0);
   });
 
@@ -186,14 +198,15 @@ describe("report release and notification emails", { skip: skipDatabase }, () =>
     assert.deepEqual(outbox(), [{ kind: "report_ready", to_email: "avery@example.com", status: "pending" }]);
 
     assert.equal(client(avery, "select id from public.report_releases"), released);
-    assert.equal(client(avery, `select public.released_report_pdf(${q(released)})`).replace(/\s/g, ""), PDF);
-    assert.equal(as(admin, `select length(public.released_report_pdf(${q(released)})) > 0`), "t");
+    const file = fileOf((sql) => client(avery, sql), released);
+    assert.match(file, new RegExp(`^${averyClient}/${averys}/[0-9a-f-]{36}\\.pdf ${SHA}$`));
+    assert.equal(fileOf((sql) => as(admin, sql), released), file);
     // Other clients and coaches see neither the copy nor (other coaches) that it exists.
-    assert.equal(client(jordan, `select public.released_report_pdf(${q(released)})`), "");
+    assert.equal(fileOf((sql) => client(jordan, sql), released), "");
     assert.equal(n(client(jordan, "select count(*) from public.report_releases")), 0);
     assert.equal(as(coach, "select id from public.report_releases"), released, "the client's coach sees that it is released");
-    assert.equal(as(coach, `select public.released_report_pdf(${q(released)})`).replace(/\s/g, ""), PDF, "and, since 8 Dec 2026, the copy");
-    assert.equal(as(otherCoach, `select public.released_report_pdf(${q(released)})`), "");
+    assert.equal(fileOf((sql) => as(coach, sql), released), file, "and, since 8 Dec 2026, the copy");
+    assert.equal(fileOf((sql) => as(otherCoach, sql), released), "");
     assert.equal(n(as(otherCoach, "select count(*) from public.report_releases")), 0);
     // The PDF and snapshot columns are not readable directly, even by the client it belongs to.
     assert.throws(() => client(avery, "select pdf from public.report_releases"), /permission denied/);
@@ -210,7 +223,7 @@ describe("report release and notification emails", { skip: skipDatabase }, () =>
     as(admin2, `select public.withdraw_report(${q(released)})`);
     assert.throws(() => as(admin, `select public.withdraw_report(${q(released)})`), /No such released report/);
     assert.equal(n(client(avery, "select count(*) from public.report_releases")), 0);
-    assert.equal(client(avery, `select public.released_report_pdf(${q(released)})`), "");
+    assert.equal(fileOf((sql) => client(avery, sql), released), "");
     const again = release(admin, averys);
     assert.notEqual(again, released);
     assert.equal(n(psql(`select count(*) from public.report_releases where assignment_id = ${q(averys)}`)), 2, "the withdrawn copy is kept");

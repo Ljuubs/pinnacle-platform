@@ -184,6 +184,15 @@ function Single({ g }: { g: Group }) {
   return (
     <div className="flex flex-col gap-6">
       <Figures g={g} />
+      {summary.pairs === 0 && (
+        <section className="client-panel bg-panel px-6 py-6 sm:px-7">
+          <h2 className="heading-3 mb-3">No matched results yet</h2>
+          <p className="max-w-2xl">
+            Analytics compares each client’s pre-program and post-program scores, so a client counts once both of their
+            assessments are submitted. The figures fill in as post-program assessments come back.
+          </p>
+        </section>
+      )}
       {summary.pairs > 0 &&
         summary.sections.map((s, i) => (
           <SectionPanel key={s.name} title={s.name} aside={i === 0 ? <Legend /> : undefined}>

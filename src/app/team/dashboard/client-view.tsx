@@ -34,7 +34,7 @@ function Journey({ hub, pre, post }: { hub: ClientHub; pre: Assessment | null; p
   ];
   const next = steps.findIndex((s) => !s.at);
   return (
-    <ol className="journey" aria-label="Programme progress">
+    <ol className="journey" aria-label="Program progress">
       {steps.map((s, i) => {
         const state = s.at ? "done" : i === next ? "next" : "later";
         return (
@@ -243,7 +243,7 @@ export async function CoachClientView({
                   <Person
                     key={p.userId}
                     name={p.name}
-                    role={ROLE_NAME[p.role]}
+                    role={p.relationship === "therapist" ? "Therapist" : p.relationship === "coach" ? "Coach" : ROLE_NAME[p.role]}
                     you={p.userId === viewer.userId}
                     onDashboard={viewer.role === "admin" && p.role === "coach" && p.userId !== coach.userId ? `/team/coaches/${p.userId}` : undefined}
                   />

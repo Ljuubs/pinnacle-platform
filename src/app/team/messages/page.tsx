@@ -20,45 +20,82 @@ import { teamLinks } from "../nav.ts";
 
 export const metadata = { title: "Messages · Pinnacle" };
 
-type Search = Promise<{ c?: string | string[]; to?: string | string[]; new?: string | string[] }>;
+type Search = Promise<{
+  c?: string | string[];
+  to?: string | string[];
+  new?: string | string[];
+  about?: string | string[];
+}>;
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
-async function NewMessage({ to }: { to?: string }) {
+// Two plain choices first (audit, 9 Dec 2026): a conversation about a client,
+// which the team reads and the client never sees, or a private one with one
+// team member. Each choice then lists only its own people.
+async function NewMessage({ to, about }: { to?: string; about?: string }) {
   const session = await requireTeam();
   const [team, clients] = await Promise.all([teamDirectory(), listClients()]);
   const people = team.filter((p) => p.userId !== session.userId);
+  const kind = to || about === "person" ? "person" : "client";
   const chosen = to && people.some((p) => p.userId === to) ? `user:${to}` : "";
+  const choice = (value: "client" | "person", title: string, who: string[]) => {
+    const on = kind === value;
+    return (
+      <Link
+        href={`/team/messages?new=1&about=${value}`}
+        aria-current={on ? "true" : undefined}
+        className={`flex min-w-0 flex-1 basis-0 flex-col gap-2 border px-5 py-4 transition-colors ${on ? "border-ink bg-ink/[0.03]" : "border-ink/15 hover:border-ink/40"}`}
+      >
+        <span className="flex items-center gap-2.5 font-bold">
+          <span className={`marker !h-2.5 !w-2.5 ${on ? "marker-filled" : ""}`} aria-hidden />
+          {title}
+        </span>
+        <span className="flex flex-wrap gap-1.5">
+          {who.map((w) => (
+            <span key={w} className="status-label status-not-sent">
+              {w}
+            </span>
+          ))}
+        </span>
+      </Link>
+    );
+  };
   return (
     <section className="client-panel bg-panel">
       <div className="border-b border-ink/10 px-6 py-5 sm:px-7">
         <h2 className="heading-3">New message</h2>
       </div>
-      <div className="p-6 sm:p-7">
+      <div className="flex flex-col gap-6 p-6 sm:p-7">
+        <nav aria-label="Who the message is for" className="flex flex-col gap-3 sm:flex-row">
+          {choice("client", "About a client", ["Read by their coaches and the Admins", "Never shown to the client"])}
+          {choice("person", "To a team member", ["Read by the two of you only"])}
+        </nav>
         <ResultForm action={postMessage} submit="Send">
           <input type="hidden" name="back" value="/team/messages" />
           <label className="flex flex-col gap-2">
-            <span className="eyebrow">To</span>
-            <select name="to" required defaultValue={chosen} className="field">
-              <option value="" disabled>
-                Choose a person or a client…
-              </option>
-              <optgroup label="A team member (only the two of you read it)">
+            <span className="eyebrow">{kind === "client" ? "Client" : "Team member"}</span>
+            {kind === "client" ? (
+              <select name="to" required defaultValue="" className="field">
+                <option value="" disabled>
+                  {clients.length ? "Choose a client…" : "No clients yet"}
+                </option>
+                {clients.map((c) => (
+                  <option key={c.id} value={`client:${c.id}`}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <select name="to" required defaultValue={chosen} className="field">
+                <option value="" disabled>
+                  Choose a team member…
+                </option>
                 {people.map((p) => (
                   <option key={p.userId} value={`user:${p.userId}`}>
                     {p.name}, {ROLE_NAME[p.role]}
                   </option>
                 ))}
-              </optgroup>
-              {clients.length > 0 && (
-                <optgroup label="About a client (their coaches and the Admins read it)">
-                  {clients.map((c) => (
-                    <option key={c.id} value={`client:${c.id}`}>
-                      {c.name}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
+              </select>
+            )}
           </label>
           <label className="flex flex-col gap-2">
             <span className="eyebrow">Message</span>
@@ -75,9 +112,7 @@ async function OpenConversation({ opened }: { opened: Awaited<ReturnType<typeof 
   const { summary, messages } = opened;
   const title = summary.other ? summary.other.name : (summary.clientName ?? "A client");
   const clientLink = summary.clientId
-    ? session.role === "coach"
-      ? `/team/dashboard/clients/${summary.clientId}`
-      : `/team/clients/${summary.clientId}`
+    ? `/team/go/client/${summary.clientId}`
     : null;
   return (
     <section className="client-panel flex flex-col bg-panel">
@@ -164,7 +199,7 @@ async function Messages({ searchParams }: { searchParams: Search }) {
           )}
         </section>
         <div className="order-first min-w-0 xl:order-none">
-          {opened ? <OpenConversation opened={opened} /> : <NewMessage to={to} />}
+          {opened ? <OpenConversation opened={opened} /> : <NewMessage to={to} about={one(params.about)} />}
         </div>
       </div>
     </Frame>

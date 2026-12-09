@@ -275,7 +275,7 @@ grant execute on function public.client_login(uuid), public.email_has_other_logi
 alter table public.email_templates
   drop constraint email_templates_built_in_check,
   add constraint email_templates_built_in_check check (
-    built_in in ('invitation', 'reminder', 'report_ready', 'submitted', 'login_invitation', 'password_reset', 'new_message')
+    built_in in ('invitation', 'reminder', 'report_ready', 'submitted', 'login_invitation', 'password_reset', 'message')
   );
 
 alter table public.email_outbox
@@ -512,7 +512,10 @@ as $$
 $$;
 
 -- Who may read a kept report file: the client's team, and the client
--- while the release is not withdrawn.
+-- while the release is not withdrawn. A file not yet claimed by a release
+-- (uploaded a moment before release_report records it) only by the
+-- client's team. (A definer function, because the release's file columns
+-- are not readable directly.)
 create function public.can_read_report_file(p_path text)
 returns boolean
 language sql
@@ -520,11 +523,14 @@ stable
 security definer
 set search_path = ''
 as $$
-  select exists (
-    select 1 from public.report_releases r
-    where r.pdf_path = p_path
-      and (public.can_release_for(r.client_id) or (r.withdrawn_at is null and r.client_id = public.my_client_id()))
-  );
+  select case
+    when exists (select 1 from public.report_releases r where r.pdf_path = p_path) then exists (
+      select 1 from public.report_releases r
+      where r.pdf_path = p_path
+        and (public.can_release_for(r.client_id) or (r.withdrawn_at is null and r.client_id = public.my_client_id()))
+    )
+    else coalesce(public.can_release_for(public.report_file_client(p_path)), false)
+  end;
 $$;
 
 revoke execute on function public.report_file_client(text), public.can_read_report_file(text) from public, anon;
@@ -543,9 +549,7 @@ begin
     execute $p$create policy "team adds report files" on storage.objects for insert to authenticated
       with check (bucket_id = 'released-reports' and public.can_release_for(public.report_file_client(name)))$p$;
     execute $p$create policy "allowed people read report files" on storage.objects for select to authenticated
-      using (bucket_id = 'released-reports' and (public.can_read_report_file(name)
-             or (public.can_release_for(public.report_file_client(name))
-                 and not exists (select 1 from public.report_releases r where r.pdf_path = name))))$p$;
+      using (bucket_id = 'released-reports' and public.can_read_report_file(name))$p$;
   end if;
 end;
 $$;

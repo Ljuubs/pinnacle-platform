@@ -39,9 +39,13 @@ export interface Account {
   removedAt: string | null;
 }
 
+/** Whether a team member works with a client as their coach or their therapist (identical access). */
+export type Relationship = "coach" | "therapist";
+
 export interface CoachAccess {
   coachId: string;
   clientId: string;
+  relationship: Relationship;
 }
 
 export interface LoginEmailRecord {
@@ -92,7 +96,7 @@ export async function listAccounts(): Promise<AccountsView> {
   const [logins, clients, coachClients] = await Promise.all([
     db.rpc("team_logins"),
     db.from("clients").select("id, display_name, client_details(email)").order("display_name"),
-    db.from("coach_clients").select("coach_user_id, client_id"),
+    db.from("coach_clients").select("coach_user_id, client_id, relationship"),
   ]);
   const rows = check(logins, "list the logins") as LoginRow[];
   // A removed client login no longer holds its client: a new login can be made for that client.
@@ -117,10 +121,15 @@ export async function listAccounts(): Promise<AccountsView> {
       email: (Array.isArray(c.client_details) ? c.client_details[0] : c.client_details)?.email ?? null,
     })),
     coachAccess: (
-      check(coachClients, "load the coach assignments") as { coach_user_id: string; client_id: string }[]
+      check(coachClients, "load the coach assignments") as {
+        coach_user_id: string;
+        client_id: string;
+        relationship: Relationship;
+      }[]
     ).map((c) => ({
       coachId: c.coach_user_id,
       clientId: c.client_id,
+      relationship: c.relationship,
     })),
   };
 }
@@ -357,15 +366,30 @@ function ids(coachId: string, clientId: string) {
   if (!UUID.test(coachId) || !UUID.test(clientId)) throw new AccountError("Unknown coach or client.");
 }
 
-export async function assignCoach(coachId: string, clientId: string): Promise<void> {
+export async function assignCoach(
+  coachId: string,
+  clientId: string,
+  relationship: Relationship = "coach",
+): Promise<void> {
   const session = await requireAdmin();
   ids(coachId, clientId);
+  if (relationship !== "coach" && relationship !== "therapist") throw new AccountError("Choose coach or therapist.");
   const db = await userDatabase();
   const result = await db
     .from("coach_clients")
-    .insert({ coach_user_id: coachId, client_id: clientId, assigned_by: session.userId });
-  if (result.error && result.error.code !== "23505")
+    .insert({ coach_user_id: coachId, client_id: clientId, assigned_by: session.userId, relationship });
+  if (result.error?.code === "23505") {
+    // Already assigned: only the coach or therapist label changes.
+    const changed = await db
+      .from("coach_clients")
+      .update({ relationship })
+      .eq("coach_user_id", coachId)
+      .eq("client_id", clientId);
+    if (changed.error) throw new Error(`Could not change the assignment: ${changed.error.message}`);
+  } else if (result.error) {
+    if (result.error.code === "23503" || result.error.code === "P0001") throw new AccountError("Choose a coach or therapist on the team.");
     throw new Error(`Could not assign the client: ${result.error.message}`);
+  }
 }
 
 /** Takes the client away from the coach. */

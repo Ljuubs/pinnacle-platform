@@ -267,7 +267,8 @@ export interface CohortView {
   name: string;
   startsOn: string;
   endsOn: string | null;
-  members: { id: string; name: string }[];
+  /** hasLogin: whether the client can be sent anything (Admins only; always true for a coach's view). */
+  members: { id: string; name: string; hasLogin: boolean }[];
   campaigns: CampaignView[];
   /** Admins only: clients who could be added. */
   otherClients: { id: string; name: string }[];
@@ -304,7 +305,7 @@ export async function getCohort(cohortId: string): Promise<CohortView> {
     }[];
   };
   const campaignIds = c.campaigns.map((k) => k.id);
-  const [assignments, progress, clients, sets] = await Promise.all([
+  const [assignments, progress, clients, sets, logins] = await Promise.all([
     campaignIds.length
       ? db
           .from("assignments")
@@ -322,10 +323,19 @@ export async function getCohort(cohortId: string): Promise<CohortView> {
           .not("locked_at", "is", null)
           .order("version", { ascending: false })
       : Promise.resolve({ data: [], error: null }),
+    isAdmin ? db.rpc("team_logins") : Promise.resolve({ data: null, error: null }),
   ]);
   const rows = check(assignments, "load the assessments") as AssignmentRow[];
+  // A removed login no longer counts: nothing can be sent to it.
+  const withLogin = isAdmin
+    ? new Set(
+        ((check(logins, "list the logins") ?? []) as { client_id: string | null; state: string }[])
+          .filter((r) => r.state !== "removed" && r.client_id)
+          .map((r) => r.client_id),
+      )
+    : null;
   const members = c.cohort_members
-    .map((m) => ({ id: m.client_id, name: m.clients.display_name }))
+    .map((m) => ({ id: m.client_id, name: m.clients.display_name, hasLogin: withLogin ? withLogin.has(m.client_id) : true }))
     .sort((x, y) => x.name.localeCompare(y.name));
   const memberIds = new Set(members.map((m) => m.id));
   const nameOf = new Map(members.map((m) => [m.id, m.name]));
@@ -639,7 +649,10 @@ export interface ClientHub {
   assessments: (AssessmentStatus & { campaignLabel: string | null; cohortId: string | null; dueOn: string | null })[];
   /** Admins only (null for coaches): the client's login, and the coaches who work with them. */
   login: { userId: string; email: string; twoFactor: boolean; state: "invited" | "active" } | null | undefined;
-  coaches: { name: string }[] | undefined;
+  /** Admins only: who works with the client, as their coach or therapist. */
+  coaches: { userId: string; name: string; relationship: "coach" | "therapist" }[] | undefined;
+  /** Admins only: the team members who could be assigned, and the cohorts the client could join. */
+  choices: { team: { userId: string; name: string }[]; cohorts: { id: string; name: string }[] } | undefined;
   /** Whether the client has a login, so a released report reaches them. */
   hasLogin: boolean;
   /** Name, email and phone (Admins, and coaches for their own clients). */
@@ -678,7 +691,7 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
     cohort_members: { cohorts: { id: string; name: string; starts_on: string; ends_on: string | null } }[];
   };
 
-  const [assignments, progress, campaigns, users, coachClients, hasLogin, details, history] = await Promise.all([
+  const [assignments, progress, campaigns, users, coachClients, hasLogin, details, history, allCohorts] = await Promise.all([
     db
       .from("assignments")
       .select("id, kind, subject_client_id, campaign_id, created_at, completed_at")
@@ -690,7 +703,7 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
       ? db.from("app_users").select("user_id, role, display_name, client_id")
       : Promise.resolve({ data: [], error: null }),
     isAdmin
-      ? db.from("coach_clients").select("coach_user_id").eq("client_id", clientId)
+      ? db.from("coach_clients").select("coach_user_id, relationship, assigned_at").eq("client_id", clientId)
       : Promise.resolve({ data: [], error: null }),
     db.rpc("client_has_login", { p_client_id: clientId }),
     db.from("client_details").select("email, phone").eq("client_id", clientId).maybeSingle(),
@@ -700,6 +713,9 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
           .select("field, old_value, new_value, source, changed_by_name, changed_at")
           .eq("client_id", clientId)
           .order("id", { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
+    isAdmin
+      ? db.from("cohorts").select("id, name, starts_on").order("starts_on", { ascending: false })
       : Promise.resolve({ data: [], error: null }),
   ]);
   if (details.error) throw new Error(`Could not load the client's details: ${details.error.message}`);
@@ -718,6 +734,7 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
 
   let login: ClientHub["login"];
   let coaches: ClientHub["coaches"];
+  let choices: ClientHub["choices"];
   if (isAdmin) {
     const userRows = check(users, "load the access levels") as {
       user_id: string;
@@ -741,9 +758,30 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
     } else {
       login = null;
     }
-    coaches = (check(coachClients, "load the coaches") as { coach_user_id: string }[]).map((k) => ({
-      name: userRows.find((u) => u.user_id === k.coach_user_id)?.display_name ?? "Unknown",
-    }));
+    coaches = (
+      check(coachClients, "load the coaches") as {
+        coach_user_id: string;
+        relationship: "coach" | "therapist";
+        assigned_at: string;
+      }[]
+    )
+      .sort((x, y) => x.assigned_at.localeCompare(y.assigned_at))
+      .map((k) => ({
+        userId: k.coach_user_id,
+        name: userRows.find((u) => u.user_id === k.coach_user_id)?.display_name ?? "Unknown",
+        relationship: k.relationship,
+      }));
+    const assigned = new Set(coaches.map((k) => k.userId));
+    const joined = new Set(c.cohort_members.map((m) => m.cohorts.id));
+    choices = {
+      team: userRows
+        .filter((u) => u.role === "coach" && !assigned.has(u.user_id))
+        .map((u) => ({ userId: u.user_id, name: u.display_name }))
+        .sort((x, y) => x.name.localeCompare(y.name)),
+      cohorts: (check(allCohorts, "load the cohorts") as { id: string; name: string }[])
+        .filter((k) => !joined.has(k.id))
+        .map((k) => ({ id: k.id, name: k.name })),
+    };
   }
 
   return {
@@ -790,6 +828,7 @@ export async function getClientHub(clientId: string): Promise<ClientHub> {
     }),
     login,
     coaches,
+    choices,
     hasLogin: hasLogin.data === true,
   };
 }

@@ -12,6 +12,7 @@ import { notFound } from "next/navigation";
 
 import { cardStage, stepsDone, type CardStage } from "../team/caseload.ts";
 import { type AssessmentStatus, type AssignmentRow, progressById, status } from "./campaigns.ts";
+import { deliverPendingEmails } from "./email.ts";
 import { requireTeam, type Session } from "./session.ts";
 import { userDatabase } from "./supabase.ts";
 
@@ -125,7 +126,20 @@ export async function sendMessage(to: { clientId: string } | { userId: string },
     if (known) throw new TeamError(known);
     throw new Error(`Could not send the message: ${sent.error.message}`);
   }
+  // The database queued an email alert for each reader without one waiting; send them now.
+  await deliverPendingEmails();
   return sent.data as string;
+}
+
+/** How many conversations hold a message the signed-in team member has not read. Never throws. */
+export async function unreadCount(): Promise<number> {
+  const db = await userDatabase();
+  const counted = await db.rpc("unread_conversations");
+  if (counted.error) {
+    console.error(`Could not count unread conversations: ${counted.error.message}`);
+    return 0;
+  }
+  return Number(counted.data ?? 0);
 }
 
 export async function markRead(conversationId: string): Promise<void> {
@@ -455,7 +469,7 @@ export interface ClientWork {
   conversationId: string | null;
   messages: Message[];
   /** The coaches and therapists working with the client, then the Admins. */
-  team: (TeamPerson & { since: string | null })[];
+  team: (TeamPerson & { since: string | null; relationship: "coach" | "therapist" | null })[];
   hasLogin: boolean;
 }
 
@@ -487,7 +501,12 @@ export async function getClientWork(clientId: string): Promise<ClientWork> {
     messages = (check(rows, "load the messages") as MessageRow[]).map(toMessage);
     await markRead(conversationId);
   }
-  const coachRows = check(coaches, "load who works with the client") as { user_id: string; display_name: string; assigned_at: string }[];
+  const coachRows = check(coaches, "load who works with the client") as {
+    user_id: string;
+    display_name: string;
+    assigned_at: string;
+    relationship: "coach" | "therapist";
+  }[];
   return {
     notes: (
       check(notes, "load the notes") as {
@@ -511,8 +530,14 @@ export async function getClientWork(clientId: string): Promise<ClientWork> {
     conversationId,
     messages,
     team: [
-      ...coachRows.map((c) => ({ userId: c.user_id, name: c.display_name, role: "coach" as const, since: c.assigned_at })),
-      ...directory.filter((p) => p.role === "admin").map((p) => ({ ...p, since: null })),
+      ...coachRows.map((c) => ({
+        userId: c.user_id,
+        name: c.display_name,
+        role: "coach" as const,
+        since: c.assigned_at,
+        relationship: c.relationship,
+      })),
+      ...directory.filter((p) => p.role === "admin").map((p) => ({ ...p, since: null, relationship: null })),
     ],
     hasLogin: login.data === true,
   };

@@ -66,7 +66,27 @@ describe("notification emails", () => {
       "A Gentle Reminder: Your Summit Pre-Program Assessment",
       "Avery Fairbrook Has Submitted Their Pre-Program Assessment",
       "Your Summit Pre-Program Report",
+      "A New Message on the Pinnacle Platform",
     ]);
+  });
+
+  test("team emails lead to the client's page or to Messages, and never carry the message", () => {
+    const submitted = renderEmail(facts("submitted", { clientId: "c0ffee00-0000-4000-8000-000000000001" }), "https://example.org");
+    assert.match(submitted.text, /https:\/\/example\.org\/team\/go\/client\/c0ffee00-0000-4000-8000-000000000001/);
+    const message = renderEmail(facts("message"), "https://example.org");
+    assert.match(message.text, /https:\/\/example\.org\/team\/messages/);
+    assert.doesNotMatch(message.text, /Avery Fairbrook/);
+  });
+
+  test("only team emails may lead to Messages or a client's page", () => {
+    const withButton = (target: "messages" | "client"): Template => ({
+      subject: "Hello",
+      body: doc(para("Dear {first name},"), button("Open", target)),
+    });
+    assert.ok(checkTemplate("invitation", withButton("messages")).some((p) => /Messages/.test(p)));
+    assert.ok(checkTemplate("custom", withButton("client"), "Note").some((p) => /client’s page/.test(p)));
+    assert.deepEqual(checkTemplate("message", withButton("messages")), []);
+    assert.deepEqual(checkTemplate("submitted", withButton("client")), []);
   });
 
   test("the due date is shown in full when there is one, and left out otherwise", () => {

@@ -27,9 +27,9 @@ import {
   type Doc,
 } from "./doc.ts";
 
-export type EmailKind = "invitation" | "reminder" | "submitted" | "report_ready";
+export type EmailKind = "invitation" | "reminder" | "submitted" | "report_ready" | "message";
 
-export const EMAIL_KINDS: EmailKind[] = ["invitation", "reminder", "submitted", "report_ready"];
+export const EMAIL_KINDS: EmailKind[] = ["invitation", "reminder", "submitted", "report_ready", "message"];
 
 /** What the database records for each email (see the email_outbox table). */
 export interface EmailFacts {
@@ -38,6 +38,8 @@ export interface EmailFacts {
   clientName: string;
   assessmentKind: "pre" | "post";
   dueOn: string | null;
+  /** The client the email is about, for a button that opens their page. */
+  clientId?: string | null;
 }
 
 export interface Email {
@@ -70,6 +72,7 @@ export const BUILT_IN_KINDS: BuiltInKind[] = [
   "reminder",
   "report_ready",
   "submitted",
+  "message",
   "login_invitation",
   "password_reset",
 ];
@@ -84,6 +87,7 @@ export const BUILT_IN_NAME: Record<BuiltInKind, string> = {
   reminder: "Reminder",
   report_ready: "Report ready",
   submitted: "Assessment submitted",
+  message: "New message",
   login_invitation: "Login invitation",
   password_reset: "Password reset",
 };
@@ -93,6 +97,8 @@ const RECIPIENTS: Record<BuiltInKind, string> = {
   reminder: "The client, when an Admin or their coach presses “Send reminder” (at most once a day)",
   submitted: "Every Admin and the client’s coaches, when the client submits",
   report_ready: "The client, when an Admin releases their report",
+  message:
+    "A team member, when someone writes to them in Messages (one email until they have read it; the message itself is never sent)",
   login_invitation: "A new team member or client, when an Admin creates their login by invitation (or sends it again)",
   password_reset: "Anyone who asks on the sign-in page, or whose password an Admin resets",
 };
@@ -102,6 +108,7 @@ const TO: Record<BuiltInKind, string> = {
   reminder: "the client",
   submitted: "Admins and the client’s coaches",
   report_ready: "the client",
+  message: "the team member",
   login_invitation: "the new login",
   password_reset: "the person asking",
 };
@@ -119,7 +126,7 @@ export function recipientsOf(kind: Context): string {
 /** The built-in emails, grouped by who receives them, for the Emails page. */
 export const BUILT_IN_GROUPS: { title: string; kinds: BuiltInKind[] }[] = [
   { title: "To clients, about their assessment", kinds: ["invitation", "reminder", "report_ready"] },
-  { title: "To the team", kinds: ["submitted"] },
+  { title: "To the team", kinds: ["submitted", "message"] },
   { title: "Logins", kinds: ["login_invitation", "password_reset"] },
 ];
 
@@ -175,8 +182,18 @@ export const DEFAULT_TEMPLATES: Record<BuiltInKind, Template> = {
       para(
         "{client name} has submitted their Summit {pre-program} assessment. The report is ready for review in the team dashboard.",
       ),
-      button("Open the dashboard", "team"),
+      button("Open their page", "client"),
       smallPrint("Results are never sent by email."),
+      SIGN_OFF,
+    ),
+  },
+  message: {
+    subject: "A New Message on the Pinnacle Platform",
+    body: doc(
+      para("Dear {first name},"),
+      para("A member of the Pinnacle team has written to you on the platform."),
+      button("Read the message", "messages"),
+      smallPrint("For privacy, messages are never sent by email."),
       SIGN_OFF,
     ),
   },
@@ -310,6 +327,11 @@ export function checkTemplate(context: Context, t: Template, name?: string): str
     problems.push("A login email needs a button leading to their personal link to choose a password.");
   if (!isLogin && buttons.some((b) => b.attrs.target === "login-link"))
     problems.push("Only the login emails can carry a personal password link.");
+  const toTeam = context === "submitted" || context === "message";
+  if (!toTeam && buttons.some((b) => b.attrs.target === "messages"))
+    problems.push("Only emails to the team can lead to Messages.");
+  if (context !== "submitted" && buttons.some((b) => b.attrs.target === "client"))
+    problems.push("Only the “Assessment submitted” email can lead to a client’s page.");
   problems.push(...wordingProblems(`${name ?? ""}\n${t.subject}\n${text}`));
   return [...new Set(problems)];
 }
@@ -393,7 +415,11 @@ export function build(t: Template, f: Fill, links: (target: ButtonTarget, url: s
 }
 
 /** Where buttons lead, on the platform at siteUrl. */
-export function siteLinks(siteUrl: string, loginLink = ""): (target: ButtonTarget, url: string) => string {
+export function siteLinks(
+  siteUrl: string,
+  loginLink = "",
+  clientId: string | null = null,
+): (target: ButtonTarget, url: string) => string {
   return (target, url) => {
     switch (target) {
       case "sign-in":
@@ -402,6 +428,11 @@ export function siteLinks(siteUrl: string, loginLink = ""): (target: ButtonTarge
         return new URL("/portal", siteUrl).toString();
       case "team":
         return new URL("/team", siteUrl).toString();
+      case "messages":
+        return new URL("/team/messages", siteUrl).toString();
+      case "client":
+        // Opens the client's page for whoever signs in (an Admin's or a coach's view).
+        return new URL(clientId ? `/team/go/client/${clientId}` : "/team", siteUrl).toString();
       case "login-link":
         return loginLink;
       case "url":
@@ -419,7 +450,7 @@ export function renderEmail(
   return build(
     template,
     { toName: facts.toName, clientName: facts.clientName, assessmentKind: facts.assessmentKind, dueOn: facts.dueOn },
-    siteLinks(siteUrl),
+    siteLinks(siteUrl, "", facts.clientId ?? null),
   );
 }
 
@@ -437,7 +468,7 @@ export function sampleEmail(
   siteUrl: string,
   assessmentKind: "pre" | "post" = "pre",
 ): Email {
-  const toName = context === "submitted" ? "Mike Ljubsa" : "Avery Fairbrook";
+  const toName = context === "submitted" || context === "message" ? "Mike Ljubsa" : "Avery Fairbrook";
   return build(
     t,
     {

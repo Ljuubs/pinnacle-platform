@@ -73,7 +73,7 @@ export function StageLabel({ stage }: { stage: CardStage }) {
 /** Seven dots for the seven programme steps, the same steps as the client page. */
 function MiniJourney({ done }: { done: number }) {
   return (
-    <div className="flex items-center" aria-label={`${done} of 7 programme steps done`}>
+    <div className="flex items-center" aria-label={`${done} of 7 program steps done`}>
       {Array.from({ length: 7 }, (_, i) => (
         <span key={i} className="flex items-center">
           {i > 0 && <span className={`h-px w-5 ${i <= done - 1 ? "bg-pinnacle-violet" : i === done ? "bg-pinnacle-violet/40" : "bg-ink/15"}`} />}
