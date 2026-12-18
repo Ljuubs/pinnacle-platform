@@ -2,9 +2,9 @@
 
 // The team side menu (restyled 18 Dec 2026 to match the client page,
 // Clients list and coach dashboard). Type does the work, as on those pages:
-// the program pages are set in Nohemi at heading size, the settings pages
-// smaller, and the page you are on is in full ink with the violet rule of
-// the count tiles at its left. No icons (Mike: a menu this short doesn't
+// every page is set in Nohemi at one size, under white "Program" and
+// "Settings" headings (Mike), and the page you are on is in full ink with
+// the violet rule of the count tiles at its left. No icons (Mike: a menu this short doesn't
 // need them). On a phone (review item 9) the program pages are one slim
 // row, the current one filled; beside the logo, "Settings" (Mike, 4 Dec
 // 2026) opens the settings pages and signing out ("Account" for a coach,
@@ -16,14 +16,10 @@ import { useRef } from "react";
 
 export type NavLink = { href: string; label: string; group?: string };
 
-/** One page in the menu. The program pages are set larger than the settings pages. */
-function NavItem({ link, on, major = false }: { link: NavLink; on: boolean; major?: boolean }) {
+/** One page in the menu. */
+function NavItem({ link, on }: { link: NavLink; on: boolean }) {
   return (
-    <Link
-      href={link.href}
-      aria-current={on ? "page" : undefined}
-      className={`nav-item ${major ? "nav-item-major" : ""} ${on ? "nav-item-on" : ""}`}
-    >
+    <Link href={link.href} aria-current={on ? "page" : undefined} className={`nav-item ${on ? "nav-item-on" : ""}`}>
       {link.label}
     </Link>
   );
@@ -85,13 +81,13 @@ export function NavLinks({ links, account }: { links: NavLink[]; account?: React
       <nav aria-label="Menu" className="hidden md:flex md:flex-col md:gap-8">
         {groups.map((group) => (
           <div key={group}>
-            {group && <p className="eyebrow mb-4">{group}</p>}
+            {group && <p className="eyebrow mb-4 text-ink">{group}</p>}
             <ul className="flex flex-col">
               {links
                 .filter((l) => (l.group ?? "") === group)
                 .map((l) => (
                   <li key={l.href}>
-                    <NavItem link={l} on={current(l.href)} major={group === groups[0]} />
+                    <NavItem link={l} on={current(l.href)} />
                   </li>
                 ))}
             </ul>

@@ -1724,8 +1724,8 @@ input[type="checkbox"] {
 }
 
 /* The team side menu (restyled 18 Dec 2026, to match the client page,
-   Clients list and coach dashboard): type, not icons. The program pages in
-   Nohemi at heading size, the settings pages smaller; the current page in
+   Clients list and coach dashboard): type, not icons. Every page in Nohemi at
+   one size; the current page in
    full ink with the violet rule of the count tiles; the signed-in person in
    a panel with initials, a role tag and a real Sign out button. */
 @layer components {
@@ -1743,11 +1743,6 @@ input[type="checkbox"] {
     letter-spacing: -0.005em;
     color: var(--muted);
     transition: color 150ms, border-color 150ms;
-  }
-  .nav-item-major {
-    min-height: 3rem;
-    font-size: 1.5rem;
-    letter-spacing: -0.01em;
   }
   .nav-item:hover {
     color: var(--ink);
