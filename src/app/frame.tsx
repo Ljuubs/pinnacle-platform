@@ -51,15 +51,12 @@ function Account({ name, role }: { name: string; role: keyof typeof ROLE_LABEL }
           {initials(name)}
         </span>
         <div className="min-w-0">
-          <p className="truncate text-sm">{name}</p>
+          <p className="break-words font-display text-[1.0625rem] leading-tight">{name}</p>
           <span className="tag tag-small mt-1">{ROLE_LABEL[role]}</span>
         </div>
       </div>
       <form action={signOut}>
         <button type="submit" className="nav-sign-out">
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-4 w-4 shrink-0">
-            <path d="M8 3.5H4v13h4M13 6.5l3.5 3.5-3.5 3.5M16.5 10H8" />
-          </svg>
           Sign out
         </button>
       </form>
@@ -88,8 +85,8 @@ export function Frame({
   return (
     <div className="surface-light flex min-h-full flex-1 flex-col md:flex-row">
       <div className="surface-dark md:w-72 md:shrink-0">
-        <aside className="surface-dark relative flex flex-col gap-5 px-5 py-6 md:sticky md:top-0 md:h-screen md:gap-12 md:overflow-y-auto md:px-6 md:py-10">
-          <div className="flex items-center justify-between md:px-3">
+        <aside className="surface-dark relative flex flex-col gap-5 px-5 py-6 md:sticky md:top-0 md:h-screen md:gap-12 md:overflow-y-auto md:px-9 md:py-10">
+          <div className="flex items-center justify-between">
             <Link href="/team" aria-label="Pinnacle: clients" className="flex min-h-11 items-center">
               <Logo />
             </Link>

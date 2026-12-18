@@ -1724,57 +1724,49 @@ input[type="checkbox"] {
 }
 
 /* The team side menu (restyled 18 Dec 2026, to match the client page,
-   Clients list and coach dashboard): rows with a square icon tile; the
-   current page lifted, with the violet rule of the count tiles; the
-   signed-in person in a panel with initials, a role tag and a real
-   Sign out button. */
+   Clients list and coach dashboard): type, not icons. The program pages in
+   Nohemi at heading size, the settings pages smaller; the current page in
+   full ink with the violet rule of the count tiles; the signed-in person in
+   a panel with initials, a role tag and a real Sign out button. */
 @layer components {
   .nav-item {
     display: flex;
     min-height: 2.75rem;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.375rem 0.75rem;
-    font-size: 0.875rem;
+    margin-left: -1.375rem;
+    padding: 0.25rem 0 0.25rem 1.25rem;
+    border-left: 2px solid transparent;
+    font-family: var(--font-nohemi);
+    font-weight: 400;
+    font-size: 1.0625rem;
+    line-height: 1.15;
+    letter-spacing: -0.005em;
     color: var(--muted);
-    transition: background-color 150ms, color 150ms;
+    transition: color 150ms, border-color 150ms;
+  }
+  .nav-item-major {
+    min-height: 3rem;
+    font-size: 1.5rem;
+    letter-spacing: -0.01em;
   }
   .nav-item:hover {
     color: var(--ink);
-    background: color-mix(in srgb, var(--ink) 5%, transparent);
-  }
-  .nav-tile {
-    display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    flex: none;
-    border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
-    transition: border-color 150ms, background-color 150ms, color 150ms;
-  }
-  .nav-item:hover .nav-tile {
-    border-color: color-mix(in srgb, var(--ink) 45%, transparent);
+    border-left-color: color-mix(in srgb, var(--ink) 25%, transparent);
   }
   .nav-item-on,
   .nav-item-on:hover {
     color: var(--ink);
-    background: color-mix(in srgb, var(--ink) 9%, transparent);
-    box-shadow: inset 3px 0 0 var(--pinnacle-violet);
-  }
-  .nav-item-on .nav-tile,
-  .nav-item-on:hover .nav-tile {
-    border-color: var(--pinnacle-violet);
-    background: var(--pinnacle-violet);
-    color: #fff;
+    border-left-color: var(--pinnacle-violet);
   }
 
-  /* On a phone: labels in one slim row, the current one filled. */
+  /* On a phone: the program pages in one slim row, the current one filled. */
   .nav-chip {
     display: inline-flex;
     min-height: 2.75rem;
     align-items: center;
-    padding: 0 0.625rem;
-    font-size: 0.875rem;
+    padding: 0 0.5rem;
+    font-family: var(--font-nohemi);
+    font-size: 0.9375rem;
     color: var(--muted);
     transition: background-color 150ms, color 150ms;
   }
@@ -1786,7 +1778,6 @@ input[type="checkbox"] {
     background: var(--ink);
     color: var(--canvas);
   }
-
   .nav-preview {
     display: inline-flex;
     align-self: flex-start;
