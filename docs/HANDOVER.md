@@ -1148,6 +1148,21 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   - Not built (asked for later if wanted): email or on-screen alerts when a
     message arrives; editing a note (notes are a permanent record); file
     attachments on notes; booking.
+- Side menu restyle (18 Dec 2026, branch `claude/project-thread-6zx4yb`,
+  PR 38, not merged): Mike found the team side menu plain beside the
+  recent redesigns. A first version with icons was rejected (Mike: a menu
+  this short doesn't need icons; use type, as on the other pages), and so
+  were two sizes (Mike: one size, the smaller). Now: every page in Nohemi
+  at 1.0625rem, muted until hovered, under white "Program" and "Settings"
+  headings; the current page in full ink with the
+  violet rule of the count tiles at its left. The foot of the menu shows
+  a violet "Preview: invented people only" tag and a panel with initials,
+  the name in Nohemi, a role tag and a real Sign out button (no
+  underlined link, no grey note). Menu 4rem wider (`md:w-72`). On a phone
+  the program pages are one row in Nohemi (the current one filled) and
+  Settings / Account sits beside the logo. Styles: `.nav-*` at the end of
+  `globals.css`. Links and who sees what are unchanged. Screenshots in
+  the project files, `side-menu/`.
 
 ## Next steps
 
