@@ -35,20 +35,34 @@ export function Logo({ className = "w-[7.5rem]" }: { className?: string }) {
 
 const PREVIEW_NOTE = "Build preview: invented people only.";
 
-/** Who is signed in, and Sign out (in the side menu, or under "More" on a phone). */
+/** The signed-in person's initials, for the round badge in the menu. */
+function initials(name: string) {
+  const words = name.replace(/\(.*?\)/g, "").replace(/@.*/, "").trim().split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] ?? "?").slice(0, 2);
+  return letters.toUpperCase();
+}
+
+/** Who is signed in, and Sign out (at the foot of the side menu, or under "Settings" on a phone). */
 function Account({ name, role }: { name: string; role: keyof typeof ROLE_LABEL }) {
   return (
-    <div className="border-t border-ink/15 pt-3 text-sm md:border-0 md:pt-0">
-      <p>{name}</p>
-      <div className="flex items-center gap-2 text-xs text-muted">
-        <span>{ROLE_LABEL[role]}</span>
-        <span aria-hidden>·</span>
-        <form action={signOut}>
-          <button type="submit" className="link inline-flex min-h-11 items-center md:min-h-6">
-            Sign out
-          </button>
-        </form>
+    <div className="nav-account">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="nav-avatar" aria-hidden>
+          {initials(name)}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-sm">{name}</p>
+          <span className="tag tag-small mt-1">{ROLE_LABEL[role]}</span>
+        </div>
       </div>
+      <form action={signOut}>
+        <button type="submit" className="nav-sign-out">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-4 w-4 shrink-0">
+            <path d="M8 3.5H4v13h4M13 6.5l3.5 3.5-3.5 3.5M16.5 10H8" />
+          </svg>
+          Sign out
+        </button>
+      </form>
     </div>
   );
 }
@@ -73,16 +87,19 @@ export function Frame({
   if (role === "client") return <PortalFrame name={name}>{children}</PortalFrame>;
   return (
     <div className="surface-light flex min-h-full flex-1 flex-col md:flex-row">
-      <div className="surface-dark md:w-64 md:shrink-0">
-        <aside className="surface-dark flex flex-col gap-6 px-5 py-6 md:sticky md:top-0 md:h-screen md:gap-14 md:px-8 md:py-10">
-          <div className="flex items-center justify-between">
+      <div className="surface-dark md:w-72 md:shrink-0">
+        <aside className="surface-dark relative flex flex-col gap-5 px-5 py-6 md:sticky md:top-0 md:h-screen md:gap-12 md:overflow-y-auto md:px-6 md:py-10">
+          <div className="flex items-center justify-between md:px-3">
             <Link href="/team" aria-label="Pinnacle: clients" className="flex min-h-11 items-center">
               <Logo />
             </Link>
           </div>
           <NavLinks links={links} account={<Account name={name} role={role} />} />
-          <div className="hidden flex-col gap-4 border-t border-ink/15 pt-5 text-sm md:mt-auto md:flex">
-            <p className="text-xs text-muted">{PREVIEW_NOTE}</p>
+          <div className="hidden flex-col gap-3 md:mt-auto md:flex">
+            <p className="nav-preview">
+              <span className="marker marker-filled !h-1.5 !w-1.5" aria-hidden />
+              Preview: invented people only
+            </p>
             <Account name={name} role={role} />
           </div>
         </aside>

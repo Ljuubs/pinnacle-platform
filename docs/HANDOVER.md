@@ -1148,6 +1148,18 @@ logins (switched off by Mike and checked, 30 Nov 2026).
   - Not built (asked for later if wanted): email or on-screen alerts when a
     message arrives; editing a note (notes are a permanent record); file
     attachments on notes; booking.
+- Side menu restyle (18 Dec 2026, branch `claude/project-thread-6zx4yb`,
+  not merged): Mike found the team side menu plain beside the recent
+  redesigns. Each page is now a row with a small line icon in a square
+  tile; the current page is a lifted row with the violet rule of the count
+  tiles and a violet tile. The foot of the menu shows a violet "Preview:
+  invented people only" tag and a panel with the signed-in person's
+  initials, a role tag and a real Sign out button (no underlined link, no
+  grey note). Menu 4rem wider (`md:w-72`). On a phone the program pages
+  are one row of labels (the current one filled) and Settings / Account
+  moved beside the logo so the row no longer wraps. Styles: `.nav-*` at
+  the end of `globals.css`. Only the look changed; links and who sees
+  what are as before. Screenshots in the project files, `side-menu/`.
 
 ## Next steps
 
